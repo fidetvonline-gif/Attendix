@@ -9,12 +9,13 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, ArrowLeft, Search, Download, Fingerprint, Trash2, Edit, QrCode, Smartphone, GraduationCap } from 'lucide-react';
+import { Loader2, ArrowLeft, Search, Download, Fingerprint, Trash2, Edit, QrCode, Smartphone, GraduationCap, BookOpen, Check, Settings2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { format } from 'date-fns';
-import { DEPARTMENTS } from '@/lib/constants';
+import { DEPARTMENTS, YEARS_OF_STUDY } from '@/lib/constants';
 import { QRCodeSVG } from 'qrcode.react';
+import { cn } from '@/lib/utils';
 
 export default function RegisteredStudents() {
   const [students, setStudents] = useState<any[]>([]);
@@ -28,6 +29,11 @@ export default function RegisteredStudents() {
   const [isDetailsDialogOpen, setIsDetailsDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
+  const [isCoursesDialogOpen, setIsCoursesDialogOpen] = useState(false);
+  const [studentToManageCourses, setStudentToManageCourses] = useState<any>(null);
+  const [availableClasses, setAvailableClasses] = useState<any[]>([]);
+  const [studentEnrollments, setStudentEnrollments] = useState<string[]>([]);
+  const [isUpdatingEnrollments, setIsUpdatingEnrollments] = useState(false);
   const [editingStudent, setEditingStudent] = useState<any>(null);
   const [viewingStudent, setViewingStudent] = useState<any>(null);
   const [selectedStudentDetails, setSelectedStudentDetails] = useState<any>(null);
@@ -39,18 +45,25 @@ export default function RegisteredStudents() {
   const [isAdmin, setIsAdmin] = useState(false);
   const navigate = useNavigate();
 
+  const checkUser = async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      navigate('/lecturer/login');
+      return;
+    }
+    setIsAdmin(user.email === 'fidelissibe@gmail.com' || user.user_metadata?.role === 'admin');
+  };
+
   useEffect(() => {
-    const checkUser = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        navigate('/lecturer/login');
-        return;
-      }
-      setIsAdmin(user.email === 'fidelissibe@gmail.com' || user.user_metadata?.role === 'admin');
-    };
     checkUser();
     fetchStudents();
+    fetchClasses();
   }, [navigate]);
+
+  const fetchClasses = async () => {
+    const { data } = await supabase.from('classes').select('id, course_name, department, year_of_study');
+    if (data) setAvailableClasses(data);
+  };
 
   const fetchStudents = async () => {
     try {
@@ -179,6 +192,59 @@ export default function RegisteredStudents() {
   const handleViewDetails = (student: any) => {
     setSelectedStudentDetails(student);
     setIsDetailsDialogOpen(true);
+  };
+
+  const handleManageCourses = async (student: any) => {
+    setStudentToManageCourses(student);
+    setIsUpdatingEnrollments(true);
+    setIsCoursesDialogOpen(true);
+    try {
+      const { data } = await supabase
+        .from('student_enrollments')
+        .select('class_id')
+        .eq('student_id', student.id);
+      if (data) setStudentEnrollments(data.map(d => d.class_id));
+    } catch (err) {
+      console.error(err);
+      toast.error('Failed to fetch student enrollments');
+    } finally {
+      setIsUpdatingEnrollments(false);
+    }
+  };
+
+  const handleToggleEnrollment = (classId: string) => {
+    setStudentEnrollments(prev => 
+      prev.includes(classId) 
+        ? prev.filter(id => id !== classId)
+        : [...prev, classId]
+    );
+  };
+
+  const saveEnrollments = async () => {
+    if (!studentToManageCourses) return;
+    setIsUpdatingEnrollments(true);
+    try {
+      // 1. Delete all existing
+      await supabase.from('student_enrollments').delete().eq('student_id', studentToManageCourses.id);
+      
+      // 2. Insert new ones
+      if (studentEnrollments.length > 0) {
+        const { error } = await supabase.from('student_enrollments').insert(
+          studentEnrollments.map(id => ({
+            student_id: studentToManageCourses.id,
+            class_id: id
+          }))
+        );
+        if (error) throw error;
+      }
+      toast.success('Enrollments updated successfully');
+      setIsCoursesDialogOpen(false);
+    } catch (error: any) {
+      console.error(error);
+      toast.error('Failed to update enrollments');
+    } finally {
+      setIsUpdatingEnrollments(false);
+    }
   };
 
   const downloadStudentQR = () => {
@@ -367,6 +433,15 @@ export default function RegisteredStudents() {
                       <div className="flex justify-end gap-2">
                         {isAdmin && (
                           <>
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="text-primary hover:text-primary hover:bg-primary/10"
+                              onClick={() => handleManageCourses(student)}
+                              title="Manage Courses"
+                            >
+                              <Settings2 className="w-4 h-4" />
+                            </Button>
                             <Button 
                               variant="ghost" 
                               size="icon" 
@@ -651,6 +726,85 @@ export default function RegisteredStudents() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Manage Courses Dialog */}
+      <Dialog open={isCoursesDialogOpen} onOpenChange={setIsCoursesDialogOpen}>
+        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-hidden flex flex-col p-0 border-none shadow-2xl">
+          <div className="bg-primary p-6 text-primary-foreground">
+            <div className="flex items-center gap-3 mb-2">
+              <div className="bg-white/20 p-2 rounded-xl">
+                <BookOpen className="w-6 h-6" />
+              </div>
+              <DialogTitle className="text-2xl font-black tracking-tight">Course Enrollment</DialogTitle>
+            </div>
+            <p className="text-primary-foreground/80 font-medium font-mono text-xs uppercase tracking-widest">{studentToManageCourses?.name} • {studentToManageCourses?.matric_no}</p>
+          </div>
+          
+          <div className="p-6 overflow-y-auto space-y-6 bg-card flex-1 custom-scrollbar">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-black uppercase tracking-widest text-primary flex items-center gap-2">
+                  <Settings2 className="w-4 h-4" />
+                  Link Courses to Profile
+                </h3>
+                <Badge variant="outline" className="font-bold">
+                  {studentEnrollments.length} Selected
+                </Badge>
+              </div>
+              
+              {isUpdatingEnrollments && availableClasses.length === 0 ? (
+                <div className="flex items-center justify-center py-12">
+                  <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {availableClasses.map(cls => (
+                    <div 
+                      key={cls.id}
+                      onClick={() => handleToggleEnrollment(cls.id)}
+                      className={cn(
+                        "p-3 rounded-xl border-2 cursor-pointer transition-all flex items-center justify-between",
+                        studentEnrollments.includes(cls.id) 
+                          ? "bg-primary/5 border-primary/30 text-primary" 
+                          : "bg-muted/50 border-transparent hover:border-accent"
+                      )}
+                    >
+                      <div className="flex flex-col">
+                        <span className="text-xs font-bold">{cls.course_name}</span>
+                        <span className="text-[9px] opacity-60 uppercase font-black">{cls.department} • {cls.year_of_study}</span>
+                      </div>
+                      {studentEnrollments.includes(cls.id) && <Check className="w-4 h-4" />}
+                    </div>
+                  ))}
+                  {availableClasses.length === 0 && (
+                    <div className="col-span-2 text-center py-8 text-muted-foreground italic text-sm">
+                      No classes found in the database.
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+          
+          <div className="p-4 border-t flex gap-3 bg-muted/20">
+            <Button 
+              variant="outline" 
+              className="flex-1 rounded-xl font-bold border-2"
+              onClick={() => setIsCoursesDialogOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button 
+              className="flex-1 rounded-xl font-black uppercase tracking-widest shadow-lg shadow-primary/20 bg-green-600 hover:bg-green-700"
+              onClick={saveEnrollments}
+              disabled={isUpdatingEnrollments}
+            >
+              {isUpdatingEnrollments ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Check className="w-4 h-4 mr-2" />}
+              Save Enrollments
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

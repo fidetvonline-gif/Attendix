@@ -171,7 +171,7 @@ export default function StudentCheckIn() {
 
         const distance = calculateDistance(session.latitude, session.longitude, studentLat, studentLon);
         if (distance > ATTENDANCE_RADIUS_METERS) {
-          throw new Error(`Location verification failed. You are ${Math.round(distance)}m away.`);
+          throw new Error(`Location verification failed. You are ${Math.round(distance)}m away. Please ensure you are in the lecture hall and GPS is active.`);
         }
       }
 
