@@ -51,7 +51,11 @@ export const getStudentAnalytics = async (classId: string): Promise<StudentRiskP
 
     if (!students) return [];
 
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+    const apiKey = import.meta.env.VITE_GEMINI_API_KEY || process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      console.warn('Gemini API key is missing. Analytics predictions will use default values.');
+    }
+    const ai = new GoogleGenAI({ apiKey: apiKey || '' });
 
     const profiles: StudentRiskProfile[] = await Promise.all(students.map(async (student) => {
       const studentAttendance = attendance?.filter(a => a.student_id === student.id) || [];
