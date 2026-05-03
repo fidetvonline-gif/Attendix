@@ -25,3 +25,5 @@ export const DEPARTMENTS = [
   'ND Environmental Science and Management Technology',
   'ND Office Technology Management'
 ];
+
+export const ATTENDANCE_RADIUS_METERS = 100; // Allow check-in within 100 meters

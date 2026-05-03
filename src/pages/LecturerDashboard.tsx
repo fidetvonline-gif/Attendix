@@ -281,6 +281,27 @@ export default function LecturerDashboard() {
 
   const startSession = async () => {
     if (!selectedClassId) return;
+    
+    // Attempt to get location to secure the session
+    let latitude: number | null = null;
+    let longitude: number | null = null;
+
+    try {
+      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 5000,
+          maximumAge: 0
+        });
+      });
+      latitude = position.coords.latitude;
+      longitude = position.coords.longitude;
+      toast.info('Location secured for this session.');
+    } catch (err) {
+      console.warn('Geolocation failed or denied:', err);
+      toast.warning('Starting session without location security. Students will be able to check in from anywhere.');
+    }
+
     try {
       // Create a new active session
       const { data, error } = await supabase
@@ -289,6 +310,8 @@ export default function LecturerDashboard() {
           class_id: selectedClassId,
           is_active: true,
           start_time: new Date().toISOString(),
+          latitude,
+          longitude
         })
         .select()
         .single();

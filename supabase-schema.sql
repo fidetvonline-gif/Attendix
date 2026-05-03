@@ -37,6 +37,8 @@ CREATE TABLE public.sessions (
     start_time TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
     end_time TIMESTAMP WITH TIME ZONE,
     is_active BOOLEAN DEFAULT true NOT NULL,
+    latitude DOUBLE PRECISION,
+    longitude DOUBLE PRECISION,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
@@ -46,6 +48,8 @@ CREATE TABLE public.attendance (
     session_id UUID REFERENCES public.sessions(id) ON DELETE CASCADE NOT NULL,
     student_id UUID REFERENCES public.students(id) ON DELETE CASCADE NOT NULL,
     timestamp TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+    latitude DOUBLE PRECISION,
+    longitude DOUBLE PRECISION,
     status TEXT DEFAULT 'present' NOT NULL,
     is_manual_override BOOLEAN DEFAULT false NOT NULL,
     override_reason TEXT,

@@ -2,9 +2,11 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
-import { Fingerprint, Loader2, CheckCircle2, XCircle, AlertTriangle } from 'lucide-react';
+import { Fingerprint, Loader2, CheckCircle2, XCircle, AlertTriangle, MapPin } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
+import { calculateDistance } from '@/lib/utils';
+import { ATTENDANCE_RADIUS_METERS } from '@/lib/constants';
 
 export default function StudentCheckIn() {
   const [isCheckingIn, setIsCheckingIn] = useState(false);
@@ -77,7 +79,7 @@ export default function StudentCheckIn() {
       // 3. Find active session matching the student's department and other attributes
       const { data: activeSessions, error: sessionError } = await supabase
         .from('sessions')
-        .select('id, class_id, created_at, classes(course_name, department, session_year, semester, programme, year_of_study)')
+        .select('id, class_id, created_at, latitude, longitude, classes(course_name, department, session_year, semester, programme, year_of_study)')
         .eq('is_active', true)
         .order('created_at', { ascending: false });
 
@@ -106,6 +108,43 @@ export default function StudentCheckIn() {
       // Take the most recent matching session
       const activeSession = matchingSessions[0];
 
+      // 3.5 Geolocation Check
+      let studentLat: number | null = null;
+      let studentLon: number | null = null;
+
+      if (activeSession.latitude && activeSession.longitude) {
+        toast.loading('Verifying your location...');
+        try {
+          const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+            navigator.geolocation.getCurrentPosition(resolve, reject, {
+              enableHighAccuracy: true,
+              timeout: 10000,
+              maximumAge: 0
+            });
+          });
+          studentLat = position.coords.latitude;
+          studentLon = position.coords.longitude;
+
+          const distance = calculateDistance(
+            activeSession.latitude, 
+            activeSession.longitude, 
+            studentLat, 
+            studentLon
+          );
+
+          if (distance > ATTENDANCE_RADIUS_METERS) {
+            throw new Error(`Location verification failed. You are too far from the classroom (${Math.round(distance)}m away).`);
+          }
+        } catch (err: any) {
+          if (err.code === 1) {
+            throw new Error('Please enable location access to mark your attendance.');
+          }
+          throw err;
+        } finally {
+          toast.dismiss();
+        }
+      }
+
       const courseName = (activeSession.classes as any)?.course_name || 'Unknown Class';
       const classDept = (activeSession.classes as any)?.department;
 
@@ -128,6 +167,8 @@ export default function StudentCheckIn() {
         session_id: activeSession.id,
         student_id: student.id,
         status: 'present',
+        latitude: studentLat,
+        longitude: studentLon,
       });
 
       if (attendanceError) throw attendanceError;
