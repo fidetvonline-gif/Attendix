@@ -52,7 +52,8 @@ export default function StudentID() {
   const fetchStudent = async (id: string) => {
     setIsLoading(true);
     try {
-      const { data, error } = await supabase
+      // Pass 1: Try to fetch student with enrollments
+      let { data, error } = await supabase
         .from('students')
         .select(`
           *,
@@ -61,9 +62,22 @@ export default function StudentID() {
           )
         `)
         .eq('id', id)
-        .single();
+        .maybeSingle();
 
-      if (error) throw error;
+      // Pass 2: Fallback if query failed (likely table missing)
+      if (error || !data) {
+        const { data: fallbackData, error: fallbackError } = await supabase
+          .from('students')
+          .select('*')
+          .eq('id', id)
+          .maybeSingle();
+        
+        if (fallbackError) throw fallbackError;
+        data = fallbackData;
+      }
+
+      if (!data) throw new Error('Student not found');
+
       setStudent(data);
       localStorage.setItem('attendix_student_id', data.id);
       
@@ -97,7 +111,8 @@ export default function StudentID() {
 
     setIsSearching(true);
     try {
-      const { data, error } = await supabase
+      // Pass 1: Try with enrollments
+      let { data, error } = await supabase
         .from('students')
         .select(`
           *,
@@ -108,7 +123,19 @@ export default function StudentID() {
         .ilike('matric_no', searchMatric.trim())
         .maybeSingle();
 
+      // Pass 2: Fallback
       if (error || !data) {
+        const { data: fallbackData, error: fallbackError } = await supabase
+          .from('students')
+          .select('*')
+          .ilike('matric_no', searchMatric.trim())
+          .maybeSingle();
+        
+        if (fallbackError) throw fallbackError;
+        data = fallbackData;
+      }
+
+      if (!data) {
         toast.error('No student found with this Matric Number');
         return;
       }

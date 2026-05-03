@@ -58,13 +58,28 @@ CREATE TABLE public.attendance (
     UNIQUE(session_id, student_id) -- Prevent double check-ins
 );
 
+-- Student Enrollments Table
+CREATE TABLE public.student_enrollments (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    student_id UUID REFERENCES public.students(id) ON DELETE CASCADE NOT NULL,
+    class_id UUID REFERENCES public.classes(id) ON DELETE CASCADE NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+    UNIQUE(student_id, class_id)
+);
+
 -- 2. Enable Row Level Security (RLS)
 ALTER TABLE public.students ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.classes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.attendance ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.student_enrollments ENABLE ROW LEVEL SECURITY;
 
 -- 3. Create RLS Policies
+
+-- Student Enrollments: Anyone can read, anyone can insert/delete (simplified for demo)
+CREATE POLICY "Enable read access for all users" ON public.student_enrollments FOR SELECT USING (true);
+CREATE POLICY "Enable insert access for all users" ON public.student_enrollments FOR INSERT WITH CHECK (true);
+CREATE POLICY "Enable delete access for all users" ON public.student_enrollments FOR DELETE USING (true);
 
 -- Students: Anyone can read and insert (for registration)
 CREATE POLICY "Enable read access for all users" ON public.students FOR SELECT USING (true);

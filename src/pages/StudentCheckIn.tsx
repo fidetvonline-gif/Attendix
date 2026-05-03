@@ -62,17 +62,28 @@ export default function StudentCheckIn() {
       if (!credential) throw new Error('Authentication failed or cancelled.');
 
       // 2. Find student by credential ID
-      const { data: student, error: studentError } = await supabase
+      // Pass 1: Try with enrollments
+      let { data: student, error: studentError } = await supabase
         .from('students')
         .select(`
           *,
           student_enrollments (class_id)
         `)
         .eq('credential_id', credential.id)
-        .single();
+        .maybeSingle();
 
+      // Pass 2: Fallback
       if (studentError || !student) {
-        throw new Error('Fingerprint not recognized. Please register first.');
+        const { data: fallbackData, error: fallbackError } = await supabase
+          .from('students')
+          .select('*')
+          .eq('credential_id', credential.id)
+          .maybeSingle();
+        
+        if (fallbackError || !fallbackData) {
+          throw new Error('Fingerprint not recognized. Please register first.');
+        }
+        student = fallbackData;
       }
 
       setStudentProfile(student);
