@@ -91,7 +91,7 @@ export default function StudentCheckIn() {
       // 3. Find active sessions
       const { data: sessions, error: sessionError } = await supabase
         .from('sessions')
-        .select('id, class_id, created_at, latitude, longitude, classes(course_name, department, session_year, semester, programme, year_of_study)')
+        .select('id, class_id, created_at, latitude, longitude, location_accuracy, classes(course_name, department, session_year, semester, programme, year_of_study)')
         .eq('is_active', true);
 
       if (sessionError || !sessions || sessions.length === 0) {
@@ -156,6 +156,7 @@ export default function StudentCheckIn() {
       // Geolocation check
       let studentLat: number | null = null;
       let studentLon: number | null = null;
+      let studentAccuracy: number | null = null;
 
       if (session.latitude && session.longitude) {
         toast.loading('Verifying location...');
@@ -168,10 +169,16 @@ export default function StudentCheckIn() {
         });
         studentLat = position.coords.latitude;
         studentLon = position.coords.longitude;
+        studentAccuracy = position.coords.accuracy;
 
         const distance = calculateDistance(session.latitude, session.longitude, studentLat, studentLon);
-        if (distance > ATTENDANCE_RADIUS_METERS) {
-          throw new Error(`Location verification failed. You are ${Math.round(distance)}m away. Please ensure you are in the lecture hall and GPS is active.`);
+        
+        // Dynamic radius calculation: base radius + lecturer's error + student's error
+        const sessionAccuracy = session.location_accuracy || 0;
+        const totalPermittedRadius = ATTENDANCE_RADIUS_METERS + sessionAccuracy + studentAccuracy;
+
+        if (distance > totalPermittedRadius) {
+          throw new Error(`Location verification failed. You are ${Math.round(distance)}m away from the lecturer's position. (Permitted: ${Math.round(totalPermittedRadius)}m including GPS error margins).`);
         }
       }
 
@@ -181,7 +188,7 @@ export default function StudentCheckIn() {
         .select('id')
         .eq('session_id', session.id)
         .eq('student_id', student.id)
-        .single();
+        .maybeSingle(); // Changed from single() to handle no results gracefully
 
       if (existing) {
         setStatus('success');
@@ -196,6 +203,7 @@ export default function StudentCheckIn() {
         status: 'present',
         latitude: studentLat,
         longitude: studentLon,
+        location_accuracy: studentAccuracy,
       });
 
       if (error) throw error;

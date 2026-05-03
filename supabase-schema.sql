@@ -39,6 +39,7 @@ CREATE TABLE public.sessions (
     is_active BOOLEAN DEFAULT true NOT NULL,
     latitude DOUBLE PRECISION,
     longitude DOUBLE PRECISION,
+    location_accuracy DOUBLE PRECISION,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
@@ -50,6 +51,7 @@ CREATE TABLE public.attendance (
     timestamp TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
     latitude DOUBLE PRECISION,
     longitude DOUBLE PRECISION,
+    location_accuracy DOUBLE PRECISION,
     status TEXT DEFAULT 'present' NOT NULL,
     is_manual_override BOOLEAN DEFAULT false NOT NULL,
     override_reason TEXT,

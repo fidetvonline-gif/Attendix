@@ -345,21 +345,22 @@ export default function LecturerDashboard() {
     // Attempt to get location to secure the session
     let latitude: number | null = null;
     let longitude: number | null = null;
+    let location_accuracy: number | null = null;
 
     try {
       const position = await new Promise<GeolocationPosition>((resolve, reject) => {
         navigator.geolocation.getCurrentPosition(resolve, reject, {
           enableHighAccuracy: true,
-          timeout: 5000,
+          timeout: 10000,
           maximumAge: 0
         });
       });
       latitude = position.coords.latitude;
       longitude = position.coords.longitude;
-      const accuracy = position.coords.accuracy;
+      location_accuracy = position.coords.accuracy;
       
-      if (accuracy > 100) {
-        toast.warning(`Low location accuracy (${Math.round(accuracy)}m). Students might have trouble checking in. Try moving near a window or outdoors briefly.`);
+      if (location_accuracy > 100) {
+        toast.warning(`Low location accuracy (${Math.round(location_accuracy)}m). Students might have trouble checking in. Try moving near a window.`);
       } else {
         toast.info('Location secured for this session.');
       }
@@ -377,7 +378,8 @@ export default function LecturerDashboard() {
           is_active: true,
           start_time: new Date().toISOString(),
           latitude,
-          longitude
+          longitude,
+          location_accuracy
         })
         .select()
         .single();
