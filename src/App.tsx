@@ -107,11 +107,11 @@ function AppContent() {
         </Routes>
       </main>
 
-      <footer className="py-16 bg-white border-t border-neutral-100 mt-auto overflow-hidden relative">
+      <footer className="py-12 bg-white border-t border-neutral-100 mt-auto relative overflow-hidden">
         <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 blur-[100px] -z-10 rounded-full translate-x-1/2 -translate-y-1/2"></div>
         <div className="max-w-5xl mx-auto px-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-12 mb-16">
-            <div className="flex flex-col gap-6 col-span-1 sm:col-span-2 lg:col-span-1">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-x-8 gap-y-10 mb-12">
+            <div className="col-span-2 md:col-span-1 flex flex-col gap-4">
               <Link to="/" className="flex items-center gap-2 group transition-all self-start">
                 <div className="bg-primary p-1.5 rounded-xl shadow-lg shadow-primary/20 group-hover:scale-110 transition-transform duration-300">
                   <Fingerprint className="w-5 h-5 text-primary-foreground" />
@@ -121,69 +121,50 @@ function AppContent() {
                   <span className="text-[7px] font-black uppercase tracking-[0.2em] text-primary leading-none mt-1">Fidetvmedia Studio</span>
                 </div>
               </Link>
-              <p className="text-sm text-muted-foreground leading-relaxed max-w-xs">
-                A professional-grade biometric attendance system engineered for precision and security. Built with passion by <span className="font-bold text-foreground underline decoration-primary/30 underline-offset-4 pointer-events-none">Fidetvmedia Studio</span>.
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Premium biometric attendance ecosystem engineered for precision performance.
               </p>
-              <div className="flex items-center gap-2">
-                <Badge variant="secondary" className="text-[10px] uppercase tracking-widest font-black py-0.5 px-2 bg-neutral-100 hover:bg-neutral-200 border-none">Enterprise v2.1</Badge>
-                <div className="h-4 w-px bg-neutral-200"></div>
-                <div className="flex gap-2">
-                  <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
-                  <span className="text-[10px] font-bold text-neutral-400 font-mono">SYSTEM ACTIVE</span>
-                </div>
+              <div className="flex items-center gap-2 mt-2">
+                <Badge variant="secondary" className="text-[9px] uppercase tracking-widest font-black py-0.5 px-2 bg-neutral-100 border-none">v2.1 Ent.</Badge>
+                <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
               </div>
             </div>
 
-            <div className="space-y-6">
-              <h4 className="text-xs font-black uppercase tracking-[0.2em] text-primary">Application</h4>
-              <nav className="flex flex-col gap-3">
-                <Link to="/student/register" className="text-sm font-semibold text-muted-foreground hover:text-primary transition-all hover:translate-x-1">Student Registration</Link>
-                <Link to="/student/check-in" className="text-sm font-semibold text-muted-foreground hover:text-primary transition-all hover:translate-x-1">Real-time Check-in</Link>
-                <Link to="/student/id" onClick={handleIDClick} className="text-sm font-semibold text-muted-foreground hover:text-primary transition-all hover:translate-x-1">Digital Student ID</Link>
+            <div className="space-y-4">
+              <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-primary/70">Navigation</h4>
+              <nav className="flex flex-col gap-2">
+                <Link to="/student/register" className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">Registration</Link>
+                <Link to="/student/check-in" className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">Check-in</Link>
+                <Link to="/student/id" onClick={handleIDClick} className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">Digital ID</Link>
               </nav>
             </div>
 
-            <div className="space-y-6">
-              <h4 className="text-xs font-black uppercase tracking-[0.2em] text-primary">Resources</h4>
-              <nav className="flex flex-col gap-3">
-                <Link to="/help" className="text-sm font-semibold text-muted-foreground hover:text-primary transition-all hover:translate-x-1">Help Center</Link>
-                <Link to="/lecturer/login" className="text-sm font-semibold text-muted-foreground hover:text-primary transition-all hover:translate-x-1">Lecturer Portal</Link>
-                <Link to="/admin/dashboard" className="text-sm font-semibold text-muted-foreground hover:text-primary transition-all hover:translate-x-1">Administration</Link>
+            <div className="space-y-4">
+              <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-primary/70">Management</h4>
+              <nav className="flex flex-col gap-2">
+                <Link to="/lecturer/login" className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">Lecturer</Link>
+                <Link to="/help" className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">Support</Link>
               </nav>
             </div>
 
-            <div className="space-y-6">
-              <h4 className="text-xs font-black uppercase tracking-[0.2em] text-primary">Support</h4>
-              <div className="flex flex-col gap-4">
-                <div className="flex flex-col gap-1">
-                  <span className="text-[10px] font-black text-muted-foreground uppercase">WhatsApp Direct</span>
-                  <a href="https://wa.me/2348108889805" target="_blank" rel="noopener noreferrer" className="text-sm font-bold hover:text-primary transition-colors flex items-center gap-2">
-                    Connect on WhatsApp
-                    <Sparkles className="w-3 h-3 text-accent" />
-                  </a>
-                </div>
-                <div className="flex flex-col gap-1">
-                  <span className="text-[10px] font-black text-muted-foreground uppercase">Engineering</span>
-                  <a href="mailto:help.fidetv@gmail.com" className="text-sm font-bold hover:text-primary transition-colors break-all">fidelissibe@gmail.com</a>
-                </div>
+            <div className="space-y-4">
+              <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-primary/70">Connect</h4>
+              <div className="flex flex-col gap-2">
+                <a href="https://wa.me/2348108889805" target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">WhatsApp</a>
+                <a href="mailto:fidelissibe@gmail.com" className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">Engineering</a>
               </div>
             </div>
           </div>
 
-          <div className="pt-10 border-t border-neutral-100 flex flex-col md:flex-row items-center justify-between gap-6">
-            <div className="flex flex-col items-center md:items-start gap-1">
+          <div className="pt-8 border-t border-neutral-100 flex flex-col md:flex-row items-center justify-between gap-6 text-center md:text-left">
+            <div className="space-y-1">
               <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">© 2026 Attendix System</p>
-              <p className="text-[9px] text-muted-foreground/60 font-mono">Designed & Developed in Nigeria • Licensed to Fidetvmedia</p>
+              <p className="text-[9px] text-muted-foreground/50 font-mono">Precision built in Nigeria for Fidetvmedia Studio</p>
             </div>
             
-            <div className="flex items-center gap-6">
-              <div className="flex flex-col items-end">
-                <span className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">Crafted By</span>
-                <span className="text-sm font-black italic bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">Fidetvmedia Studio</span>
-              </div>
-              <div className="hidden sm:block w-10 h-10 bg-neutral-50 rounded-full border border-neutral-100 flex items-center justify-center">
-                <Fingerprint className="w-5 h-5 text-neutral-300" />
-              </div>
+            <div className="flex items-center gap-2 group cursor-default">
+              <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Powered By</span>
+              <span className="text-sm font-black italic bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent group-hover:scale-105 transition-transform">Fidetvmedia Studio</span>
             </div>
           </div>
         </div>
