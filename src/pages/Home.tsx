@@ -3,8 +3,9 @@ import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { User, GraduationCap, Fingerprint, ShieldCheck, Zap, BarChart3, ShieldAlert } from 'lucide-react';
+import { User, GraduationCap, Fingerprint, ShieldCheck, Zap, BarChart3, ShieldAlert, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
 
 export default function Home() {
   const [isAdmin, setIsAdmin] = useState(false);
@@ -24,16 +25,18 @@ export default function Home() {
   return (
     <div className="flex flex-col items-center flex-1 py-12 space-y-20">
       {/* Hero Section */}
-      <section className="text-center space-y-6 max-w-3xl px-4 relative">
-        <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-96 h-96 bg-primary/10 blur-[100px] rounded-full -z-10"></div>
+      <section className="text-center space-y-6 max-w-4xl px-4 relative pt-10">
+        <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[600px] h-[600px] bg-primary/10 blur-[120px] rounded-full -z-10 animate-pulse"></div>
         
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-bold uppercase tracking-wider mb-4 animate-in fade-in slide-in-from-bottom-4 duration-700">
-          <Zap className="w-3 h-3 fill-current" />
-          Next-Gen Attendance
+        <div className="flex flex-col items-center gap-4 mb-4">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-[10px] font-bold uppercase tracking-wider animate-in fade-in slide-in-from-bottom-4 duration-700 delay-300">
+            <Zap className="w-3 h-3 fill-current" />
+            V2.1 Enterprise Edition
+          </div>
         </div>
         
-        <h1 className="text-5xl md:text-7xl font-black tracking-tight text-balance leading-[0.9] animate-in fade-in slide-in-from-bottom-6 duration-1000">
-          Biometric <span className="text-primary">Precision</span> for Every Class.
+        <h1 className="text-6xl md:text-8xl font-black tracking-tighter text-balance leading-[0.85] animate-in fade-in slide-in-from-bottom-6 duration-1000 delay-500 italic">
+          BIOMETRIC <span className="text-primary tracking-tight not-italic">PRECISION.</span>
         </h1>
         
         <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto text-balance font-medium animate-in fade-in slide-in-from-bottom-8 duration-1000 delay-200">
