@@ -91,10 +91,20 @@ CREATE POLICY "Enable insert access for all users" ON public.students FOR INSERT
 CREATE POLICY "Enable read access for all users" ON public.classes FOR SELECT USING (true);
 CREATE POLICY "Enable insert for authenticated users only" ON public.classes FOR INSERT TO authenticated WITH CHECK (auth.uid() = lecturer_id);
 
--- Sessions: Anyone can read, only authenticated lecturers can insert/update
+-- Sessions: Anyone can read, only authenticated lecturers can manage their own
 CREATE POLICY "Enable read access for all users" ON public.sessions FOR SELECT USING (true);
-CREATE POLICY "Enable insert for authenticated users only" ON public.sessions FOR INSERT TO authenticated WITH CHECK (true);
-CREATE POLICY "Enable update for authenticated users only" ON public.sessions FOR UPDATE TO authenticated USING (true);
+CREATE POLICY "Enable insert for authenticated users only" ON public.sessions FOR INSERT TO authenticated WITH CHECK (
+    EXISTS (
+        SELECT 1 FROM public.classes 
+        WHERE id = class_id AND lecturer_id = auth.uid()
+    )
+);
+CREATE POLICY "Enable update for session owners only" ON public.sessions FOR UPDATE TO authenticated USING (
+    EXISTS (
+        SELECT 1 FROM public.classes 
+        WHERE id = class_id AND lecturer_id = auth.uid()
+    )
+);
 
 -- Attendance: Anyone can insert (students checking in), anyone can read (lecturer dashboard)
 CREATE POLICY "Enable read access for all users" ON public.attendance FOR SELECT USING (true);

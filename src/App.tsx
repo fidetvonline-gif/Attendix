@@ -124,10 +124,6 @@ function AppContent() {
               <p className="text-xs text-muted-foreground leading-relaxed">
                 Premium biometric attendance ecosystem engineered for precision performance.
               </p>
-              <div className="flex items-center gap-2 mt-2">
-                <Badge variant="secondary" className="text-[9px] uppercase tracking-widest font-black py-0.5 px-2 bg-neutral-100 border-none">v2.1 Ent.</Badge>
-                <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
-              </div>
             </div>
 
             <div className="space-y-4">
@@ -159,7 +155,7 @@ function AppContent() {
           <div className="pt-8 border-t border-neutral-100 flex flex-col md:flex-row items-center justify-between gap-6 text-center md:text-left">
             <div className="space-y-1">
               <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">© 2026 Attendix System</p>
-              <p className="text-[9px] text-muted-foreground/50 font-mono">Precision built in Nigeria for Fidetvmedia Studio</p>
+              <p className="text-[9px] text-muted-foreground/50 font-mono">Precision engineered in Nigeria and licensed under Fidetvmedia Studio</p>
             </div>
             
             <div className="flex items-center gap-2 group cursor-default">
