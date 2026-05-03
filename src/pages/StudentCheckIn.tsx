@@ -133,7 +133,7 @@ export default function StudentCheckIn() {
           );
 
           if (distance > ATTENDANCE_RADIUS_METERS) {
-            throw new Error(`Location verification failed. You are too far from the classroom (${Math.round(distance)}m away).`);
+            throw new Error(`Location verification failed. You are ${Math.round(distance)}m away, but must be within ${ATTENDANCE_RADIUS_METERS}m of the lecturer's location. Please try moving closer to the front of the class or ensuring your GPS is active.`);
           }
         } catch (err: any) {
           if (err.code === 1) {

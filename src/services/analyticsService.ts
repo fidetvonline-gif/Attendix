@@ -7,10 +7,13 @@ export interface StudentRiskProfile {
   matric_no: string;
   department: string;
   attendance_rate: number;
+  total_attended: number;
+  total_sessions: number;
   trend: 'improving' | 'declining' | 'stable';
   risk_level: 'low' | 'medium' | 'high';
   prediction: string;
   advice: string;
+  checkins: { timestamp: string; session_id: string }[];
 }
 
 export const getStudentAnalytics = async (classId: string): Promise<StudentRiskProfile[]> => {
@@ -26,10 +29,10 @@ export const getStudentAnalytics = async (classId: string): Promise<StudentRiskP
 
     const sessionIds = sessions.map(s => s.id);
 
-    // 2. Fetch all attendance for these sessions
+    // 2. Fetch all attendance for these sessions with timestamps
     const { data: attendance } = await supabase
       .from('attendance')
-      .select('student_id, session_id')
+      .select('student_id, session_id, timestamp')
       .in('session_id', sessionIds);
 
     // 3. Fetch all students that should be in this class
@@ -118,10 +121,16 @@ export const getStudentAnalytics = async (classId: string): Promise<StudentRiskP
         matric_no: student.matric_no,
         department: student.department,
         attendance_rate: Math.round(rate),
+        total_attended: studentAttendance.length,
+        total_sessions: sessions.length,
         trend,
         risk_level,
         prediction,
-        advice
+        advice,
+        checkins: studentAttendance.map(a => ({ 
+          timestamp: a.timestamp, 
+          session_id: a.session_id 
+        }))
       };
     }));
 

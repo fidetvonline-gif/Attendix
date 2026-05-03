@@ -3,6 +3,7 @@
   "description": "Biometric attendance system",
   "requestFramePermissions": [
     "publickey-credentials-get",
-    "publickey-credentials-create"
+    "publickey-credentials-create",
+    "geolocation"
   ]
 }

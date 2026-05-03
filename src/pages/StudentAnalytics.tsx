@@ -15,11 +15,26 @@ import {
   BrainCircuit,
   BarChart3,
   Users,
-  Search
+  Search,
+  Download,
+  FileText,
+  Clock,
+  Info,
+  Calendar
 } from 'lucide-react';
+import { 
+  Dialog, 
+  DialogContent, 
+  DialogDescription, 
+  DialogHeader, 
+  DialogTitle, 
+  DialogTrigger,
+  DialogFooter
+} from '@/components/ui/dialog';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { getStudentAnalytics, StudentRiskProfile } from '@/services/analyticsService';
+import { format } from 'date-fns';
 import { 
   BarChart, 
   Bar, 
@@ -79,6 +94,33 @@ export default function StudentAnalytics() {
       )
     );
   }, [searchQuery, profiles]);
+
+  const [selectedStudent, setSelectedStudent] = useState<StudentRiskProfile | null>(null);
+  const [isDetailOpen, setIsDetailOpen] = useState(false);
+
+  const handleExportCSV = () => {
+    if (profiles.length === 0) return;
+
+    // Create CSV content
+    // Header
+    let csv = "Student Name,Matric Number,Department,Total Sessions,Attended,Rate,Trend,Risk Level,Check-in Timestamps\n";
+    
+    profiles.forEach(p => {
+      const timestamps = p.checkins.map(c => format(new Date(c.timestamp), 'yyyy-MM-dd HH:mm')).join('; ');
+      csv += `"${p.name}","${p.matric_no}","${p.department}",${p.total_sessions},${p.total_attended},"${p.attendance_rate}%","${p.trend}","${p.risk_level}","${timestamps}"\n`;
+    });
+
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `Attendance_Report_${classData?.course_name || 'Class'}_${format(new Date(), 'yyyy-MM-dd')}.csv`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    toast.success('Report exported successfully');
+  };
 
   const riskStats = [
     { name: 'High Risk', value: profiles.filter(p => p.risk_level === 'high').length, color: '#ef4444' },
@@ -204,14 +246,23 @@ export default function StudentAnalytics() {
               </CardTitle>
               <CardDescription>AI-generated predictions and interventions</CardDescription>
             </div>
-            <div className="relative w-full md:w-72">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input 
-                placeholder="Search students..." 
-                className="pl-9 rounded-xl border-none bg-accent/50 focus-visible:ring-primary"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
+            <div className="flex flex-col md:flex-row md:items-center gap-4">
+              <div className="relative w-full md:w-72">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <Input 
+                  placeholder="Search students..." 
+                  className="pl-9 rounded-xl border-none bg-accent/50 focus-visible:ring-primary"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </div>
+              <Button 
+                onClick={handleExportCSV}
+                className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl"
+              >
+                <Download className="w-4 h-4" />
+                Export CSV
+              </Button>
             </div>
           </div>
         </CardHeader>
@@ -219,14 +270,14 @@ export default function StudentAnalytics() {
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow className="hover:bg-transparent border-b border-border/50">
-                  <TableHead className="font-black text-[10px] uppercase tracking-widest pl-6">Student</TableHead>
-                  <TableHead className="font-black text-[10px] uppercase tracking-widest">Attendance</TableHead>
-                  <TableHead className="font-black text-[10px] uppercase tracking-widest">Trend</TableHead>
-                  <TableHead className="font-black text-[10px] uppercase tracking-widest">Risk Level</TableHead>
-                  <TableHead className="font-black text-[10px] uppercase tracking-widest">AI Prediction</TableHead>
-                  <TableHead className="font-black text-[10px] uppercase tracking-widest pr-6">Actionable Advice</TableHead>
-                </TableRow>
+                    <TableRow className="hover:bg-transparent border-b border-border/50">
+                      <TableHead className="font-black text-[10px] uppercase tracking-widest pl-6">Student</TableHead>
+                      <TableHead className="font-black text-[10px] uppercase tracking-widest text-center">Sessions</TableHead>
+                      <TableHead className="font-black text-[10px] uppercase tracking-widest">Attendance Rate</TableHead>
+                      <TableHead className="font-black text-[10px] uppercase tracking-widest">Trend</TableHead>
+                      <TableHead className="font-black text-[10px] uppercase tracking-widest">Risk Level</TableHead>
+                      <TableHead className="font-black text-[10px] uppercase tracking-widest">Actions</TableHead>
+                    </TableRow>
               </TableHeader>
               <TableBody>
                 {filteredProfiles.length === 0 ? (
@@ -243,6 +294,11 @@ export default function StudentAnalytics() {
                           <p className="font-bold text-sm">{p.name}</p>
                           <p className="text-[10px] font-mono opacity-60">{p.matric_no}</p>
                         </div>
+                      </TableCell>
+                      <TableCell className="text-center font-bold text-sm">
+                        <Badge variant="outline" className="bg-primary/5 border-primary/20 text-primary">
+                          {p.total_attended} / {p.total_sessions}
+                        </Badge>
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
@@ -284,18 +340,19 @@ export default function StudentAnalytics() {
                           {p.risk_level}
                         </Badge>
                       </TableCell>
-                      <TableCell className="max-w-[200px]">
-                        <p className="text-xs font-medium leading-relaxed italic text-muted-foreground">
-                          "{p.prediction}"
-                        </p>
-                      </TableCell>
-                      <TableCell className="pr-6 max-w-[250px]">
-                        <div className="flex items-start gap-2 p-2 rounded-lg bg-primary/5 border border-primary/10">
-                          <BrainCircuit className="w-3.5 h-3.5 text-primary mt-0.5 shrink-0" />
-                          <p className="text-[11px] font-bold text-primary leading-tight">
-                            {p.advice}
-                          </p>
-                        </div>
+                      <TableCell>
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          className="rounded-lg hover:bg-primary/10 hover:text-primary gap-2 font-bold"
+                          onClick={() => {
+                            setSelectedStudent(p);
+                            setIsDetailOpen(true);
+                          }}
+                        >
+                          <Info className="w-4 h-4" />
+                          Details
+                        </Button>
                       </TableCell>
                     </TableRow>
                   ))
@@ -305,6 +362,113 @@ export default function StudentAnalytics() {
           </div>
         </CardContent>
       </Card>
+
+      <Dialog open={isDetailOpen} onOpenChange={setIsDetailOpen}>
+        <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto p-0 border-none shadow-2xl rounded-2xl">
+          {selectedStudent && (
+            <div className="flex flex-col">
+              <div className={`p-8 text-white ${
+                selectedStudent.risk_level === 'high' ? 'bg-destructive' :
+                selectedStudent.risk_level === 'medium' ? 'bg-amber-500' :
+                'bg-green-600'
+              }`}>
+                <div className="flex justify-between items-start">
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-black uppercase tracking-widest opacity-80">Student Profile</p>
+                    <h2 className="text-3xl font-black tracking-tight">{selectedStudent.name}</h2>
+                    <p className="font-mono text-sm opacity-90">{selectedStudent.matric_no} • {selectedStudent.department}</p>
+                  </div>
+                  <Badge className="bg-white/20 text-white border-white/30 backdrop-blur-md uppercase font-black text-[10px] tracking-widest">
+                    {selectedStudent.risk_level} Risk
+                  </Badge>
+                </div>
+              </div>
+
+              <div className="p-8 space-y-8 bg-card">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="space-y-4">
+                    <h3 className="text-sm font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+                      <BrainCircuit className="w-4 h-4 text-primary" />
+                      AI Performance Prediction
+                    </h3>
+                    <Card className="bg-primary/5 border-primary/20 shadow-none">
+                      <CardContent className="p-4 space-y-4">
+                        <div className="space-y-2">
+                          <p className="text-xs font-bold text-primary uppercase tracking-widest">Insight</p>
+                          <p className="text-sm font-medium leading-relaxed italic">"{selectedStudent.prediction}"</p>
+                        </div>
+                        <div className="space-y-2 pt-3 border-t border-primary/10">
+                          <p className="text-xs font-bold text-primary uppercase tracking-widest">Action Plan</p>
+                          <p className="text-sm font-bold leading-tight">{selectedStudent.advice}</p>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+
+                  <div className="space-y-4">
+                    <h3 className="text-sm font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+                      <Clock className="w-4 h-4 text-primary" />
+                      Attendance Summary
+                    </h3>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="p-4 rounded-xl bg-accent/50 text-center space-y-1">
+                        <p className="text-[10px] font-black uppercase tracking-widest opacity-60">Attended</p>
+                        <p className="text-2xl font-black">{selectedStudent.total_attended}</p>
+                        <p className="text-[10px] font-medium opacity-60">Out of {selectedStudent.total_sessions}</p>
+                      </div>
+                      <div className="p-4 rounded-xl bg-accent/50 text-center space-y-1">
+                        <p className="text-[10px] font-black uppercase tracking-widest opacity-60">Current Rate</p>
+                        <div className="flex items-center justify-center gap-2">
+                          <p className="text-2xl font-black">{selectedStudent.attendance_rate}%</p>
+                          {selectedStudent.trend === 'improving' ? <TrendingUp className="w-4 h-4 text-green-500" /> : <TrendingDown className="w-4 h-4 text-destructive" />}
+                        </div>
+                        <p className="text-[10px] font-medium opacity-60 uppercase">{selectedStudent.trend} trend</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <h3 className="text-sm font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+                    <Calendar className="w-4 h-4 text-primary" />
+                    Complete Check-in Log
+                  </h3>
+                  <div className="bg-accent/30 rounded-xl p-4">
+                    {selectedStudent.checkins.length === 0 ? (
+                      <p className="text-sm text-center text-muted-foreground py-4 italic">No attendance records found for this student.</p>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {selectedStudent.checkins.map((c, i) => (
+                          <div key={i} className="flex items-center justify-between p-3 bg-card rounded-lg border border-border/50 shadow-sm">
+                            <div className="flex items-center gap-3">
+                              <div className="bg-primary/10 p-2 rounded-lg">
+                                <CheckCircle2 className="w-4 h-4 text-primary" />
+                              </div>
+                              <div className="space-y-0.5">
+                                <p className="text-[11px] font-bold">{format(new Date(c.timestamp), 'MMMM d, yyyy')}</p>
+                                <p className="text-[9px] font-medium text-muted-foreground">{format(new Date(c.timestamp), 'h:mm a')}</p>
+                              </div>
+                            </div>
+                            <Badge variant="outline" className="text-[8px] font-mono opacity-60 leading-none h-4">
+                              {c.session_id.slice(0, 8)}
+                            </Badge>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-4">
+                  <Button variant="default" onClick={() => setIsDetailOpen(false)} className="rounded-xl font-black uppercase tracking-widest px-8">
+                    Done
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

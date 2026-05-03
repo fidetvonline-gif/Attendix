@@ -7,12 +7,24 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, LogOut, PlusCircle, PlayCircle, Users, GraduationCap, History, Edit, Trash2, Clock, CheckCircle2, StopCircle, ArrowRight, LayoutDashboard, Calendar, BookOpen, Plus, Info, BrainCircuit } from 'lucide-react';
+import { Loader2, LogOut, PlusCircle, PlayCircle, Users, GraduationCap, History, Edit, Trash2, Clock, CheckCircle2, StopCircle, ArrowRight, LayoutDashboard, Calendar, BookOpen, Plus, Info, BrainCircuit, BarChart3 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { ACADEMIC_SESSIONS, SEMESTERS, PROGRAMMES, DEPARTMENTS, YEARS_OF_STUDY } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
+
+import { 
+  BarChart, 
+  Bar, 
+  XAxis, 
+  YAxis, 
+  CartesianGrid, 
+  Tooltip as RechartsTooltip, 
+  ResponsiveContainer,
+  Cell
+} from 'recharts';
+import { useMemo } from 'react';
 
 export default function LecturerDashboard() {
   const [classes, setClasses] = useState<any[]>([]);
@@ -296,7 +308,13 @@ export default function LecturerDashboard() {
       });
       latitude = position.coords.latitude;
       longitude = position.coords.longitude;
-      toast.info('Location secured for this session.');
+      const accuracy = position.coords.accuracy;
+      
+      if (accuracy > 100) {
+        toast.warning(`Low location accuracy (${Math.round(accuracy)}m). Students might have trouble checking in. Try moving near a window or outdoors briefly.`);
+      } else {
+        toast.info('Location secured for this session.');
+      }
     } catch (err) {
       console.warn('Geolocation failed or denied:', err);
       toast.warning('Starting session without location security. Students will be able to check in from anywhere.');
@@ -338,6 +356,17 @@ export default function LecturerDashboard() {
     setViewingClassDetails(cls);
     setIsViewDetailsDialogOpen(true);
   };
+
+  const chartData = useMemo(() => {
+    return classes.map(cls => {
+      const stats = classStats[cls.id] || { rate: 0, totalAttendance: 0 };
+      return {
+        name: cls.course_name.length > 15 ? cls.course_name.substring(0, 15) + '...' : cls.course_name,
+        rate: stats.rate,
+        count: stats.totalAttendance
+      };
+    }).sort((a, b) => b.rate - a.rate);
+  }, [classes, classStats]);
 
   if (isLoading) {
     return (
@@ -407,6 +436,36 @@ export default function LecturerDashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {classes.length > 0 && (
+        <Card className="border-none shadow-xl shadow-black/5 bg-card/50 backdrop-blur-sm">
+          <CardHeader>
+            <CardTitle className="text-lg font-black flex items-center gap-2">
+              <BarChart3 className="w-5 h-5 text-primary" />
+              Course Performance Overview
+            </CardTitle>
+            <CardDescription>Comparative attendance rates across your courses</CardDescription>
+          </CardHeader>
+          <CardContent className="h-[250px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chartData}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(0,0,0,0.05)" />
+                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 600 }} />
+                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 600 }} hide />
+                <RechartsTooltip 
+                  contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }}
+                  cursor={{ fill: 'rgba(0,0,0,0.02)' }}
+                />
+                <Bar dataKey="rate" radius={[4, 4, 0, 0]}>
+                  {chartData.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={entry.rate < 50 ? '#ef4444' : entry.rate < 75 ? '#f59e0b' : '#3b82f6'} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="space-y-6">
         <div className="flex items-center justify-between">

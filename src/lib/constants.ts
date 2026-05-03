@@ -26,4 +26,4 @@ export const DEPARTMENTS = [
   'ND Office Technology Management'
 ];
 
-export const ATTENDANCE_RADIUS_METERS = 100; // Allow check-in within 100 meters
+export const ATTENDANCE_RADIUS_METERS = 300; // Allow check-in within 300 meters to account for GPS inaccuracy indoors
