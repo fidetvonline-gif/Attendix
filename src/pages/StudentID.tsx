@@ -5,12 +5,15 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Loader2, ArrowLeft, User, GraduationCap, ShieldCheck, Download, Search } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Loader2, ArrowLeft, User, GraduationCap, ShieldCheck, Download, Search, History, CheckCircle2, Clock } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { toast } from 'sonner';
+import { format } from 'date-fns';
 
 export default function StudentID() {
   const [student, setStudent] = useState<any>(null);
+  const [attendance, setAttendance] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchMatric, setSearchMatric] = useState('');
   const [isSearching, setIsSearching] = useState(false);
@@ -51,13 +54,35 @@ export default function StudentID() {
     try {
       const { data, error } = await supabase
         .from('students')
-        .select('*')
+        .select(`
+          *,
+          student_enrollments (
+            classes (id, course_name, department)
+          )
+        `)
         .eq('id', id)
         .single();
 
       if (error) throw error;
       setStudent(data);
       localStorage.setItem('attendix_student_id', data.id);
+      
+      // Fetch student's attendance history
+      const { data: attendanceData } = await supabase
+        .from('attendance')
+        .select(`
+          timestamp,
+          status,
+          sessions (
+            classes (
+              course_name
+            )
+          )
+        `)
+        .eq('student_id', id)
+        .order('timestamp', { ascending: false });
+      
+      setAttendance(attendanceData || []);
     } catch (err: any) {
       console.error(err);
       toast.error('Failed to load student record');
@@ -74,7 +99,12 @@ export default function StudentID() {
     try {
       const { data, error } = await supabase
         .from('students')
-        .select('*')
+        .select(`
+          *,
+          student_enrollments (
+            classes (id, course_name, department)
+          )
+        `)
         .ilike('matric_no', searchMatric.trim())
         .maybeSingle();
 
@@ -242,6 +272,20 @@ export default function StudentID() {
                     Verified
                   </div>
                 </div>
+                <div className="bg-muted/50 p-4 rounded-2xl col-span-2">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1">Enrolled Courses</p>
+                  <div className="flex flex-wrap gap-1">
+                    {student.student_enrollments?.length > 0 ? (
+                      student.student_enrollments.map((e: any) => (
+                        <Badge key={e.classes.id} variant="secondary" className="text-[9px] bg-primary/10 text-primary border-none">
+                          {e.classes.course_name}
+                        </Badge>
+                      ))
+                    ) : (
+                      <span className="text-[10px] font-bold text-muted-foreground italic text-muted-foreground/60">No courses selected</span>
+                    )}
+                  </div>
+                </div>
               </div>
 
               <Button 
@@ -272,6 +316,40 @@ export default function StudentID() {
             </p>
           </CardContent>
         </Card>
+
+        {attendance.length > 0 && (
+          <div className="mt-8 space-y-4">
+            <h3 className="text-sm font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2 px-2">
+              <History className="w-4 h-4 text-primary" />
+              Attendance History
+            </h3>
+            <div className="space-y-3">
+              {attendance.map((record, index) => (
+                <Card key={index} className="border-none shadow-xl shadow-black/5 bg-card/50 backdrop-blur-sm overflow-hidden rounded-2xl">
+                  <CardContent className="p-4 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-lg bg-green-500/10 text-green-600">
+                        <CheckCircle2 className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-black uppercase tracking-tight text-primary">
+                          {(record.sessions as any)?.classes?.course_name || 'Unknown Course'}
+                        </p>
+                        <div className="flex items-center gap-2 text-[10px] font-bold text-muted-foreground uppercase opacity-60">
+                           <Clock className="w-3 h-3" />
+                           {format(new Date(record.timestamp), 'MMM d, yyyy • h:mm a')}
+                        </div>
+                      </div>
+                    </div>
+                    <Badge variant="outline" className="bg-green-500/5 text-green-600 border-green-500/20 text-[10px] font-black uppercase tracking-widest">
+                      {record.status}
+                    </Badge>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

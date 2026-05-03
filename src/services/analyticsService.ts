@@ -16,14 +16,27 @@ export interface StudentRiskProfile {
   checkins: { timestamp: string; session_id: string }[];
 }
 
-export const getStudentAnalytics = async (classId: string): Promise<StudentRiskProfile[]> => {
+export const getStudentAnalytics = async (
+  classId: string,
+  filters?: { startDate?: string; endDate?: string; department?: string }
+): Promise<StudentRiskProfile[]> => {
   try {
     // 1. Fetch all sessions for this class
-    const { data: sessions } = await supabase
+    let sessionQuery = supabase
       .from('sessions')
       .select('id, start_time')
-      .eq('class_id', classId)
-      .order('start_time', { ascending: true });
+      .eq('class_id', classId);
+
+    if (filters?.startDate) {
+      sessionQuery = sessionQuery.gte('start_time', new Date(filters.startDate).toISOString());
+    }
+    if (filters?.endDate) {
+      const end = new Date(filters.endDate);
+      end.setHours(23, 59, 59, 999);
+      sessionQuery = sessionQuery.lte('start_time', end.toISOString());
+    }
+
+    const { data: sessions } = await sessionQuery.order('start_time', { ascending: true });
 
     if (!sessions || sessions.length === 0) return [];
 
@@ -36,7 +49,6 @@ export const getStudentAnalytics = async (classId: string): Promise<StudentRiskP
       .in('session_id', sessionIds);
 
     // 3. Fetch all students that should be in this class
-    // (Based on class criteria - simplified for now to students who have attended at least once or we can fetch all)
     const { data: classData } = await supabase
       .from('classes')
       .select('*')
@@ -44,9 +56,16 @@ export const getStudentAnalytics = async (classId: string): Promise<StudentRiskP
       .single();
 
     let studentsQuery = supabase.from('students').select('*');
-    if (classData.department && classData.department !== 'All') {
-      studentsQuery = studentsQuery.eq('department', classData.department);
+    
+    // Priority: Explicit filter department > Class defined department
+    const deptToFilter = filters?.department !== 'all' && filters?.department 
+      ? filters.department 
+      : (classData.department && classData.department !== 'All' ? classData.department : null);
+
+    if (deptToFilter) {
+      studentsQuery = studentsQuery.eq('department', deptToFilter);
     }
+    
     if (classData.programme) studentsQuery = studentsQuery.eq('programme', classData.programme);
     if (classData.year_of_study) studentsQuery = studentsQuery.eq('year_of_study', classData.year_of_study);
 

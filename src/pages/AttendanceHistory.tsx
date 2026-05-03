@@ -6,10 +6,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, ArrowLeft, Calendar, Clock, Users, Search } from 'lucide-react';
+import { Loader2, ArrowLeft, Calendar, Clock, Users, Search, Download, FileSpreadsheet } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { format, isAfter, isBefore, startOfDay, endOfDay } from 'date-fns';
+import { DEPARTMENTS } from '@/lib/constants';
 
 export default function AttendanceHistory() {
   const [sessions, setSessions] = useState<any[]>([]);
@@ -19,9 +20,11 @@ export default function AttendanceHistory() {
   
   // Filters
   const [selectedClass, setSelectedClass] = useState<string>('all');
+  const [selectedDepartment, setSelectedDepartment] = useState<string>('all');
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
   const [sortBy, setSortBy] = useState<string>('desc');
+  const [isExporting, setIsExporting] = useState(false);
   const [searchParams] = useSearchParams();
 
   const navigate = useNavigate();
@@ -107,6 +110,11 @@ export default function AttendanceHistory() {
       result = result.filter(s => s.class_id === selectedClass);
     }
 
+    // Filter by department
+    if (selectedDepartment !== 'all') {
+      result = result.filter(s => s.classes?.department === selectedDepartment);
+    }
+
     // Filter by date range
     if (startDate) {
       const start = startOfDay(new Date(startDate));
@@ -126,6 +134,66 @@ export default function AttendanceHistory() {
 
     setFilteredSessions(result);
   }, [sessions, selectedClass, startDate, endDate, sortBy]);
+
+  const handleExportCSV = async () => {
+    if (filteredSessions.length === 0) {
+      toast.error('No sessions to export');
+      return;
+    }
+
+    setIsExporting(true);
+    try {
+      const sessionIds = filteredSessions.map(s => s.id);
+      
+      // Fetch all attendance for these sessions with student and class details
+      const { data, error } = await supabase
+        .from('attendance')
+        .select(`
+          timestamp,
+          status,
+          students (name, matric_no, department),
+          sessions (classes (course_name))
+        `)
+        .in('session_id', sessionIds)
+        .order('timestamp', { ascending: false });
+
+      if (error) throw error;
+
+      if (!data || data.length === 0) {
+        toast.info('No attendance records found for the selected sessions');
+        return;
+      }
+
+      // Create CSV
+      const header = "Student Name,Matric Number,Student Department,Course,Status,Date,Time\n";
+      const rows = data.map(item => {
+        const student = (item.students as any);
+        const course = (item.sessions as any)?.classes?.course_name;
+        const date = format(new Date(item.timestamp), 'yyyy-MM-dd');
+        const time = format(new Date(item.timestamp), 'HH:mm:ss');
+        
+        return `"${student?.name || ''}","${student?.matric_no || ''}","${student?.department || ''}","${course || ''}","${item.status}","${date}","${time}"`;
+      }).join('\n');
+
+      const csvContent = header + rows;
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.setAttribute("href", url);
+      link.setAttribute("download", `Attendance_History_Report_${format(new Date(), 'yyyy-MM-dd')}.csv`);
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      
+      toast.success(`Exported ${data.length} records successfully`);
+    } catch (err: any) {
+      console.error(err);
+      toast.error('Failed to export CSV: ' + err.message);
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   if (isLoading) {
     return (
@@ -147,6 +215,20 @@ export default function AttendanceHistory() {
         </div>
       </div>
 
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <h2 className="text-lg font-semibold">
+          Results ({filteredSessions.length})
+        </h2>
+        <Button 
+          onClick={handleExportCSV} 
+          disabled={isExporting || filteredSessions.length === 0}
+          className="gap-2 font-bold rounded-xl"
+        >
+          {isExporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+          Export CSV ({filteredSessions.length} sessions)
+        </Button>
+      </div>
+
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-medium flex items-center gap-2">
@@ -166,6 +248,21 @@ export default function AttendanceHistory() {
                   <SelectItem value="all">All Classes</SelectItem>
                   {classes.map(c => (
                     <SelectItem key={c.id} value={c.id}>{c.course_name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div className="space-y-2">
+              <Label>Department</Label>
+              <Select value={selectedDepartment} onValueChange={setSelectedDepartment}>
+                <SelectTrigger>
+                  <SelectValue placeholder="All Departments" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Departments</SelectItem>
+                  {DEPARTMENTS.map(dept => (
+                    <SelectItem key={dept} value={dept}>{dept}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -210,6 +307,7 @@ export default function AttendanceHistory() {
               size="sm" 
               onClick={() => {
                 setSelectedClass('all');
+                setSelectedDepartment('all');
                 setStartDate('');
                 setEndDate('');
                 setSortBy('desc');

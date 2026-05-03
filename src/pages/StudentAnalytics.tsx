@@ -20,7 +20,11 @@ import {
   FileText,
   Clock,
   Info,
-  Calendar
+  Calendar,
+  BookMarked,
+  PlusCircle,
+  Trash2,
+  Settings2
 } from 'lucide-react';
 import { 
   Dialog, 
@@ -35,6 +39,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { getStudentAnalytics, StudentRiskProfile } from '@/services/analyticsService';
 import { format } from 'date-fns';
+import { DEPARTMENTS } from '@/lib/constants';
 import { 
   BarChart, 
   Bar, 
@@ -48,6 +53,9 @@ import {
   Pie
 } from 'recharts';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { cn } from '@/lib/utils';
 
 export default function StudentAnalytics() {
   const { classId } = useParams<{ classId: string }>();
@@ -56,12 +64,19 @@ export default function StudentAnalytics() {
   const [classData, setClassData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  
+  // New Filter state
+  const [startDate, setStartDate] = useState<string>('');
+  const [endDate, setEndDate] = useState<string>('');
+  const [selectedDept, setSelectedDept] = useState<string>('all');
+
   const navigate = useNavigate();
 
   useEffect(() => {
     if (!classId) return;
 
     const fetchData = async () => {
+      setIsLoading(true);
       try {
         const { data: cls } = await supabase
           .from('classes')
@@ -71,7 +86,11 @@ export default function StudentAnalytics() {
         
         setClassData(cls);
 
-        const analytics = await getStudentAnalytics(classId);
+        const analytics = await getStudentAnalytics(classId, {
+          startDate,
+          endDate,
+          department: selectedDept
+        });
         setProfiles(analytics);
         setFilteredProfiles(analytics);
       } catch (err) {
@@ -83,7 +102,7 @@ export default function StudentAnalytics() {
     };
 
     fetchData();
-  }, [classId]);
+  }, [classId, startDate, endDate, selectedDept]);
 
   useEffect(() => {
     const query = searchQuery.toLowerCase();
@@ -97,6 +116,65 @@ export default function StudentAnalytics() {
 
   const [selectedStudent, setSelectedStudent] = useState<StudentRiskProfile | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
+  const [isManagingCourses, setIsManagingCourses] = useState(false);
+  const [availableClasses, setAvailableClasses] = useState<any[]>([]);
+  const [studentEnrollments, setStudentEnrollments] = useState<string[]>([]);
+  const [isUpdatingEnrollments, setIsUpdatingEnrollments] = useState(false);
+
+  useEffect(() => {
+    const fetchAllClasses = async () => {
+      const { data } = await supabase.from('classes').select('id, course_name, department');
+      if (data) setAvailableClasses(data);
+    };
+    fetchAllClasses();
+  }, []);
+
+  useEffect(() => {
+    if (selectedStudent && isDetailOpen) {
+      const fetchStudentCourses = async () => {
+        const { data } = await supabase
+          .from('student_enrollments')
+          .select('class_id')
+          .eq('student_id', selectedStudent.student_id);
+        if (data) setStudentEnrollments(data.map(d => d.class_id));
+      };
+      fetchStudentCourses();
+    }
+  }, [selectedStudent, isDetailOpen]);
+
+  const handleToggleEnrollment = async (classId: string) => {
+    const isEnrolled = studentEnrollments.includes(classId);
+    setStudentEnrollments(prev => 
+      isEnrolled ? prev.filter(id => id !== classId) : [...prev, classId]
+    );
+  };
+
+  const saveEnrollments = async () => {
+    if (!selectedStudent) return;
+    setIsUpdatingEnrollments(true);
+    try {
+      // 1. Delete all existing
+      await supabase.from('student_enrollments').delete().eq('student_id', selectedStudent.student_id);
+      
+      // 2. Insert new ones
+      if (studentEnrollments.length > 0) {
+        const { error } = await supabase.from('student_enrollments').insert(
+          studentEnrollments.map(id => ({
+            student_id: selectedStudent.student_id,
+            class_id: id
+          }))
+        );
+        if (error) throw error;
+      }
+      toast.success('Enrollments updated successfully');
+      setIsManagingCourses(false);
+    } catch (error: any) {
+      console.error(error);
+      toast.error('Failed to update enrollments');
+    } finally {
+      setIsUpdatingEnrollments(false);
+    }
+  };
 
   const handleExportCSV = () => {
     if (profiles.length === 0) return;
@@ -166,6 +244,104 @@ export default function StudentAnalytics() {
           </h1>
           <p className="text-muted-foreground font-medium">{classData?.course_name} • Success Prediction Report</p>
         </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <Card className="border-none shadow-xl shadow-black/5 bg-card/50 backdrop-blur-sm">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm font-black flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-primary" />
+              Filter by Date Range
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label className="text-[10px] font-black uppercase tracking-widest opacity-60">From</Label>
+                <Input 
+                  type="date" 
+                  value={startDate} 
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="rounded-xl border-none bg-accent/50 h-9 text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] font-black uppercase tracking-widest opacity-60">To</Label>
+                <Input 
+                  type="date" 
+                  value={endDate} 
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="rounded-xl border-none bg-accent/50 h-9 text-xs"
+                />
+              </div>
+            </div>
+            {(startDate || endDate) && (
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={() => { setStartDate(''); setEndDate(''); }}
+                className="w-full h-8 text-[10px] font-black uppercase tracking-widest text-destructive hover:bg-destructive/10"
+              >
+                Reset Dates
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="border-none shadow-xl shadow-black/5 bg-card/50 backdrop-blur-sm">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm font-black flex items-center gap-2">
+              <Users className="w-4 h-4 text-primary" />
+              Filter by Department
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <Select value={selectedDept} onValueChange={setSelectedDept}>
+              <SelectTrigger className="rounded-xl border-none bg-accent/50 h-10 font-bold text-xs">
+                <SelectValue placeholder="All Departments" />
+              </SelectTrigger>
+              <SelectContent className="rounded-xl">
+                <SelectItem value="all">All Departments</SelectItem>
+                {DEPARTMENTS.map(dept => (
+                  <SelectItem key={dept} value={dept}>{dept}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {selectedDept !== 'all' && (
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={() => setSelectedDept('all')}
+                className="w-full h-8 text-[10px] font-black uppercase tracking-widest text-destructive hover:bg-destructive/10"
+              >
+                Reset Department
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="border-none shadow-xl shadow-black/5 bg-card/50 backdrop-blur-sm">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm font-black flex items-center gap-2">
+              <BarChart3 className="w-4 h-4 text-primary" />
+              Summary
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-widest opacity-60">Total Students</p>
+                <p className="text-3xl font-black">{profiles.length}</p>
+              </div>
+              <div className="text-right">
+                <p className="text-[10px] font-black uppercase tracking-widest opacity-60">Avg. Rate</p>
+                <p className="text-3xl font-black text-primary">
+                  {profiles.length > 0 ? Math.round(profiles.reduce((acc, p) => acc + p.attendance_rate, 0) / profiles.length) : 0}%
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -459,11 +635,59 @@ export default function StudentAnalytics() {
                   </div>
                 </div>
 
-                <div className="flex justify-end pt-4">
-                  <Button variant="default" onClick={() => setIsDetailOpen(false)} className="rounded-xl font-black uppercase tracking-widest px-8">
+                <div className="flex justify-between items-center pt-4 border-t border-border/50">
+                  <Button 
+                    variant="outline" 
+                    onClick={() => setIsManagingCourses(!isManagingCourses)} 
+                    className="rounded-xl font-bold gap-2"
+                  >
+                    <Settings2 className="w-4 h-4" />
+                    {isManagingCourses ? 'Cancel Editing' : 'Manage Course Enrollments'}
+                  </Button>
+                  <Button variant="default" onClick={() => { setIsDetailOpen(false); setIsManagingCourses(false); }} className="rounded-xl font-black uppercase tracking-widest px-8">
                     Done
                   </Button>
                 </div>
+
+                {isManagingCourses && (
+                  <div className="pt-6 space-y-4 animate-in slide-in-from-top-4 duration-300">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-black uppercase tracking-widest text-primary flex items-center gap-2">
+                        <PlusCircle className="w-4 h-4" />
+                        Modify Enrollments
+                      </h3>
+                      <Button 
+                        size="sm" 
+                        onClick={saveEnrollments} 
+                        disabled={isUpdatingEnrollments}
+                        className="rounded-lg h-8 bg-green-600 hover:bg-green-700"
+                      >
+                        {isUpdatingEnrollments ? <Loader2 className="w-3 h-3 animate-spin mr-2" /> : <CheckCircle2 className="w-3 h-3 mr-2" />}
+                        Save Changes
+                      </Button>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-2 custom-scrollbar p-1">
+                      {availableClasses.map(cls => (
+                        <div 
+                          key={cls.id}
+                          onClick={() => handleToggleEnrollment(cls.id)}
+                          className={cn(
+                            "p-3 rounded-xl border-2 cursor-pointer transition-all flex items-center justify-between",
+                            studentEnrollments.includes(cls.id) 
+                              ? "bg-primary/5 border-primary/30 text-primary" 
+                              : "bg-muted/50 border-transparent hover:border-accent"
+                          )}
+                        >
+                          <div className="flex flex-col">
+                            <span className="text-xs font-bold">{cls.course_name}</span>
+                            <span className="text-[9px] opacity-60 uppercase font-black">{cls.department}</span>
+                          </div>
+                          {studentEnrollments.includes(cls.id) && <CheckCircle2 className="w-4 h-4" />}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}

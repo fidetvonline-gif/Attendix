@@ -23,24 +23,28 @@ Attendix is a full-stack web application designed for modern educational institu
 
 ### 📋 Management Tools
 - **Class Management:** Create, edit, and delete classes.
-- **Attendance History:** View and export historical data to CSV.
-- **Student ID Cards:** Digital ID cards with QR codes for quick identification.
+- **Attendance History:** Advanced filtering (Department, Date Range) with one-click CSV export.
+- **Student ID Cards:** Digital ID cards with embedded QR codes and real-time attendance tracking.
+- **Multi-Course Enrollment:** Unified biometric registration allowing students to link their identity to all enrolled courses.
+- **Enrollment Documents:** Automatic PDF generation on registration for verifiable physical proof.
+- **Administrative Overrides:** Lecturers can manually adjust student course lists to correct enrollment errors.
 
 ---
 
 ## 3. User Roles
 
 ### 🎓 Students
-- Register biometric credentials.
-- Check-in to active sessions.
+- Register biometric credentials once for multiple courses.
+- Check-in to active sessions for any enrolled course.
 - View and download digital Student ID cards.
+- Automated PDF enrollment certificate download.
 
 ### 👨‍🏫 Lecturers
-- Manage their own classes.
-- Start/Stop attendance sessions.
-- View real-time attendance lists.
-- Access AI-powered student success analytics.
-- Export attendance data for grading.
+- Manage their own classes and start/stop live sessions.
+- Dashboard with real-time session counters and predictive charts.
+- AI-powered predictive analytics for student success.
+- Manual override for student course registration.
+- Export attendance data with granular filters.
 
 ### 🛠️ Administrators
 - Full oversight of all classes in the system.
@@ -57,6 +61,7 @@ Attendix is a full-stack web application designed for modern educational institu
 - **Icons:** Lucide React.
 - **Animations:** Motion (formerly Framer Motion).
 - **Charts:** Recharts for data visualization.
+- **Documentation:** jsPDF and jsPDF-AutoTable for automated report generation.
 
 ### Backend & Database
 - **Database:** Supabase (PostgreSQL).

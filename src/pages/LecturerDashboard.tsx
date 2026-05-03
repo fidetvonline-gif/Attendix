@@ -30,6 +30,7 @@ export default function LecturerDashboard() {
   const [classes, setClasses] = useState<any[]>([]);
   const [classStats, setClassStats] = useState<Record<string, any>>({});
   const [studentCount, setStudentCount] = useState<number>(0);
+  const [activeSessionsCount, setActiveSessionsCount] = useState<number>(0);
   const [isLoading, setIsLoading] = useState(true);
   const [user, setUser] = useState<any>(null);
   
@@ -101,6 +102,9 @@ export default function LecturerDashboard() {
         if (countError) throw countError;
         setStudentCount(count || 0);
 
+        // Fetch active sessions
+        fetchActiveSessions(classesData || [], isUserAdmin);
+
       } catch (err: any) {
         console.error(err);
         toast.error('Failed to load dashboard');
@@ -116,6 +120,50 @@ export default function LecturerDashboard() {
     await supabase.auth.signOut();
     navigate('/');
   };
+
+  const fetchActiveSessions = async (classesData: any[], isUserAdmin: boolean) => {
+    try {
+      let query = supabase
+        .from('sessions')
+        .select('*', { count: 'exact', head: true })
+        .eq('is_active', true);
+      
+      if (!isUserAdmin) {
+        const classIds = classesData.map(c => c.id);
+        if (classIds.length === 0) {
+          setActiveSessionsCount(0);
+          return;
+        }
+        query = query.in('class_id', classIds);
+      }
+
+      const { count, error } = await query;
+      if (error) throw error;
+      setActiveSessionsCount(count || 0);
+    } catch (error) {
+      console.error('Error fetching active sessions:', error);
+    }
+  };
+
+  // Real-time subscription for active sessions
+  useEffect(() => {
+    if (!user) return;
+
+    const channel = supabase
+      .channel('public:sessions')
+      .on('postgres_changes', { 
+        event: '*', 
+        schema: 'public', 
+        table: 'sessions' 
+      }, () => {
+        fetchActiveSessions(classes, isAdmin);
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user, isAdmin, classes]);
 
   const fetchClassStats = async (classesData: any[]) => {
     try {
@@ -409,30 +457,57 @@ export default function LecturerDashboard() {
 
         <Card className="border-none shadow-xl shadow-black/5 bg-card/50 backdrop-blur-sm">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Active Classes</CardTitle>
+            <CardTitle className="text-sm font-bold uppercase tracking-wider text-muted-foreground">My Courses</CardTitle>
             <div className="p-2 rounded-lg bg-primary/10 text-primary">
               <GraduationCap className="h-4 w-4" />
             </div>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-black">{classes.length}</div>
-            <p className="text-xs text-muted-foreground font-medium mt-2">Assigned courses</p>
+            <p className="text-xs text-muted-foreground font-medium mt-2">Active courses</p>
+          </CardContent>
+        </Card>
+
+        <Card className={cn(
+          "border-none shadow-xl shadow-black/5 backdrop-blur-sm transition-all duration-500",
+          activeSessionsCount > 0 ? "bg-primary text-primary-foreground" : "bg-card/50"
+        )}>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className={cn(
+              "text-sm font-bold uppercase tracking-wider",
+              activeSessionsCount > 0 ? "text-primary-foreground/80" : "text-muted-foreground"
+            )}>Active Sessions</CardTitle>
+            <div className={cn(
+              "p-2 rounded-lg",
+              activeSessionsCount > 0 ? "bg-white/20 animate-pulse" : "bg-primary/10 text-primary"
+            )}>
+              <PlayCircle className="h-4 w-4" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-black">{activeSessionsCount}</div>
+            <p className={cn(
+              "text-xs font-medium mt-2",
+              activeSessionsCount > 0 ? "text-primary-foreground/80" : "text-muted-foreground"
+            )}>
+              {activeSessionsCount === 1 ? '1 session' : `${activeSessionsCount} sessions`} in progress
+            </p>
           </CardContent>
         </Card>
 
         <Card 
-          className="group cursor-pointer border-none shadow-xl shadow-black/5 bg-primary text-primary-foreground hover:bg-primary/90 transition-all duration-300 hover:-translate-y-1"
+          className="group cursor-pointer border-none shadow-xl shadow-black/5 bg-card/50 backdrop-blur-sm hover:bg-card transition-all duration-300 hover:-translate-y-1"
           onClick={() => navigate('/lecturer/history')}
         >
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-bold uppercase tracking-wider opacity-80">History</CardTitle>
-            <div className="p-2 rounded-lg bg-white/20 group-hover:rotate-12 transition-transform">
+            <CardTitle className="text-sm font-bold uppercase tracking-wider text-muted-foreground">History</CardTitle>
+            <div className="p-2 rounded-lg bg-primary/10 text-primary group-hover:rotate-12 transition-transform">
               <History className="h-4 w-4" />
             </div>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-black">Archive</div>
-            <p className="text-xs opacity-80 font-medium mt-2">View past attendance →</p>
+            <p className="text-xs text-primary font-bold mt-2">View past records →</p>
           </CardContent>
         </Card>
       </div>
