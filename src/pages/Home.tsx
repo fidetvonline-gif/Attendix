@@ -23,10 +23,10 @@ export default function Home() {
   }, []);
 
   return (
-    <div className="flex flex-col items-center flex-1 py-12 space-y-20">
+    <div className="flex flex-col items-center flex-1 py-12 space-y-20 w-full overflow-x-hidden">
       {/* Hero Section */}
-      <section className="text-center space-y-6 max-w-4xl px-4 relative pt-10">
-        <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[600px] h-[600px] bg-primary/10 blur-[120px] rounded-full -z-10 animate-pulse"></div>
+      <section className="text-center space-y-6 max-w-4xl px-4 relative pt-10 overflow-visible">
+        <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[600px] h-[600px] bg-primary/10 blur-[120px] rounded-full -z-10 animate-pulse pointer-events-none max-w-[100vw]"></div>
         
         <div className="flex flex-col items-center gap-4 mb-4">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-[10px] font-bold uppercase tracking-wider animate-in fade-in slide-in-from-bottom-4 duration-700 delay-300">

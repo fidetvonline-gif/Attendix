@@ -16,7 +16,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ isLoading }) => {
             opacity: 0,
             transition: { duration: 0.8, ease: [0.43, 0.13, 0.23, 0.96] } 
           }}
-          className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-white overflow-hidden"
+          className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-white overflow-hidden touch-none select-none"
         >
           <div className="relative flex flex-col items-center">
             {/* Logo Animation */}

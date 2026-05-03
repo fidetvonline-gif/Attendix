@@ -54,9 +54,9 @@ function AppContent() {
   };
 
   return (
-    <div className="min-h-screen bg-neutral-50 flex flex-col font-sans">
+    <div className="min-h-screen bg-neutral-50 flex flex-col font-sans overflow-x-hidden w-full relative">
       <SplashScreen isLoading={isAppLoading} />
-      <header className="glass sticky top-0 z-50 shadow-sm border-b border-white/20">
+      <header className="glass sticky top-0 z-50 shadow-sm border-b border-white/20 w-full">
         <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2 group transition-all">
             <div className="bg-primary p-1.5 rounded-xl shadow-lg shadow-primary/20 group-hover:scale-110 transition-transform duration-300">
@@ -107,8 +107,8 @@ function AppContent() {
         </Routes>
       </main>
 
-      <footer className="py-12 bg-white border-t border-neutral-100 mt-auto relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 blur-[100px] -z-10 rounded-full translate-x-1/2 -translate-y-1/2"></div>
+      <footer className="py-12 bg-white border-t border-neutral-100 mt-auto relative overflow-hidden w-full">
+        <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 blur-[100px] -z-10 rounded-full translate-x-1/2 -translate-y-1/2 pointer-events-none"></div>
         <div className="max-w-5xl mx-auto px-4">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-x-8 gap-y-10 mb-12">
             <div className="col-span-2 md:col-span-1 flex flex-col gap-4">
