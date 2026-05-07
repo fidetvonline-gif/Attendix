@@ -359,7 +359,7 @@ export default function LecturerDashboard() {
       longitude = position.coords.longitude;
       location_accuracy = position.coords.accuracy;
       
-      if (location_accuracy > 100) {
+      if (location_accuracy > 1000) {
         toast.warning(`Low location accuracy (${Math.round(location_accuracy)}m). Students might have trouble checking in. Try moving near a window.`);
       } else {
         toast.info('Location secured for this session.');
