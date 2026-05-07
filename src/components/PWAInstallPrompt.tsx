@@ -2,20 +2,27 @@ import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Download, X, Smartphone } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence } from 'motion/react';
 
 export default function PWAInstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
+    const isDismissed = localStorage.getItem('pwa_install_dismissed');
+    
     const handler = (e: any) => {
       // Prevent Chrome 67 and earlier from automatically showing the prompt
       e.preventDefault();
       // Stash the event so it can be triggered later.
       setDeferredPrompt(e);
-      // Show our custom install UI
-      setIsVisible(true);
+      
+      // Delay prompt until the user has interacted or spent some time
+      if (!isDismissed) {
+        setTimeout(() => {
+          setIsVisible(true);
+        }, 15000); // 15 seconds delay
+      }
     };
 
     window.addEventListener('beforeinstallprompt', handler);
@@ -42,6 +49,11 @@ export default function PWAInstallPrompt() {
     setDeferredPrompt(null);
     setIsVisible(false);
   };
+  
+  const handleDismiss = () => {
+    setIsVisible(false);
+    localStorage.setItem('pwa_install_dismissed', 'true');
+  };
 
   return (
     <AnimatePresence>
@@ -52,40 +64,39 @@ export default function PWAInstallPrompt() {
           exit={{ y: 100, opacity: 0 }}
           className="fixed bottom-4 left-4 right-4 z-[100] md:left-auto md:right-4 md:w-96"
         >
-          <Card className="border-none shadow-2xl bg-primary text-primary-foreground overflow-hidden">
+          <Card className="border-none shadow-2xl bg-white text-neutral-900 overflow-hidden border border-neutral-200">
             <CardContent className="p-4">
               <div className="flex items-start gap-4">
-                <div className="bg-white/20 p-2 rounded-xl">
-                  <Smartphone className="w-6 h-6" />
+                <div className="bg-primary/10 p-2 rounded-xl text-primary mt-0.5">
+                  <Smartphone className="w-5 h-5" />
                 </div>
                 <div className="flex-1 space-y-1">
                   <h3 className="font-bold text-sm">Install Attendix App</h3>
-                  <p className="text-xs opacity-90">
-                    Add Attendix to your home screen for a faster, more secure experience.
+                  <p className="text-xs text-muted-foreground">
+                    Add Attendix to your device for offline support and faster access.
                   </p>
                   <div className="flex items-center gap-2 pt-2">
                     <Button 
                       size="sm" 
-                      variant="secondary" 
                       className="h-8 text-xs font-bold rounded-lg"
                       onClick={handleInstall}
                     >
                       <Download className="w-3 h-3 mr-1" />
-                      Install Now
+                      Install
                     </Button>
                     <Button 
                       size="sm" 
                       variant="ghost" 
-                      className="h-8 text-xs font-bold rounded-lg hover:bg-white/10"
-                      onClick={() => setIsVisible(false)}
+                      className="h-8 text-xs font-bold rounded-lg text-neutral-500 hover:text-neutral-900"
+                      onClick={handleDismiss}
                     >
-                      Maybe Later
+                      Not now
                     </Button>
                   </div>
                 </div>
                 <button 
-                  onClick={() => setIsVisible(false)}
-                  className="opacity-60 hover:opacity-100 transition-opacity"
+                  onClick={handleDismiss}
+                  className="text-neutral-400 hover:text-neutral-900 transition-colors"
                 >
                   <X className="w-4 h-4" />
                 </button>

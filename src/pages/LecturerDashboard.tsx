@@ -359,10 +359,13 @@ export default function LecturerDashboard() {
       longitude = position.coords.longitude;
       location_accuracy = position.coords.accuracy;
       
-      if (location_accuracy > 1000) {
-        toast.warning(`Low location accuracy (${Math.round(location_accuracy)}m). Students might have trouble checking in. Try moving near a window.`);
-      } else {
-        toast.info('Location secured for this session.');
+      if (location_accuracy > 100) {
+        const proceed = window.confirm(`Low location accuracy (${Math.round(location_accuracy)}m). Students might have trouble checking in.\n\nPlease enable higher location accuracy in your device settings or try moving near a window.\n\nDo you want to proceed with this session anyway?`);
+        if (!proceed) {
+          setIsStartSessionDialogOpen(false);
+          setSelectedClassId(null);
+          return;
+        }
       }
     } catch (err) {
       console.warn('Geolocation failed or denied:', err);
@@ -390,7 +393,7 @@ export default function LecturerDashboard() {
       navigate(`/lecturer/session/${data.id}`);
     } catch (err: any) {
       console.error(err);
-      toast.error('Failed to start session');
+      toast.error(`Failed to start session: ${err?.message || 'Unknown error'}`);
     } finally {
       setIsStartSessionDialogOpen(false);
       setSelectedClassId(null);
