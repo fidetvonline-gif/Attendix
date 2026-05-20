@@ -17,6 +17,7 @@ import AdminDashboard from './pages/AdminDashboard';
 import AdminRoute from './components/AdminRoute';
 import PWAInstallPrompt from './components/PWAInstallPrompt';
 import Help from './pages/Help';
+import Methodology from './pages/Methodology';
 import { Fingerprint, HelpCircle, ShieldCheck, Sparkles } from 'lucide-react';
 import { SplashScreen } from './components/SplashScreen';
 
@@ -68,6 +69,7 @@ function AppContent() {
           </Link>
           <nav className="hidden sm:flex items-center gap-6">
             <Link to="/help" className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">Help</Link>
+            <Link to="/methodology" className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">Methodology</Link>
             <Link 
               to="/student/id" 
               onClick={handleIDClick}
@@ -104,6 +106,7 @@ function AppContent() {
             </AdminRoute>
           } />
           <Route path="/help" element={<Help />} />
+          <Route path="/methodology" element={<Methodology />} />
         </Routes>
       </main>
 
@@ -140,6 +143,7 @@ function AppContent() {
               <nav className="flex flex-col gap-2">
                 <Link to="/lecturer/login" className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">Lecturer</Link>
                 <Link to="/help" className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">Support</Link>
+                <Link to="/methodology" className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">Methodology</Link>
               </nav>
             </div>
 
