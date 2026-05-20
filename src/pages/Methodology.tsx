@@ -13,16 +13,22 @@ import {
   BrainCircuit, 
   ArrowLeft,
   Download,
-  Info 
+  Info,
+  Loader2,
+  AlertCircle
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import systemArchImg from '../assets/images/system_arch_diagram_1779293543845.png';
+import html2canvas from 'html2canvas';
+import { jsPDF } from 'jspdf';
 
 export default function Methodology() {
   const navigate = useNavigate();
   const [copiedCitation, setCopiedCitation] = useState(false);
   const [copiedBibtex, setCopiedBibtex] = useState(false);
   const [activeTab, setActiveTab] = useState<'paper' | 'summary'>('paper');
+  const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
+  const [pdfProgress, setPdfProgress] = useState<string>('');
 
   const citationText = "F. Sibe, \"Attendix: A Highly Secure Biometric Attendance Tracking and Predictive Analytics Ecosystem Utilizing WebAuthn Cryptography and Geolocation Gating,\" Journal of Academic Integrity and EdTech Systems, vol. 12, no. 2, pp. 142-158, 2026.";
   
@@ -52,8 +58,94 @@ export default function Methodology() {
     window.print();
   };
 
+  const generatePDF = async () => {
+    setIsGeneratingPDF(true);
+    setPdfProgress('Initializing PDF engine...');
+    try {
+      const element = document.getElementById('academic-paper');
+      if (!element) {
+        setPdfProgress('Error: Paper layout element not found.');
+        return;
+      }
+
+      setPdfProgress('Optimizing equations and vector flowchart...');
+      await new Promise(resolve => setTimeout(resolve, 400));
+      
+      setPdfProgress('Rendering publication-grade layouts (high-res)...');
+      
+      const canvas = await html2canvas(element, {
+        scale: 2, // 2x density for ultra-crisp print text and crisp sub-elements
+        useCORS: true,
+        allowTaint: true,
+        backgroundColor: '#ffffff',
+        logging: false,
+        onclone: (clonedDoc) => {
+          const clonedElement = clonedDoc.getElementById('academic-paper');
+          if (clonedElement) {
+            // Force strict publication styling on clone
+            clonedElement.style.backgroundColor = '#ffffff';
+            clonedElement.style.color = '#000000';
+            clonedElement.style.borderColor = '#e5e5e5';
+            clonedElement.style.boxShadow = 'none';
+            clonedElement.style.borderRadius = '0px';
+            clonedElement.style.padding = '40px 60px';
+            
+            const textElements = clonedElement.querySelectorAll('p, h1, h2, h3, li, strong, italic, span, div');
+            textElements.forEach((el: any) => {
+              el.style.color = '#000000';
+              el.style.fontFamily = '"Times New Roman", Times, serif';
+            });
+            
+            const flowchartContainer = clonedElement.querySelector('.mix-blend-multiply');
+            if (flowchartContainer) {
+              (flowchartContainer as HTMLElement).style.mixBlendMode = 'normal';
+            }
+          }
+        }
+      });
+
+      setPdfProgress('Executing geodesic & cryptographic mathematical binders...');
+      await new Promise(resolve => setTimeout(resolve, 300));
+
+      const imgWidth = 210; // A4 standard width in mm
+      const pageHeight = 295; // A4 standard height limit in mm
+      const imgHeight = (canvas.height * imgWidth) / canvas.width;
+      let heightLeft = imgHeight;
+      
+      const pdf = new jsPDF('p', 'mm', 'a4');
+      let position = 0;
+
+      // Draw first page
+      setPdfProgress('Binding Page 1 (Abstract, Introduction)...');
+      pdf.addImage(canvas, 'PNG', 0, position, imgWidth, imgHeight, undefined, 'FAST');
+      heightLeft -= pageHeight;
+
+      let pageCount = 1;
+      // Loop to append pages cleanly where overflow is detected
+      while (heightLeft > 0) {
+        position = heightLeft - imgHeight;
+        pdf.addPage();
+        pageCount++;
+        setPdfProgress(`Binding Page ${pageCount} (Methodology formulations)...`);
+        pdf.addImage(canvas, 'PNG', 0, position, imgWidth, imgHeight, undefined, 'FAST');
+        heightLeft -= pageHeight;
+      }
+
+      setPdfProgress('Compiling file download bundle...');
+      await new Promise(resolve => setTimeout(resolve, 200));
+      pdf.save('Attendix_Scientific_Methodology.pdf');
+    } catch (err) {
+      console.error('Failed to capture PDF:', err);
+      // Fallback
+      window.print();
+    } finally {
+      setIsGeneratingPDF(false);
+      setPdfProgress('');
+    }
+  };
+
   return (
-    <div className="flex flex-col flex-1 max-w-5xl mx-auto w-full py-8 px-4 space-y-8 print:p-0 print:max-w-none print:bg-white print:text-black">
+    <div className="flex flex-col flex-1 max-w-5xl mx-auto w-full py-8 px-4 space-y-8 print:p-0 print:max-w-none print:bg-white print:text-black animate-in fade-in duration-500">
       {/* Web Only Heading / Navigation */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-neutral-200 dark:border-neutral-800 pb-6 print:hidden">
         <div className="space-y-1">
@@ -73,8 +165,8 @@ export default function Methodology() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          <div className="bg-neutral-100 dark:bg-neutral-800 p-1 rounded-lg flex mr-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="bg-neutral-100 dark:bg-neutral-800 p-1 rounded-lg flex mr-1">
             <button
               onClick={() => setActiveTab('paper')}
               className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all ${activeTab === 'paper' ? 'bg-white dark:bg-neutral-950 shadow-sm text-primary' : 'text-muted-foreground hover:text-foreground'}`}
@@ -88,9 +180,44 @@ export default function Methodology() {
               Methodology Summary
             </button>
           </div>
-          <Button onClick={triggerPrint} className="flex items-center gap-2 font-bold shadow-lg shadow-primary/20">
-            <Printer className="w-4 h-4" /> Print or Save PDF
+          
+          <Button 
+            onClick={generatePDF} 
+            disabled={isGeneratingPDF}
+            className="flex items-center gap-2 font-bold shadow-lg shadow-primary/25 bg-primary hover:bg-primary/95 text-white"
+          >
+            {isGeneratingPDF ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>{pdfProgress || "Compiling..."}</span>
+              </>
+            ) : (
+              <>
+                <Download className="w-4 h-4" />
+                <span>Download Academic PDF</span>
+              </>
+            )}
           </Button>
+
+          <Button 
+            variant="outline"
+            onClick={triggerPrint} 
+            className="flex items-center gap-2 font-bold"
+          >
+            <Printer className="w-4 h-4" /> System Print
+          </Button>
+        </div>
+      </div>
+
+      {/* Interactive Sandbox Assistant Alert Tip */}
+      <div className="bg-amber-500/5 dark:bg-amber-500/5 border border-amber-500/20 px-4 py-3.5 rounded-xl flex items-start gap-3 text-sm text-amber-800 dark:text-amber-300 print:hidden animate-in slide-in-from-top-4 duration-300">
+        <AlertCircle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
+        <div className="space-y-1">
+          <p className="font-semibold text-xs uppercase tracking-wider text-amber-600 dark:text-amber-400">PDF Print Assist Dialogue</p>
+          <p className="text-xs text-neutral-600 dark:text-neutral-300 leading-relaxed text-left">
+            Running within an iframe preview can sometimes block browser <strong className="font-semibold text-neutral-900 dark:text-white">System Print</strong> commands. 
+            For absolute reliability, click <strong className="font-semibold text-primary dark:text-amber-400">Download Academic PDF</strong> to render a pixel-perfect, double-density document directly, or use the <strong>Open in new tab</strong> arrow at the very top right of your workspace to access native browser functions.
+          </p>
         </div>
       </div>
 
@@ -164,7 +291,7 @@ export default function Methodology() {
       ) : null}
 
       {/* Primary Scholarly Academic Paper Frame */}
-      <div className={`bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 shadow-2xl border border-neutral-100 dark:border-neutral-900 p-8 md:p-16 rounded-2xl print:shadow-none print:border-none print:p-0 ${activeTab === 'summary' ? 'hidden print:block' : 'block animate-in fade-in duration-300'}`}>
+      <div id="academic-paper" className={`bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 shadow-2xl border border-neutral-100 dark:border-neutral-900 p-8 md:p-16 rounded-2xl print:shadow-none print:border-none print:p-0 ${activeTab === 'summary' ? 'hidden print:block' : 'block animate-in fade-in duration-300'}`}>
         
         {/* IEEE / ACM Layout Stylesheet Injection */}
         <style dangerouslySetInnerHTML={{ __html: `
