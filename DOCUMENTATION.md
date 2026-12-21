@@ -84,7 +84,7 @@ Attendix is a full-stack web application designed for modern educational institu
 1. **Environment Variables:**
    - `VITE_SUPABASE_URL`: Your Supabase project URL.
    - `VITE_SUPABASE_ANON_KEY`: Your Supabase anonymous key.
-   - `GEMINI_API_KEY`: Your Google AI Studio API key.
+   - `GEMINI_API_KEY`: Your Gemini API key.
 2. **Database:** Run the provided migrations to set up `students`, `classes`, `sessions`, and `attendance` tables.
 3. **Deployment:** Compatible with any modern static hosting (Vercel, Netlify, Cloud Run).
 
