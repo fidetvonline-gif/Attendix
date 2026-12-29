@@ -70,6 +70,12 @@ export const api = {
   checkIn: (body: unknown) => post<any>('/check-in', body),
   clock: (body: unknown) => post<any>('/clock', body),
   manualAttendance: (body: unknown) => post<any>('/attendance/manual', body),
+  manualScan: (body: unknown) => post<any>('/attendance/manual-scan', body),
+  manualClockScan: (body: unknown) => post<any>('/attendance/manual-clock-scan', body),
+  analysis: (scope: string, id: string, threshold: number) =>
+    request<{ analysis: any }>(`/analysis?scope=${encodeURIComponent(scope)}&id=${encodeURIComponent(id)}&threshold=${threshold}`),
+  analysisCsvUrl: (scope: string, id: string, threshold: number) =>
+    `/api/analysis?scope=${encodeURIComponent(scope)}&id=${encodeURIComponent(id)}&threshold=${threshold}&format=csv`,
   reviewAttendance: (id: string, decision: 'accept' | 'reject', note?: string) => post(`/attendance/${id}/review`, { decision, note }),
   attendance: (params: Record<string, string | undefined> = {}) => request<{ attendance: AttendanceRecord[] }>(`/attendance${qs(params)}`),
   insights: () => request<{ insights: Insight[]; modelGenerated: boolean; note: string }>('/insights'),

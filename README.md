@@ -63,15 +63,29 @@ validation -> import; duplicates by course_code within the institution are
 skipped, a department column in the file is honoured find-or-create,
 max 500 rows per import, audit-logged), students with course-enrollment management, session start from lecturer
 location, live session board (4-second polling) with rotating QR/code, flag
-review (accept/reject with note), manual/personal-QR sign-in with required
-reason, absent list, attendance history with filters + CSV, course
+review (accept/reject with note), three ways to be marked present (own-device
+check-in, lecturer scans student ID card QR with camera, lecturer manual
+bypass selecting the student — card scan and bypass require a stated preset
+reason: No device / phone, Injury / medical, Application or device failure,
+Approved absence / off-site, ID card checked in hall, Other + detail;
+recorded manual, duplicate-guarded, audit-logged), absent list, attendance history with filters + CSV, course
 attendance percentages, Artificial Intelligence insights, audit log.
 
 Company/parastatal staff screens: dashboard, units & staff accounts,
 teams/shifts CRUD with workplace location, employees with team assignment,
 live present/late/absent board (4-second polling), flagged clock-event
 review, attendance history + CSV, monthly payroll-ready summary + CSV,
-insights, audit log.
+insights, audit log. Company manual clock mirrors this (manager card scan
+or bypass with preset reason).
+
+**Analysis** (menu, both interfaces): analyse a course/class or department
+(company: team/shift or unit) at an adjustable threshold (default 75% exam
+eligibility) — members, sessions/workdays held, average attendance,
+present/late/absent/flagged/blocked/manual counts, distribution, trend,
+students liable to fail (below threshold), students not attending (none
+attended or absent last 3+), strong attenders, manual-bypass count with
+reasons breakdown, deterministic staff + student advice (possible/review
+wording, no proof/punishment), CSV export and print. API: `GET /api/analysis?scope=course|department|team|unit&id=&threshold=`.
 
 Legacy routes (`/student/*`, `/lecturer/*`, `/admin/dashboard`) redirect to
 the new screens. The legacy Supabase client layer and screens were removed;

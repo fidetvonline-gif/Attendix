@@ -492,3 +492,183 @@ export function toCsv(headers, rows) {
   };
   return [headers.join(','), ...rows.map((r) => headers.map((h) => esc(r[h])).join(','))].join('\n') + '\n';
 }
+
+/** Preset reasons a lecturer/manager must state for a manual bypass. */
+export const BYPASS_REASONS = [
+  'No device / phone',
+  'Injury / medical',
+  'Application or device failure',
+  'Approved absence / off-site',
+  'ID card checked in hall',
+  'Other',
+];
+
+/**
+ * Resolve a manual-bypass reason from { reasonPreset, reasonDetail, reason }.
+ * A preset is required by the UI; a plain legacy `reason` string is still
+ * accepted for older clients. "Other" requires free-text detail.
+ * Returns { ok:true, preset, detail, stored } or { ok:false, error }.
+ */
+export function resolveBypassReason(body = {}) {
+  const preset = typeof body.reasonPreset === 'string' ? body.reasonPreset.trim() : '';
+  const detail = typeof body.reasonDetail === 'string' ? body.reasonDetail.trim() : '';
+  const legacy = typeof body.reason === 'string' ? body.reason.trim() : '';
+  if (preset) {
+    if (!BYPASS_REASONS.includes(preset)) {
+      return { ok: false, error: `Choose a bypass reason: ${BYPASS_REASONS.join('; ')}` };
+    }
+    if (preset === 'Other' && !detail) {
+      return { ok: false, error: 'State the reason for this manual bypass (Other requires detail)' };
+    }
+    return { ok: true, preset, detail, stored: detail ? `${preset} — ${detail}` : preset };
+  }
+  if (legacy) return { ok: true, preset: null, detail: legacy, stored: legacy };
+  return { ok: false, error: 'A reason is required for manual bypass — choose one (e.g. No device / phone, Injury / medical, Application or device failure)' };
+}
+
+/**
+ * Parse a member personal-ID QR payload (JSON string or object) as printed
+ * on the digital ID card. Returns { memberId, organisationId, externalId }
+ * or null when it is not an Attendix member card.
+ */
+export function parseMemberQr(payload) {
+  let data = payload;
+  if (typeof payload === 'string') {
+    try { data = JSON.parse(payload.trim()); } catch { return null; }
+  }
+  if (!data || typeof data !== 'object') return null;
+  if (data.attendix !== 'member' || !data.memberId) return null;
+  return {
+    memberId: String(data.memberId),
+    organisationId: data.organisationId ? String(data.organisationId) : null,
+    externalId: data.externalId ? String(data.externalId) : null,
+  };
+}
+
+const ATTENDED_STATUSES = ['verified', 'present', 'late', 'manual'];
+
+/**
+ * Class / department (or team / unit) attendance analysis.
+ * input: {
+ *   scopeType, scopeName, threshold (default 75),
+ *   members: [{id,name,externalId,departmentName}],
+ *   events: [{id,label,timestamp}]  // sessions held, or observed workdays
+ *   expectedByMember: {memberId: [eventId,...]},
+ *   records: [{memberId,eventId,status,overrideReason,isManual,timestamp}]
+ * }
+ * Deterministic, evidence-based; advice uses possible/review wording and
+ * never claims proof or recommends automatic punishment.
+ */
+export function buildAnalysis(input) {
+  const threshold = Math.min(100, Math.max(1, Number(input.threshold) || 75));
+  const members = input.members ?? [];
+  const events = [...(input.events ?? [])].sort((a, b) => String(a.timestamp).localeCompare(String(b.timestamp)));
+  const eventIds = new Set(events.map((e) => e.id));
+  const records = (input.records ?? []).filter((r) => eventIds.has(r.eventId));
+  const byMember = groupBy(records, 'memberId');
+  const counts = { verified: 0, present: 0, late: 0, flagged: 0, blocked: 0, manual: 0 };
+  for (const r of records) if (r.status in counts) counts[r.status] += 1;
+
+  const rows = members.map((m) => {
+    const expected = (input.expectedByMember?.[m.id] ?? events.map((e) => e.id))
+      .filter((id) => eventIds.has(id));
+    const mine = byMember[m.id] ?? [];
+    const attendedEvents = new Set(mine.filter((r) => ATTENDED_STATUSES.includes(r.status)).map((r) => r.eventId));
+    const attended = expected.filter((id) => attendedEvents.has(id)).length;
+    const pct = expected.length ? Math.round((attended / expected.length) * 1000) / 10 : null;
+    let streak = 0;
+    for (let i = expected.length - 1; i >= 0; i -= 1) {
+      if (attendedEvents.has(expected[i])) break;
+      streak += 1;
+    }
+    return {
+      memberId: m.id, name: m.name, externalId: m.externalId,
+      departmentName: m.departmentName ?? null,
+      expected: expected.length, attended,
+      absent: expected.length - attended,
+      late: mine.filter((r) => r.status === 'late').length,
+      flagged: mine.filter((r) => r.status === 'flagged').length,
+      manual: mine.filter((r) => r.status === 'manual' || r.isManual).length,
+      attendancePct: pct, absenceStreak: streak,
+      atRisk: pct !== null && pct < threshold,
+      notAttending: expected.length > 0 && (attended === 0 || streak >= 3),
+      strong: pct !== null && pct >= 90,
+    };
+  }).sort((a, b) => (a.attendancePct ?? 101) - (b.attendancePct ?? 101) || a.name.localeCompare(b.name));
+
+  const scored = rows.filter((r) => r.attendancePct !== null);
+  const averagePct = scored.length
+    ? Math.round((scored.reduce((s, r) => s + r.attendancePct, 0) / scored.length) * 10) / 10 : null;
+  const buckets = [
+    { label: '90–100%', min: 90, max: 100.01 }, { label: '75–89%', min: 75, max: 90 },
+    { label: '50–74%', min: 50, max: 75 }, { label: '25–49%', min: 25, max: 50 },
+    { label: '0–24%', min: 0, max: 25 },
+  ].map((b) => ({ label: b.label, count: scored.filter((r) => r.attendancePct >= b.min && r.attendancePct < b.max).length }));
+
+  const trend = events.map((e) => {
+    const expectedHere = members.filter((m) =>
+      (input.expectedByMember?.[m.id] ?? events.map((x) => x.id)).includes(e.id)).length;
+    const presentHere = new Set(records
+      .filter((r) => r.eventId === e.id && ATTENDED_STATUSES.includes(r.status))
+      .map((r) => r.memberId)).size;
+    return {
+      eventId: e.id, label: e.label, timestamp: e.timestamp,
+      expected: expectedHere, present: presentHere,
+      attendancePct: expectedHere ? Math.round((presentHere / expectedHere) * 1000) / 10 : null,
+    };
+  });
+
+  const manualRecords = records.filter((r) => r.status === 'manual' || r.isManual);
+  const reasonCounts = {};
+  for (const r of manualRecords) {
+    const key = String(r.overrideReason ?? 'No reason recorded').split(' — ')[0].trim() || 'No reason recorded';
+    reasonCounts[key] = (reasonCounts[key] ?? 0) + 1;
+  }
+  const manualByReason = Object.entries(reasonCounts)
+    .map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count);
+
+  const atRisk = rows.filter((r) => r.atRisk);
+  const notAttending = rows.filter((r) => r.notAttending);
+  const strong = rows.filter((r) => r.strong);
+  const totalExpected = rows.reduce((s, r) => s + r.expected, 0);
+  const manualRate = totalExpected ? Math.round((manualRecords.length / totalExpected) * 1000) / 10 : 0;
+
+  const advice = [];
+  if (!events.length || !members.length) {
+    advice.push({ audience: 'staff', title: 'Not enough data yet',
+      detail: 'Hold sessions (or record clock-ins) for this group first; analysis and advice appear once attendance records exist.' });
+  } else {
+    if (atRisk.length) advice.push({ audience: 'staff',
+      title: `${atRisk.length} ${atRisk.length === 1 ? 'person is' : 'people are'} below the ${threshold}% threshold — possible exam-eligibility risk`,
+      detail: `Follow up individually with: ${atRisk.slice(0, 10).map((r) => `${r.name} (${r.attendancePct}%)`).join(', ')}${atRisk.length > 10 ? ` and ${atRisk.length - 10} more` : ''}. Check for genuine barriers (health, timetable clash, device access) before any decision.` });
+    if (notAttending.length) advice.push({ audience: 'staff',
+      title: `${notAttending.length} not attending recently`,
+      detail: `${notAttending.slice(0, 10).map((r) => `${r.name} (absent last ${r.absenceStreak})`).join(', ')}${notAttending.length > 10 ? ` and ${notAttending.length - 10} more` : ''}. Consider a welfare check or department follow-up; absence alone does not prove disengagement.` });
+    if (counts.flagged) advice.push({ audience: 'staff', title: `Review ${counts.flagged} flagged record(s)`,
+      detail: 'Flagged sign-ins are not counted as confirmed attendance here. Accept or reject each with a note so percentages reflect your decision.' });
+    if (manualRecords.length && manualRate >= 10) advice.push({ audience: 'staff',
+      title: `Manual bypass is ${manualRate}% of expected attendance — review the pattern`,
+      detail: `Reasons recorded: ${manualByReason.map((r) => `${r.reason} (${r.count})`).join(', ')}. A high rate may mean device/access problems worth fixing, or bypass being used too freely — review, do not assume misuse.` });
+    if (averagePct !== null && averagePct < threshold) advice.push({ audience: 'staff',
+      title: `Group average ${averagePct}% is below the ${threshold}% threshold`,
+      detail: 'Consider timetable/venue checks, reminders before sessions, and a make-up or revision session. Share the attendance expectation clearly with the group.' });
+    if (strong.length) advice.push({ audience: 'staff', title: `${strong.length} strong attender(s) at 90%+`,
+      detail: `Recognise consistent attendance (${strong.slice(0, 5).map((r) => r.name).join(', ')}${strong.length > 5 ? '…' : ''}); positive recognition supports the habit for the whole group.` });
+    advice.push({ audience: 'students', title: 'Advice you can share with the group',
+      detail: `Attendance below ${threshold}% may affect exam eligibility. If you have no phone, present your printed ID card QR for the lecturer to scan. If injury, illness or app failure stops you signing in, tell the lecturer the same day so a manual bypass with reason can be recorded.` });
+  }
+
+  return {
+    scopeType: input.scopeType, scopeName: input.scopeName, threshold,
+    modelGenerated: false,
+    note: 'Deterministic analysis computed from attendance records. It flags possible risk for human review; it does not prove proxy sign-in and recommends no automatic punishment.',
+    summary: {
+      members: members.length, eventsHeld: events.length, averagePct,
+      counts, absentTotal: rows.reduce((s, r) => s + r.absent, 0),
+      atRiskCount: atRisk.length, notAttendingCount: notAttending.length, strongCount: strong.length,
+      manualBypassCount: manualRecords.length, manualRatePct: manualRate,
+    },
+    distribution: buckets, trend, manualByReason,
+    members: rows, atRisk, notAttending, strong, advice,
+  };
+}

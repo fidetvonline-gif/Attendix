@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
 import {
-  BookOpen, Building2, CalendarClock, ClipboardList, Download, FileSpreadsheet, Flag, GraduationCap, IdCard, LayoutDashboard,
+  BarChart3, BookOpen, Building2, CalendarClock, Camera, ClipboardList, Download, FileSpreadsheet, Flag, GraduationCap, IdCard, LayoutDashboard,
   MapPin, Pencil, Play, Plus, Printer, ScanLine, Settings as SettingsIcon, ShieldCheck, Sparkles, Square, Trash2, Upload, Users, X,
 } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -188,6 +188,135 @@ export function InsightsPanel({ compact = false, initial }: { compact?: boolean;
     </div> : <Empty text="No insights yet — refresh after attendance is recorded." />}
     {data?.note && <p className="mt-3 text-xs text-ink-secondary">{data.note}</p>}
   </Card>;
+}
+
+export function AnalysisPage() {
+  const institution = isInstitution();
+  const scopes = institution
+    ? [{ value: 'course', label: 'Course / class' }, { value: 'department', label: 'Department' }]
+    : [{ value: 'team', label: 'Team / shift' }, { value: 'unit', label: 'Unit' }];
+  const [scope, setScope] = useState(scopes[0].value);
+  const [scopeId, setScopeId] = useState('');
+  const [threshold, setThreshold] = useState(75);
+  const [options, setOptions] = useState<{ id: string; name: string }[]>([]);
+  const [analysis, setAnalysis] = useState<any>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setScopeId(''); setAnalysis(null);
+    const load = async () => {
+      try {
+        if (scope === 'course') setOptions((await api.courses()).courses.map((c: any) => ({ id: c.id, name: c.course_name })));
+        else if (scope === 'team') setOptions((await api.teams()).teams.map((t: any) => ({ id: t.id, name: t.name })));
+        else setOptions((await api.departments()).departments.map((d: any) => ({ id: d.id, name: d.name })));
+      } catch (e) { setError(e); }
+    };
+    void load();
+  }, [scope]);
+
+  const run = async () => {
+    if (!scopeId) { toast.error(`Choose a ${scopes.find((s) => s.value === scope)?.label.toLowerCase()} first`); return; }
+    setBusy(true);
+    try { setAnalysis((await api.analysis(scope, scopeId, threshold)).analysis); setError(null); }
+    catch (e) { setError(e); } finally { setBusy(false); }
+  };
+  const a = analysis; const s = a?.summary;
+  const people = institution ? 'students' : 'employees';
+  const memberTable = (title: string, rows: any[], empty: string) => (
+    <Card title={`${title} (${rows.length})`}>
+      {rows.length ? <div className="overflow-x-auto"><table className="w-full text-left text-sm">
+        <thead><tr className="border-b border-line text-ink-secondary">
+          <th className="py-2 pr-3">Name</th><th className="py-2 pr-3">ID</th><th className="py-2 pr-3">Attended</th>
+          <th className="py-2 pr-3">Attendance</th><th className="py-2 pr-3">Absent streak</th><th className="py-2">Manual bypass</th></tr></thead>
+        <tbody>{rows.map((r) => <tr key={r.memberId} className="border-b border-line">
+          <td className="py-2 pr-3 font-semibold">{r.name}</td><td className="py-2 pr-3">{r.externalId}</td>
+          <td className="py-2 pr-3">{r.attended}/{r.expected}</td>
+          <td className="py-2 pr-3">{r.attendancePct === null ? '—' : `${r.attendancePct}%`}</td>
+          <td className="py-2 pr-3">{r.absenceStreak}</td><td className="py-2">{r.manual}</td></tr>)}</tbody>
+      </table></div> : <Empty text={empty} />}
+    </Card>);
+
+  return <div className="space-y-5">
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div><h1 className="text-3xl font-black">Analysis</h1>
+        <p className="text-ink-secondary">Analyse a {institution ? 'class or department' : 'team or unit'}: who is liable to fail, who is not attending, and what to do next. Deterministic, evidence-based — human decides.</p></div>
+      {a && <div className="flex gap-2">
+        <a className={btnSecondary} href={api.analysisCsvUrl(scope, scopeId, threshold)}><Download className="h-4 w-4" /> Export CSV</a>
+        <button className={btnSecondary} onClick={() => window.print()}><Printer className="h-4 w-4" /> Print</button>
+      </div>}
+    </div>
+    <ErrorBox error={error} />
+    <Card title="Choose what to analyse">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_160px_auto] lg:items-end">
+        <Field label="Analyse by"><select className={inputCls} value={scope} onChange={(e) => setScope(e.target.value)}>
+          {scopes.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></Field>
+        <Field label={scopes.find((o) => o.value === scope)?.label ?? 'Group'}>
+          <select className={inputCls} value={scopeId} onChange={(e) => setScopeId(e.target.value)}>
+            <option value="">Select…</option>{options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+          </select></Field>
+        <Field label="Threshold % (exam eligibility)">
+          <input type="number" min={1} max={100} className={inputCls} value={threshold}
+            onChange={(e) => setThreshold(Math.min(100, Math.max(1, Number(e.target.value) || 75)))} /></Field>
+        <button className={btnPrimary} disabled={busy} onClick={() => void run()}>
+          <BarChart3 className="h-4 w-4" /> {busy ? 'Analysing…' : 'Analyse'}</button>
+      </div>
+      {!options.length && <p className="mt-3 text-sm text-ink-secondary">No {scopes.find((o) => o.value === scope)?.label.toLowerCase()} records yet — create one first, then return here.</p>}
+    </Card>
+    {a && s && <>
+      <h2 className="text-xl font-black">{a.scopeName} <span className="text-sm font-semibold text-ink-secondary">· threshold {a.threshold}%</span></h2>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label={institution ? 'Students' : 'Employees'} value={s.members} />
+        <Stat label={institution ? 'Sessions held' : 'Workdays observed'} value={s.eventsHeld} />
+        <Stat label="Average attendance" value={s.averagePct === null ? '—' : `${s.averagePct}%`} />
+        <Stat label={`Below ${a.threshold}% — liable to fail`} value={s.atRiskCount} hint={`${s.notAttendingCount} not attending recently`} />
+        <Stat label="Present (verified/present)" value={s.counts.verified + s.counts.present} />
+        <Stat label="Late" value={s.counts.late} />
+        <Stat label="Flagged / blocked" value={`${s.counts.flagged} / ${s.counts.blocked}`} hint="Flagged needs your review" />
+        <Stat label="Manual bypass" value={s.manualBypassCount} hint={`${s.manualRatePct}% of expected`} />
+      </div>
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Card title="Attendance distribution">
+          <div className="space-y-2">{a.distribution.map((b: any) => (
+            <div key={b.label} className="flex items-center gap-3 text-sm">
+              <span className="w-20 shrink-0 font-semibold">{b.label}</span>
+              <span className="h-3 rounded-sm bg-brand" style={{ width: `${s.members ? Math.max(2, (b.count / s.members) * 100) : 2}%` }} />
+              <span className="text-ink-secondary">{b.count} {people}</span>
+            </div>))}</div>
+        </Card>
+        <Card title="Manual bypass reasons">
+          {a.manualByReason.length ? <div className="space-y-2">{a.manualByReason.map((r: any) => (
+            <p key={r.reason} className="flex justify-between border-b border-line pb-2 text-sm">
+              <span>{r.reason}</span><strong>{r.count}</strong></p>))}</div>
+            : <Empty text="No manual bypass recorded for this group." />}
+        </Card>
+      </div>
+      <Card title={institution ? 'Trend by session' : 'Trend by workday'}>
+        {a.trend.length ? <div className="overflow-x-auto"><table className="w-full text-left text-sm">
+          <thead><tr className="border-b border-line text-ink-secondary"><th className="py-2 pr-3">{institution ? 'Session' : 'Day'}</th>
+            <th className="py-2 pr-3">Present</th><th className="py-2">Attendance</th></tr></thead>
+          <tbody>{a.trend.map((t: any) => <tr key={t.eventId} className="border-b border-line">
+            <td className="py-2 pr-3">{t.label} <span className="text-ink-secondary">· {fmtDateTime(t.timestamp)}</span></td>
+            <td className="py-2 pr-3">{t.present}/{t.expected}</td>
+            <td className="py-2">{t.attendancePct === null ? '—' : `${t.attendancePct}%`}</td></tr>)}</tbody>
+        </table></div> : <Empty text="No sessions/workdays recorded yet." />}
+      </Card>
+      {memberTable(`Liable to fail — below ${a.threshold}%`, a.atRisk, `Nobody is below ${a.threshold}%.`)}
+      {memberTable('Not attending (none attended, or absent last 3+)', a.notAttending, 'Everyone has attended recently.')}
+      {memberTable('Strong attenders (90%+)', a.strong, 'No one at 90% yet.')}
+      {memberTable('All members, lowest attendance first', a.members, 'No members in this group.')}
+      <Card title="Advice">
+        <div className="space-y-4">
+          {a.advice.filter((x: any) => x.audience === 'staff').map((x: any) => (
+            <div key={x.title}><p className="font-bold">{x.title}</p><p className="text-sm text-ink-secondary">{x.detail}</p></div>))}
+          {a.advice.filter((x: any) => x.audience === 'students').map((x: any) => (
+            <div key={x.title} className="rounded-md border border-line bg-brand-soft p-3">
+              <p className="font-bold">{x.title}</p><p className="text-sm text-ink-secondary">{x.detail}</p></div>))}
+          <p className="text-xs text-ink-secondary">{a.note}</p>
+        </div>
+      </Card>
+    </>}
+  </div>;
 }
 
 export function InsightsPage() {
@@ -783,7 +912,7 @@ export function Members() {
     e.preventDefault();
     try {
       if (editing) await api.updateMember(editing.id, { ...form, teamIds });
-      else await api.createMember({ ...form, courseIds, teamId: teamIds[0] });
+      else await api.createMember({ ...form, courseIds, teamIds });
       toast.success(editing ? `${memberSingular(institution)} details updated` : `${memberSingular(institution)} added`);
       setEditing(null); setCourseIds([]); setTeamIds([]); setForm(emptyForm);
       await reload();
@@ -944,11 +1073,78 @@ function FlagActions({ record, onDone }: { record: AttendanceRecord; onDone: () 
   return <span className="inline-flex gap-1"><button className={btnSecondary} onClick={() => void review('accept')}>Accept</button><button className={btnDanger} onClick={() => void review('reject')}>Reject</button></span>;
 }
 
+export const BYPASS_REASONS = [
+  'No device / phone', 'Injury / medical', 'Application or device failure',
+  'Approved absence / off-site', 'ID card checked in hall', 'Other',
+];
+
+/** Required stated reason for any manual bypass: preset + optional detail. */
+function ReasonFields({ preset, setPreset, detail, setDetail }: {
+  preset: string; setPreset: (v: string) => void; detail: string; setDetail: (v: string) => void;
+}) {
+  return <>
+    <Field label="Reason for bypass (required)">
+      <select required className={inputCls} value={preset} onChange={(e) => setPreset(e.target.value)}>
+        <option value="">State the reason…</option>
+        {BYPASS_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+      </select>
+    </Field>
+    <Field label={preset === 'Other' ? 'Detail (required)' : 'Detail (optional)'}>
+      <input className={inputCls} required={preset === 'Other'} value={detail}
+        onChange={(e) => setDetail(e.target.value)} placeholder="e.g. phone battery dead, seen in hall" />
+    </Field>
+  </>;
+}
+
+/** Camera scan of a member ID card QR, with paste-the-code fallback. */
+function CardScanner({ onScan, memberWordLabel }: { onScan: (payload: string) => void; memberWordLabel: string }) {
+  const reactId = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const elementId = `attendix-card-reader-${reactId}`;
+  const scannerRef = useRef<any>(null);
+  const [scanning, setScanning] = useState(false);
+  const [pasted, setPasted] = useState('');
+  const stop = useCallback(async () => {
+    try { await scannerRef.current?.clear(); } catch { /* already stopped */ }
+    scannerRef.current = null; setScanning(false);
+  }, []);
+  useEffect(() => () => { void stop(); }, [stop]);
+  const start = async () => {
+    try {
+      const { Html5QrcodeScanner } = await import('html5-qrcode');
+      setScanning(true);
+      const scanner = new Html5QrcodeScanner(elementId, { fps: 10, qrbox: 240 }, false);
+      scannerRef.current = scanner;
+      scanner.render((decoded: string) => { void stop(); onScan(decoded); }, () => { /* keep scanning */ });
+    } catch {
+      setScanning(false);
+      toast.error('Camera could not start. Paste the card code below, or select the person instead.');
+    }
+  };
+  return <div className="space-y-3">
+    {!scanning
+      ? <button type="button" className={btnSecondary} onClick={() => void start()}>
+          <Camera className="h-4 w-4" /> Scan {memberWordLabel} ID card with camera</button>
+      : <button type="button" className={btnSecondary} onClick={() => void stop()}>Stop camera</button>}
+    <div id={elementId} className={scanning ? 'max-w-sm overflow-hidden rounded-md border border-line' : 'hidden'} />
+    <div className="flex flex-wrap items-end gap-2">
+      <Field label="Or paste card code">
+        <input className={inputCls} value={pasted} onChange={(e) => setPasted(e.target.value)}
+          placeholder="Paste the QR code text from the ID card" />
+      </Field>
+      <button type="button" className={btnSecondary} disabled={!pasted.trim()}
+        onClick={() => { onScan(pasted.trim()); setPasted(''); }}>Use pasted code</button>
+    </div>
+  </div>;
+}
+
 export function SessionLive() {
   const { sessionId = '' } = useParams(); const { organisation } = useAuth();
   const [data, setData] = useState<any>(null); const [code, setCode] = useState(''); const [rotates, setRotates] = useState(30);
   const [error, setError] = useState<unknown>(null);
-  const [manualMember, setManualMember] = useState(''); const [manualReason, setManualReason] = useState('');
+  const [manualMember, setManualMember] = useState('');
+  const [manualMode, setManualMode] = useState<'scan' | 'select'>('scan');
+  const [scannedCard, setScannedCard] = useState('');
+  const [reasonPreset, setReasonPreset] = useState(''); const [reasonDetail, setReasonDetail] = useState('');
   const load = useCallback(async () => {
     try {
       const [detail, codeRes] = await Promise.all([
@@ -977,9 +1173,12 @@ export function SessionLive() {
   const manual = async (e: FormEvent) => {
     e.preventDefault();
     try {
-      await api.manualAttendance({ sessionId, memberId: manualMember, reason: manualReason });
-      toast.success('Manual sign-in recorded (flagged/manual with reason)');
-      setManualMember(''); setManualReason(''); await load();
+      const body = { sessionId, reasonPreset, reasonDetail };
+      const res = manualMode === 'scan'
+        ? await api.manualScan({ ...body, qrPayload: scannedCard })
+        : await api.manualAttendance({ ...body, memberId: manualMember });
+      toast.success(`${res.member?.name ?? 'Student'} marked present (${manualMode === 'scan' ? 'card scanned' : 'manual bypass'} — recorded manual with reason)`);
+      setManualMember(''); setScannedCard(''); setReasonPreset(''); setReasonDetail(''); await load();
     } catch (err) { toast.error(err instanceof Error ? err.message : 'Manual sign-in failed'); }
   };
   return <div className="space-y-5">
@@ -1013,13 +1212,35 @@ export function SessionLive() {
               <div className="flex items-center gap-2"><StatusBadge status={a.status} /><FlagActions record={a} onDone={load} /></div>
             </div>))}</div> : <Empty text="No sign-ins yet. Students scan the QR or enter the code." />}
         </Card>
-        <Card title="Manual / personal-QR sign-in" subtitle="Confirm you physically saw the student. Recorded manual/flagged with reason — never silently verified.">
-          <form onSubmit={manual} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-            <Field label="Student"><select required className={inputCls} value={manualMember} onChange={(e) => setManualMember(e.target.value)}>
+        <Card title="Mark present — card scan or manual bypass"
+          subtitle="Three ways to be marked present: student checks in on their own device, you scan their ID card, or you bypass manually. Card scan and bypass need a stated reason and are recorded manual — never silently verified.">
+          <div className="mb-3 flex gap-2" role="tablist" aria-label="Manual marking method">
+            <button type="button" role="tab" aria-selected={manualMode === 'scan'}
+              className={manualMode === 'scan' ? btnPrimary : btnSecondary}
+              onClick={() => setManualMode('scan')}>Scan student ID card</button>
+            <button type="button" role="tab" aria-selected={manualMode === 'select'}
+              className={manualMode === 'select' ? btnPrimary : btnSecondary}
+              onClick={() => setManualMode('select')}>Manual bypass (select student)</button>
+          </div>
+          <form onSubmit={manual} className="space-y-3">
+            {manualMode === 'scan' ? <>
+              <CardScanner memberWordLabel="student" onScan={(payload) => {
+                setScannedCard(payload);
+                try {
+                  const card = JSON.parse(payload);
+                  const found = enrolled.find((m) => m.id === card.memberId);
+                  toast.success(found ? `Card scanned: ${found.name} (${found.external_id}). State the reason, then record.` : 'Card scanned. State the reason, then record.');
+                } catch { toast.error('That QR code is not an Attendix student ID card'); setScannedCard(''); }
+              }} />
+              {scannedCard && <p className="text-sm text-ink-secondary">Card ready — confirm you physically saw the student, state the reason below, then record.</p>}
+            </> : <Field label="Student"><select required className={inputCls} value={manualMember} onChange={(e) => setManualMember(e.target.value)}>
               <option value="">Select enrolled student</option>{enrolled.map((m) => <option key={m.id} value={m.id}>{m.name} · {m.external_id}</option>)}
-            </select></Field>
-            <Field label="Reason (required)"><input required className={inputCls} value={manualReason} onChange={(e) => setManualReason(e.target.value)} placeholder="No phone; ID card checked in hall" /></Field>
-            <button className={btnPrimary}><ScanLine className="h-4 w-4" /> Record</button>
+            </select></Field>}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <ReasonFields preset={reasonPreset} setPreset={setReasonPreset} detail={reasonDetail} setDetail={setReasonDetail} />
+            </div>
+            <button className={btnPrimary} disabled={manualMode === 'scan' && !scannedCard}>
+              <ScanLine className="h-4 w-4" /> Mark present</button>
           </form>
         </Card>
         <Card title={`Absent (${absent.length})`}>
@@ -1031,7 +1252,9 @@ export function SessionLive() {
 }
 
 export function CompanyBoard() {
-  const [manual, setManual] = useState({ memberId: '', teamId: '', kind: 'clock_in', reason: '' });
+  const [manual, setManual] = useState({ memberId: '', teamId: '', kind: 'clock_in', reasonPreset: '', reasonDetail: '' });
+  const [manualMode, setManualMode] = useState<'scan' | 'select'>('scan');
+  const [scannedCard, setScannedCard] = useState('');
   const [members, setMembers] = useState<Member[]>([]); const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [teams, setTeams] = useState<Team[]>([]); const [error, setError] = useState<unknown>(null);
   const load = useCallback(async () => {
@@ -1064,24 +1287,50 @@ export function CompanyBoard() {
       <Stat label="Absent / not in" value={absent.length} /><Stat label="Flagged" value={flagged.length} />
     </div>
     <div className="grid gap-5 lg:grid-cols-3">{list('Present', present)}{list('Late', late)}{list('Absent / not clocked in', absent)}</div>
-    <Card title="Manual clock-in / out" subtitle="Employee has no device, or approved off-site work. Recorded manual with reason — never silently verified.">
-      <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto_1fr_auto] lg:items-end" onSubmit={async (e) => {
+    <Card title="Mark present — card scan or manual bypass"
+      subtitle="Employee clocks in on their own device, you scan their ID card, or you bypass manually. Card scan and bypass need a stated reason and are recorded manual — never silently verified.">
+      <div className="mb-3 flex gap-2" role="tablist" aria-label="Manual marking method">
+        <button type="button" role="tab" aria-selected={manualMode === 'scan'}
+          className={manualMode === 'scan' ? btnPrimary : btnSecondary}
+          onClick={() => setManualMode('scan')}>Scan employee ID card</button>
+        <button type="button" role="tab" aria-selected={manualMode === 'select'}
+          className={manualMode === 'select' ? btnPrimary : btnSecondary}
+          onClick={() => setManualMode('select')}>Manual bypass (select employee)</button>
+      </div>
+      <form className="space-y-3" onSubmit={async (e) => {
         e.preventDefault();
         try {
-          await api.manualClock(manual);
-          toast.success(`Manual ${manual.kind === 'clock_in' ? 'clock-in' : 'clock-out'} recorded`);
-          setManual({ memberId: '', teamId: '', kind: 'clock_in', reason: '' });
+          const res = manualMode === 'scan'
+            ? await api.manualClockScan({ qrPayload: scannedCard, teamId: manual.teamId, kind: manual.kind, reasonPreset: manual.reasonPreset, reasonDetail: manual.reasonDetail })
+            : await api.manualClock(manual);
+          toast.success(`${res.member?.name ?? 'Employee'} manual ${manual.kind === 'clock_in' ? 'clock-in' : 'clock-out'} recorded (${manualMode === 'scan' ? 'card scanned' : 'bypass'} — manual with reason)`);
+          setManual({ memberId: '', teamId: '', kind: 'clock_in', reasonPreset: '', reasonDetail: '' });
+          setScannedCard('');
           await load();
         } catch (err) { toast.error(err instanceof Error ? err.message : 'Manual clock failed'); }
       }}>
-        <Field label="Employee"><select required className={inputCls} value={manual.memberId} onChange={(e) => setManual({ ...manual, memberId: e.target.value })}>
-          <option value="">Select employee</option>{members.map((m) => <option key={m.id} value={m.id}>{m.name} · {m.external_id}</option>)}</select></Field>
-        <Field label="Team / shift"><select required className={inputCls} value={manual.teamId} onChange={(e) => setManual({ ...manual, teamId: e.target.value })}>
-          <option value="">Select team</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></Field>
-        <Field label="Action"><select className={inputCls} value={manual.kind} onChange={(e) => setManual({ ...manual, kind: e.target.value })}>
-          <option value="clock_in">Clock in</option><option value="clock_out">Clock out</option></select></Field>
-        <Field label="Reason (required)"><input required className={inputCls} value={manual.reason} onChange={(e) => setManual({ ...manual, reason: e.target.value })} placeholder="No phone; ID checked / approved off-site" /></Field>
-        <button className={btnPrimary}><ScanLine className="h-4 w-4" /> Record</button>
+        {manualMode === 'scan' ? <>
+          <CardScanner memberWordLabel="employee" onScan={(payload) => {
+            setScannedCard(payload);
+            try {
+              const card = JSON.parse(payload);
+              const found = members.find((m) => m.id === card.memberId);
+              toast.success(found ? `Card scanned: ${found.name} (${found.external_id}). Choose team, state the reason, then record.` : 'Card scanned. Choose team, state the reason, then record.');
+            } catch { toast.error('That QR code is not an Attendix employee ID card'); setScannedCard(''); }
+          }} />
+          {scannedCard && <p className="text-sm text-ink-secondary">Card ready — confirm you physically saw the employee.</p>}
+        </> : <Field label="Employee"><select required className={inputCls} value={manual.memberId} onChange={(e) => setManual({ ...manual, memberId: e.target.value })}>
+          <option value="">Select employee</option>{members.map((m) => <option key={m.id} value={m.id}>{m.name} · {m.external_id}</option>)}</select></Field>}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Team / shift"><select required className={inputCls} value={manual.teamId} onChange={(e) => setManual({ ...manual, teamId: e.target.value })}>
+            <option value="">Select team</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></Field>
+          <Field label="Action"><select className={inputCls} value={manual.kind} onChange={(e) => setManual({ ...manual, kind: e.target.value })}>
+            <option value="clock_in">Clock in</option><option value="clock_out">Clock out</option></select></Field>
+          <ReasonFields preset={manual.reasonPreset} setPreset={(v) => setManual({ ...manual, reasonPreset: v })}
+            detail={manual.reasonDetail} setDetail={(v) => setManual({ ...manual, reasonDetail: v })} />
+        </div>
+        <button className={btnPrimary} disabled={manualMode === 'scan' && !scannedCard}>
+          <ScanLine className="h-4 w-4" /> Mark present</button>
       </form>
     </Card>
     <Card title="Flagged clock events" subtitle="Review with evidence; accept or reject with a note">
@@ -1386,6 +1635,7 @@ export const staffNav = (institution: boolean) => [
   { to: '/app/history', label: 'History', icon: ClipboardList },
   { to: '/app/reports', label: institution ? 'Course reports' : 'Payroll summary', icon: Download },
   { to: '/app/insights', label: 'Insights', icon: Sparkles },
+  { to: '/app/analysis', label: 'Analysis', icon: BarChart3 },
   { to: '/app/structure', label: institution ? 'Departments & staff' : 'Units & staff', icon: Building2 },
   { to: '/app/audit', label: 'Audit log', icon: ShieldCheck },
   { to: '/app/settings', label: 'Settings', icon: SettingsIcon },

@@ -6,7 +6,7 @@ import { AuthProvider, useAuth } from '@/lib/auth';
 import { Loading } from '@/components/common';
 import { CheckIn, ClockIn, Help, Home, Login, MemberId, Register, Setup } from './pages/Public';
 const Methodology = lazy(() => import('./pages/Methodology').then((m) => ({ default: m.Methodology })));
-import { Audit, CompanyBoard, Courses, Dashboard, History, InsightsPage, Members, Reports, SessionLive, Sessions, Settings, staffNav, Structure, Teams } from './pages/Staff';
+import { AnalysisPage, Audit, CompanyBoard, Courses, Dashboard, History, InsightsPage, Members, Reports, SessionLive, Sessions, Settings, staffNav, Structure, Teams } from './pages/Staff';
 
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -157,6 +157,7 @@ function AppContent() {
           <Route path="/app/history" element={<StaffGuard><History /></StaffGuard>} />
           <Route path="/app/reports" element={<StaffGuard><Reports /></StaffGuard>} />
           <Route path="/app/insights" element={<StaffGuard><InsightsPage /></StaffGuard>} />
+          <Route path="/app/analysis" element={<StaffGuard><AnalysisPage /></StaffGuard>} />
           <Route path="/app/structure" element={<StaffGuard><Structure /></StaffGuard>} />
           <Route path="/app/audit" element={<StaffGuard><Audit /></StaffGuard>} />
           <Route path="/app/settings" element={<StaffGuard><Settings /></StaffGuard>} />

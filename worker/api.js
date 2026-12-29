@@ -10,6 +10,7 @@ import {
 import {
   DEFAULT_RADIUS_M, haversineMeters, evaluateAttempt, clockInStatus,
   detectAnomalies, buildAnalyticsInsights, toCsv,
+  resolveBypassReason, parseMemberQr, buildAnalysis,
 } from './lib/core.js';
 import { verifyRegistration, verifyAssertion } from './lib/webauthn.js';
 import {
@@ -406,6 +407,7 @@ export async function handleApi(request, env) {
     if (path === 'members' && method === 'POST') {
       const denied = requireRole('admin', 'lecturer', 'manager'); if (denied) return denied;
       const { name, externalId, courseIds = [], teamId } = body;
+      const teamIds = [...new Set([...(Array.isArray(body.teamIds) ? body.teamIds : []), ...(teamId ? [teamId] : [])])];
       if (!name || !externalId) return fail(400, 'name and externalId (matric/staff ID) required');
       const id = randomId();
       const statements = [
@@ -418,11 +420,11 @@ export async function handleApi(request, env) {
           db.prepare('INSERT OR IGNORE INTO enrollments (id,member_id,course_id) VALUES (?,?,?)')
             .bind(randomId(), id, courseId)),
       ];
-      if (teamId) statements.push(
+      for (const tid of teamIds) statements.push(
         db.prepare('INSERT OR IGNORE INTO team_members (id,member_id,team_id) VALUES (?,?,?)')
-          .bind(randomId(), id, teamId));
+          .bind(randomId(), id, tid));
       await db.batch(statements);
-      await audit('member.created', 'member', id, { name, externalId, courseCount: courseIds.length, teamAssigned: !!teamId, source: 'staff' });
+      await audit('member.created', 'member', id, { name, externalId, courseCount: courseIds.length, teamAssigned: teamIds.length > 0, source: 'staff' });
       return json({ id }, 201);
     }
     if (path === 'members' && method === 'GET') {
@@ -657,48 +659,90 @@ export async function handleApi(request, env) {
         result.decision === 'blocked' ? 422 : 201);
     }
 
-    // ---------- manual override / personal-QR path ----------
-    if (path === 'attendance/manual' && method === 'POST') {
-      const denied = requireRole('admin', 'lecturer', 'manager'); if (denied) return denied;
-      if (!body.sessionId || !body.memberId || !body.reason) return fail(400, 'sessionId, memberId and reason required');
+    // ---------- manual bypass: card scan + lecturer/manager override ----------
+    // Three ways to be marked present: (1) own-device check-in above,
+    // (2) lecturer/manager scans the member's personal ID card QR,
+    // (3) lecturer/manager manual bypass selecting the member.
+    // Ways 2 and 3 always require a stated reason (preset + detail),
+    // are recorded status='manual' (never silently verified), duplicate-
+    // guarded, and audit-logged with the reason and the way used.
+    const recordManualSession = async (memberId, via) => {
+      const bypass = resolveBypassReason(body);
+      if (!bypass.ok) return fail(400, bypass.error);
+      if (!body.sessionId) return fail(400, 'sessionId required');
       const session = await sessionInOrg(db, body.sessionId, auth.organisationId);
       if (!session) return fail(404, 'Session not found');
-      const manualCheck = await memberInOrg(db, body.memberId, auth.organisationId);
-      if (!manualCheck) return fail(404, 'Student not found in this organisation');
+      const member = await memberInOrg(db, memberId, auth.organisationId);
+      if (!member) return fail(404, 'Student not found in this organisation');
       const alreadyIn = await db.prepare(
         `SELECT 1 FROM attendance WHERE session_id=? AND member_id=? AND status IN ('verified','flagged','manual','present')`)
-        .bind(body.sessionId, body.memberId).first();
-      if (alreadyIn) return fail(409, 'This student already has a sign-in for this session');
+        .bind(body.sessionId, memberId).first();
+      if (alreadyIn) return fail(409, `${member.name} already has a sign-in for this session`);
       const id = randomId();
+      const how = via === 'card_scan'
+        ? 'ID card QR scanned by lecturer/admin — physical presence confirmed, review'
+        : 'Manual bypass by lecturer/admin — physical presence confirmed, review';
       await db.prepare(`INSERT INTO attendance (id,organisation_id,session_id,member_id,kind,status,risk_score,
           reasons,is_manual_override,override_reason) VALUES (?,?,?,?,?,'manual',40,?,1,?)`)
-        .bind(id, auth.organisationId, body.sessionId, body.memberId, 'session',
-          JSON.stringify(['Manual sign-in confirmed by lecturer/manager — review']), body.reason).run();
-      const manualMember = await memberInOrg(db, body.memberId, auth.organisationId);
+        .bind(id, auth.organisationId, body.sessionId, memberId, 'session',
+          JSON.stringify([how]), bypass.stored).run();
       await audit('attendance.manual', 'attendance', id,
-        { memberName: manualMember?.name ?? null, externalId: manualMember?.external_id ?? null, reason: body.reason });
-      return json({ id, status: 'manual' }, 201);
+        { memberName: member.name, externalId: member.external_id, via,
+          reasonPreset: bypass.preset, reason: bypass.stored });
+      return json({ id, status: 'manual', via, member: { id: member.id, name: member.name, externalId: member.external_id } }, 201);
+    };
+    if (path === 'attendance/manual' && method === 'POST') {
+      const denied = requireRole('admin', 'lecturer', 'manager'); if (denied) return denied;
+      if (!body.memberId) return fail(400, 'memberId required');
+      return recordManualSession(body.memberId, 'manual_bypass');
     }
-    // Manual clock-in/out by manager (no device / approved off-site):
-    // company equivalent of lecturer manual sign-in. Recorded manual.
-    if (path === 'attendance/manual-clock' && method === 'POST') {
-      const denied = requireRole('admin', 'manager'); if (denied) return denied;
-      const { memberId, teamId, reason } = body;
+    if (path === 'attendance/manual-scan' && method === 'POST') {
+      const denied = requireRole('admin', 'lecturer', 'manager'); if (denied) return denied;
+      const card = parseMemberQr(body.qrPayload ?? body.qr ?? '');
+      if (!card) return fail(400, 'That QR code is not an Attendix student ID card');
+      if (card.organisationId && card.organisationId !== auth.organisationId) {
+        return fail(403, 'That ID card belongs to a different organisation');
+      }
+      return recordManualSession(card.memberId, 'card_scan');
+    }
+    // Manual clock-in/out by manager: company equivalent, same reason rules.
+    const recordManualClock = async (memberId, via) => {
+      const bypass = resolveBypassReason(body);
+      if (!bypass.ok) return fail(400, bypass.error);
+      const { teamId } = body;
       const kind = body.kind === 'clock_out' ? 'clock_out' : 'clock_in';
-      if (!memberId || !teamId || !reason?.trim()) return fail(400, 'Employee, team/shift and reason are required');
+      if (!teamId) return fail(400, 'Team/shift is required');
       const member = await memberInOrg(db, memberId, auth.organisationId);
       if (!member) return fail(404, 'Employee not found in this organisation');
       const team = await db.prepare('SELECT * FROM teams WHERE id=? AND organisation_id=?')
         .bind(teamId, auth.organisationId).first();
       if (!team) return fail(404, 'Team/shift not found');
       const id = randomId();
+      const how = via === 'card_scan'
+        ? 'ID card QR scanned by manager/admin — physical presence confirmed, review'
+        : 'Manual bypass by manager/admin — physical presence confirmed, review';
       await db.prepare(`INSERT INTO attendance (id,organisation_id,team_id,member_id,kind,status,risk_score,
           reasons,is_manual_override,override_reason) VALUES (?,?,?,?,?,'manual',40,?,1,?)`)
         .bind(id, auth.organisationId, teamId, memberId, kind,
-          JSON.stringify(['Manual clock confirmed by manager — review']), reason.trim()).run();
+          JSON.stringify([how]), bypass.stored).run();
       await audit('attendance.manual', 'attendance', id,
-        { memberName: member.name, externalId: member.external_id, teamName: team.name, kind, reason: reason.trim() });
-      return json({ id, status: 'manual', kind }, 201);
+        { memberName: member.name, externalId: member.external_id, teamName: team.name, kind, via,
+          reasonPreset: bypass.preset, reason: bypass.stored });
+      return json({ id, status: 'manual', kind, via, member: { id: member.id, name: member.name, externalId: member.external_id } }, 201);
+    };
+    if (path === 'attendance/manual-clock' && method === 'POST') {
+      const denied = requireRole('admin', 'manager'); if (denied) return denied;
+      if (!body.memberId) return fail(400, 'Employee is required');
+      return recordManualClock(body.memberId, 'manual_bypass');
+    }
+    if (path === 'attendance/manual-clock-scan' && method === 'POST') {
+      const denied = requireRole('admin', 'manager'); if (denied) return denied;
+      const card = parseMemberQr(body.qrPayload ?? body.qr ?? '');
+      if (!card) return fail(400, 'That QR code is not an Attendix employee ID card');
+      if (card.organisationId && card.organisationId !== auth.organisationId) {
+        return fail(403, 'That ID card belongs to a different organisation');
+      }
+      return recordManualClock(card.memberId, 'card_scan');
     }
     if (segments[0] === 'attendance' && segments[2] === 'review' && method === 'POST') {
       const denied = requireRole('admin', 'lecturer', 'manager'); if (denied) return denied;
@@ -798,6 +842,7 @@ export async function handleApi(request, env) {
       const org = await orgByInvite(db, decodeURIComponent(segments[2]));
       if (!org) return fail(404, 'Organisation not found');
       const { name, externalId, courseIds = [], teamId } = body;
+      const teamIds = [...new Set([...(Array.isArray(body.teamIds) ? body.teamIds : []), ...(teamId ? [teamId] : [])])];
       if (!name || !externalId) return fail(400, 'name and externalId (matric/staff ID) required');
       const existing = await db.prepare('SELECT *, credential_id IS NOT NULL AS passkey_enrolled FROM members WHERE organisation_id=? AND external_id=?').bind(org.id, externalId).first();
       if (existing) return json({ member: existing, organisation: org, alreadyRegistered: true,
@@ -834,7 +879,7 @@ export async function handleApi(request, env) {
       }
       if (statements.length) await db.batch(statements);
       await audit('member.created', 'member', id,
-        { name, externalId, courseCount: courseIds.length + curriculumEnrolled, curriculumCourseCount: curriculumEnrolled, institutionName: body.institutionName ?? null, programme: body.programme ?? null, teamAssigned: !!teamId, source: 'public-self-registration' },
+        { name, externalId, courseCount: courseIds.length + curriculumEnrolled, curriculumCourseCount: curriculumEnrolled, institutionName: body.institutionName ?? null, programme: body.programme ?? null, teamAssigned: teamIds.length > 0, source: 'public-self-registration' },
         { organisationId: org.id, actorId: null });
       return json({ member: { id, name, external_id: externalId, passkey_enrolled: 0,
           programme: body.programme ?? null, year_of_study: body.yearOfStudy ?? null,
@@ -1235,6 +1280,120 @@ export async function handleApi(request, env) {
           { headers: { 'content-type': 'text/csv', 'content-disposition': 'attachment; filename="attendix-attendance.csv"' } });
       }
       return json({ attendance: results });
+    }
+
+    // ---------- Class / department (team / unit) analysis ----------
+    if (path === 'analysis' && method === 'GET') {
+      const denied = requireRole('admin', 'lecturer', 'manager'); if (denied) return denied;
+      const scope = url.searchParams.get('scope') ?? 'course';
+      const scopeId = url.searchParams.get('id');
+      const threshold = url.searchParams.get('threshold') ?? 75;
+      if (!scopeId) return fail(400, 'Choose a course/class, department, team or unit to analyse');
+      const orgId = auth.organisationId;
+      let scopeName; let members = []; let events = []; let records = []; const expectedByMember = {};
+      const memberRow = (m) => ({ id: m.id, name: m.name, externalId: m.external_id, departmentName: m.department_name ?? null });
+      const recordRow = (a, eventId) => ({ memberId: a.member_id, eventId, status: a.status,
+        overrideReason: a.override_reason ?? null, isManual: !!a.is_manual_override, timestamp: a.timestamp });
+
+      if (scope === 'course' || scope === 'department') {
+        let courseIds;
+        if (scope === 'course') {
+          const course = await db.prepare('SELECT * FROM courses WHERE id=? AND organisation_id=?')
+            .bind(scopeId, orgId).first();
+          if (!course) return fail(404, 'Course/class not found');
+          scopeName = course.course_name; courseIds = [course.id];
+          ({ results: members } = await db.prepare(
+            `SELECT m.* FROM enrollments e JOIN members m ON m.id=e.member_id
+             WHERE e.course_id=? AND m.organisation_id=? ORDER BY m.name`).bind(scopeId, orgId).all());
+        } else {
+          const dept = await db.prepare('SELECT * FROM departments WHERE id=? AND organisation_id=?')
+            .bind(scopeId, orgId).first();
+          if (!dept) return fail(404, 'Department not found');
+          scopeName = dept.name;
+          const { results: courses } = await db.prepare(
+            'SELECT id FROM courses WHERE organisation_id=? AND (department_id=? OR department_name=?)')
+            .bind(orgId, dept.id, dept.name).all();
+          courseIds = courses.map((c) => c.id);
+          ({ results: members } = await db.prepare(
+            `SELECT * FROM members WHERE organisation_id=? AND (department_id=? OR department_name=?) ORDER BY name`)
+            .bind(orgId, dept.id, dept.name).all());
+        }
+        const sessions = courseIds.length ? (await db.prepare(
+          `SELECT s.id,s.course_id,s.title,s.start_time,c.course_name FROM sessions s LEFT JOIN courses c ON c.id=s.course_id
+           WHERE s.organisation_id=? AND s.course_id IN (${courseIds.map(() => '?').join(',')})
+           ORDER BY s.start_time`).bind(orgId, ...courseIds).all()).results : [];
+        events = sessions.map((s) => ({ id: s.id, label: s.title || s.course_name || 'Session', timestamp: s.start_time }));
+        const sessionIds = sessions.map((s) => s.id);
+        records = sessionIds.length ? (await db.prepare(
+          `SELECT * FROM attendance WHERE organisation_id=? AND kind='session'
+           AND session_id IN (${sessionIds.map(() => '?').join(',')})`).bind(orgId, ...sessionIds).all())
+          .results.map((a) => recordRow(a, a.session_id)) : [];
+        // Expected = sessions of in-scope courses each student is enrolled in.
+        const enrollments = courseIds.length ? (await db.prepare(
+          `SELECT member_id,course_id FROM enrollments WHERE course_id IN (${courseIds.map(() => '?').join(',')})`)
+          .bind(...courseIds).all()).results : [];
+        const courseOfSession = Object.fromEntries(sessions.map((s) => [s.id, s.course_id]));
+        for (const m of members) {
+          const myCourses = new Set(enrollments.filter((e) => e.member_id === m.id).map((e) => e.course_id));
+          expectedByMember[m.id] = scope === 'course'
+            ? sessionIds
+            : sessionIds.filter((sid) => myCourses.has(courseOfSession[sid]));
+        }
+      } else if (scope === 'team' || scope === 'unit') {
+        let teamIds;
+        if (scope === 'team') {
+          const team = await db.prepare('SELECT * FROM teams WHERE id=? AND organisation_id=?')
+            .bind(scopeId, orgId).first();
+          if (!team) return fail(404, 'Team/shift not found');
+          scopeName = team.name; teamIds = [team.id];
+          ({ results: members } = await db.prepare(
+            `SELECT m.* FROM team_members tm JOIN members m ON m.id=tm.member_id
+             WHERE tm.team_id=? AND m.organisation_id=? ORDER BY m.name`).bind(scopeId, orgId).all());
+        } else {
+          const dept = await db.prepare('SELECT * FROM departments WHERE id=? AND organisation_id=?')
+            .bind(scopeId, orgId).first();
+          if (!dept) return fail(404, 'Unit not found');
+          scopeName = dept.name;
+          const { results: teams } = await db.prepare(
+            'SELECT id FROM teams WHERE organisation_id=? AND department_id=?').bind(orgId, dept.id).all();
+          teamIds = teams.map((t) => t.id);
+          ({ results: members } = await db.prepare(
+            `SELECT DISTINCT m.* FROM members m LEFT JOIN team_members tm ON tm.member_id=m.id
+             WHERE m.organisation_id=? AND (m.department_id=? OR m.department_name=?
+               OR tm.team_id IN (${teamIds.length ? teamIds.map(() => '?').join(',') : "''"}))
+             ORDER BY m.name`).bind(orgId, dept.id, dept.name, ...teamIds).all());
+        }
+        const clockRows = teamIds.length ? (await db.prepare(
+          `SELECT * FROM attendance WHERE organisation_id=? AND kind='clock_in'
+           AND team_id IN (${teamIds.map(() => '?').join(',')}) ORDER BY timestamp`)
+          .bind(orgId, ...teamIds).all()).results : [];
+        const days = [...new Set(clockRows.map((a) => String(a.timestamp).slice(0, 10)))].sort();
+        events = days.map((d) => ({ id: d, label: d, timestamp: `${d}T00:00:00` }));
+        records = clockRows.map((a) => recordRow(a, String(a.timestamp).slice(0, 10)));
+        for (const m of members) expectedByMember[m.id] = days;
+      } else {
+        return fail(400, 'scope must be course, department, team or unit');
+      }
+
+      const analysis = buildAnalysis({
+        scopeType: scope, scopeName, threshold,
+        members: members.map(memberRow), events, records, expectedByMember,
+      });
+      await audit(url.searchParams.get('format') === 'csv' ? 'report.exported' : 'report.generated', 'report', null,
+        { report: 'analysis', scope, scopeName, threshold: analysis.threshold, members: members.length });
+      if (url.searchParams.get('format') === 'csv') {
+        const rows = analysis.members.map((r) => ({
+          name: r.name, external_id: r.externalId, department: r.departmentName ?? '',
+          expected: r.expected, attended: r.attended, absent: r.absent, late: r.late,
+          flagged: r.flagged, manual_bypass: r.manual, attendance_pct: r.attendancePct ?? '',
+          absence_streak: r.absenceStreak,
+          category: r.notAttending ? 'Not attending' : r.atRisk ? `Below ${analysis.threshold}% — liable to fail` : r.strong ? 'Strong' : 'On track',
+        }));
+        return new Response(toCsv(
+          ['name', 'external_id', 'department', 'expected', 'attended', 'absent', 'late', 'flagged', 'manual_bypass', 'attendance_pct', 'absence_streak', 'category'], rows),
+          { headers: { 'content-type': 'text/csv', 'content-disposition': `attachment; filename="attendix-analysis-${scope}.csv"` } });
+      }
+      return json({ analysis });
     }
 
     // ---------- Artificial Intelligence insights ----------

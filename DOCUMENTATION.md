@@ -183,3 +183,21 @@ rollback to the previous deployment available.
 
 ## Menu & company parity (2026-12-29 tester pass)
 Menus are workflow-ordered per interface (see README). Settings adds password change and admin organisation controls. The company flow mirrors the institution flow: bulk employee CSV upload, employee register actions (ID & QR, edit, manage teams, delete), manual clock-in/out with reason for no-device/approved off-site, flag review, payroll summary, insights and audit. Blocked clock attempts are recorded as evidence; members without a passkey are flagged for review, members with a passkey must verify it.
+
+## Manual bypass + analysis (2026-12-29)
+Three ways to be marked present: (1) own-device check-in/clock-in (passkey +
+geofence + rotating code), (2) lecturer/manager scans the member's personal
+ID card QR with the camera on the live board (paste-code fallback;
+`POST /api/attendance/manual-scan`, company `manual-clock-scan`; foreign-org
+cards refused), (3) lecturer/manager manual bypass selecting the member
+(`attendance/manual`, `attendance/manual-clock`). Ways 2-3 require a stated
+preset reason (No device / phone; Injury / medical; Application or device
+failure; Approved absence / off-site; ID card checked in hall; Other +
+required detail), are recorded `manual` (never silently verified),
+duplicate-guarded, shown with reason in history, and audit-logged with
+`via` (card_scan/manual_bypass) + preset. Analysis page (`/app/analysis`,
+menu after Insights) + `GET /api/analysis`: course/department or team/unit
+at adjustable threshold (default 75%) with liable-to-fail and not-attending
+lists, distribution, trend, manual-bypass reasons, deterministic advice for
+staff and students, CSV/print. Flagged records are not counted as confirmed
+attendance in analysis until reviewed.
