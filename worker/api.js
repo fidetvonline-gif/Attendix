@@ -45,17 +45,6 @@ export async function handleApi(request, env) {
     // ---------- health ----------
     if (path === 'health' && method === 'GET') return json({ ok: true, service: 'attendix-api' });
 
-    // One-time data import (token-hash guarded; removed after the move).
-    if (path === 'import-once' && method === 'POST') {
-      const token = request.headers.get('x-import-token') || '';
-      if ((await sha256Hex(token)) !== '6e92d417e1f5d6ead178249c5f38c48f12f812f7219b0b2c9ca3ce812eb54439') {
-        return fail(403, 'Invalid import token');
-      }
-      if (!body.sql || typeof body.sql !== 'string') return fail(400, 'sql required');
-      const result = await db.exec(body.sql);
-      return json({ ok: true, count: result.count, duration: result.duration });
-    }
-
     // ---------- organisation setup (chooses the interface) ----------
     if (path === 'organisations' && method === 'POST') {
       const { name, type, admin, latitude, longitude, radiusM } = body;
