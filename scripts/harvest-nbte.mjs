@@ -10,6 +10,14 @@
 // stops immediately on HTTP 429/403. Source: National Board for Technical
 // Education public register; data is factual registry information and the
 // UI attributes NBTE with the harvest date.
+//
+// Schools only: Attendix search/pickers include only Polytechnic, College
+// of Nursing, College of Health Technology and Allied Institution (plus
+// NUC universities). Skills Training Centre, Master Craft Person and
+// Vocational Enterprise Institution rows stay in the raw index ONLY so a
+// non-school profile code can be explained at setup; the shared filter in
+// worker/lib/nbte.js (isSchoolInstitution) excludes them at load/search,
+// so re-running this harvest keeps the UI schools-only.
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -136,16 +144,24 @@ console.log(`Wrote ${institutions.length} institutions to public/data/nbte/insti
 let progStats = { institutionsWithProgrammes: 0, totalProgrammes: 0, harvested: 0 };
 if (progScope !== 'none') progStats = await harvestProgrammes(institutions);
 
+const SCHOOL_TYPES = ['Polytechnic', 'College of Nursing', 'College of Health Technology', 'Allied Institution'];
+const NON_SCHOOL_TYPES = ['Skills Training Centre', 'Master Craft Person', 'Vocational Enterprise Institution'];
+const schoolCounts = Object.fromEntries(SCHOOL_TYPES.map((t) => [t, institutions.filter((i) => i.type === t).length]));
+const nbteSchools = Object.values(schoolCounts).reduce((a, b) => a + b, 0);
 const meta = {
   source: 'National Board for Technical Education (NBTE) public register',
   sourceUrl: `${BASE}/Public/Institutions`,
   harvestedAt: new Date().toISOString().slice(0, 10),
-  institutionsListedByNbte: total,
-  institutionsHarvested: institutions.length,
+  schoolsOnly: true,
+  schoolTypesIncluded: SCHOOL_TYPES,
+  nonSchoolTypesExcluded: NON_SCHOOL_TYPES,
+  nbteSchools,
+  nbteSchoolCountsByType: schoolCounts,
+  nonSchoolsExcludedFromUi: institutions.length - nbteSchools,
   programmeScope: progScope,
   institutionsWithProgrammesHarvested: progStats.harvested,
   totalProgrammesHarvested: progStats.totalProgrammes,
-  note: 'Programmes harvested for polytechnics first; re-run scripts/harvest-nbte.mjs --programmes=all to extend coverage. Cached pages in .nbte-cache make re-runs resumable.',
+  note: 'Schools only in Attendix search/pickers (shared filter in worker/lib/nbte.js, applied at load). Skills training centres, master craft persons and vocational enterprise institutions are excluded everywhere in the UI; raw rows are kept in institutions.json only so a non-school profile code can be explained at setup. Programmes harvested for polytechnics first; re-run scripts/harvest-nbte.mjs --programmes=all to extend coverage. Cached pages in .nbte-cache make re-runs resumable.',
 };
 writeFileSync(join(outDir, 'meta.json'), JSON.stringify(meta, null, 2));
 console.log(JSON.stringify(meta, null, 2));

@@ -1,12 +1,15 @@
 // Institution / programme / curriculum data for student registration.
 // Static datasets harvested from the regulators:
-//  - NBTE public register (polytechnics & technical institutions)
+//  - NBTE public register (schools only in the UI: polytechnics, colleges
+//    of nursing/health technology and allied institutions — skills training
+//    centres, master craft persons and vocational enterprise institutions
+//    are filtered out at load by the shared filter in worker/lib/nbte.js)
 //  - NUC (universities)
 // See scripts/harvest-nbte.mjs and public/data/*/meta or source fields.
 // @ts-ignore - shared pure helpers also used by the Workers API and tests
-import { groupProgrammesByDepartment, levelsForProgramme, searchInstitutions, sessionOptions, curriculumCourses, findInstitutionByProfileCode, profileCodeOf } from '../../worker/lib/nbte.js';
+import { groupProgrammesByDepartment, levelsForProgramme, searchInstitutions, sessionOptions, curriculumCourses, findInstitutionByProfileCode, profileCodeOf, isSchoolInstitution, filterSchoolInstitutions, classifyProfileCode, nonSchoolProfileMessage, SCHOOLS_ONLY_MESSAGE } from '../../worker/lib/nbte.js';
 
-export { groupProgrammesByDepartment, levelsForProgramme, searchInstitutions, sessionOptions, curriculumCourses, findInstitutionByProfileCode, profileCodeOf };
+export { groupProgrammesByDepartment, levelsForProgramme, searchInstitutions, sessionOptions, curriculumCourses, findInstitutionByProfileCode, profileCodeOf, isSchoolInstitution, filterSchoolInstitutions, classifyProfileCode, nonSchoolProfileMessage, SCHOOLS_ONLY_MESSAGE };
 
 export interface InstitutionOption {
   id: string;
@@ -35,22 +38,31 @@ function loadJson(path: string): Promise<any> {
   return cache.get(path)!;
 }
 
-export async function loadInstitutionIndex(): Promise<{ institutions: InstitutionOption[]; nbteMeta: any; nucMeta: any }> {
+export async function loadInstitutionIndex(): Promise<{
+  institutions: InstitutionOption[];
+  profileCodeIndex: InstitutionOption[];
+  nbteMeta: any;
+  nucMeta: any;
+}> {
   const [nbte, universities, nbteMeta] = await Promise.all([
     loadJson('/data/nbte/institutions.json'),
     loadJson('/data/nuc/universities.json'),
     loadJson('/data/nbte/meta.json'),
   ]);
-  const institutions: InstitutionOption[] = [];
+  // Full raw index is kept ONLY so a non-school profile code entered at
+  // setup/link can be explained ("skills training centre — schools only").
+  // Every search/picker uses `institutions`, which is schools-only.
+  const profileCodeIndex: InstitutionOption[] = [];
   for (const row of nbte ?? []) {
-    institutions.push({ id: String(row.i), n: row.n, t: row.t, o: row.o, s: row.s, c: row.c ?? 0, regulator: 'NBTE' });
+    profileCodeIndex.push({ id: String(row.i), n: row.n, t: row.t, o: row.o, s: row.s, c: row.c ?? 0, regulator: 'NBTE' });
   }
   for (const uni of universities?.universities ?? []) {
-    institutions.push({
+    profileCodeIndex.push({
       id: uni.id, n: uni.name, t: 'University', o: uni.ownership ?? '', s: uni.state ?? '', c: 0, regulator: 'NUC',
     });
   }
-  return { institutions, nbteMeta, nucMeta: universities };
+  const institutions = filterSchoolInstitutions(profileCodeIndex) as InstitutionOption[];
+  return { institutions, profileCodeIndex, nbteMeta, nucMeta: universities };
 }
 
 /** Approved programmes for a chosen institution, grouped by department. */

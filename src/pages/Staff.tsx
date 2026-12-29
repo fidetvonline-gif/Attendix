@@ -8,7 +8,7 @@ import {
   MapPin, Play, Plus, ScanLine, Sparkles, Square, Trash2, Users,
 } from 'lucide-react';
 import { api } from '@/lib/api';
-import { loadInstitutionIndex, findInstitutionByProfileCode, profileCodeOf, searchInstitutions } from '@/lib/institutions';
+import { loadInstitutionIndex, classifyProfileCode, nonSchoolProfileMessage, profileCodeOf, searchInstitutions } from '@/lib/institutions';
 import type { InstitutionOption } from '@/lib/institutions';
 import { useAuth } from '@/lib/auth';
 import { fmtDateTime, getLocation } from '@/lib/device';
@@ -68,16 +68,23 @@ function LinkInstitutionProfile() {
   const [regulator, setRegulator] = useState<'NBTE' | 'NUC'>('NBTE');
   const [code, setCode] = useState('');
   const [index, setIndex] = useState<InstitutionOption[]>([]);
+  const [profileCodeIndex, setProfileCodeIndex] = useState<InstitutionOption[]>([]);
   const [found, setFound] = useState<InstitutionOption | null>(null);
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  useEffect(() => { loadInstitutionIndex().then(({ institutions }) => setIndex(institutions)).catch(() => {}); }, []);
+  useEffect(() => { loadInstitutionIndex().then(({ institutions, profileCodeIndex }) => { setIndex(institutions); setProfileCodeIndex(profileCodeIndex); }).catch(() => {}); }, []);
   const results = useMemo(() => searchInstitutions(index, query, 8), [index, query]);
   const verify = () => {
-    const inst = findInstitutionByProfileCode(index, regulator, code) as InstitutionOption | null;
+    const { status, institution: foundInst } = classifyProfileCode(profileCodeIndex, regulator, code);
+    if (status === 'non-school') {
+      setFound(null);
+      setError(new Error(nonSchoolProfileMessage(foundInst)));
+      return;
+    }
+    const inst = status === 'school' ? foundInst as InstitutionOption : null;
     setFound(inst);
-    setError(inst ? null : new Error('Profile code not found. Check the code, or search by institution name to find it.'));
+    setError(inst ? null : new Error('Profile code not found among schools. Only schools can register — polytechnics, colleges of nursing, colleges of health technology, allied institutions and universities. Check the code, or search by school name.'));
   };
   const pick = (inst: InstitutionOption) => { setRegulator(inst.regulator); setCode(profileCodeOf(inst)); setFound(inst); setQuery(''); setError(null); };
   const link = async () => {

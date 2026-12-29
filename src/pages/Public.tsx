@@ -11,7 +11,7 @@ import { api, ApiError } from '@/lib/api';
 import {
   loadInstitutionIndex, loadDepartments, loadCurriculum, searchInstitutions,
   levelsForProgramme, sessionOptions, curriculumCourses,
-  findInstitutionByProfileCode, profileCodeOf,
+  classifyProfileCode, nonSchoolProfileMessage, profileCodeOf,
 } from '@/lib/institutions';
 import type { InstitutionOption, ProgrammeOption } from '@/lib/institutions';
 import { useAuth } from '@/lib/auth';
@@ -89,14 +89,15 @@ export function Setup() {
   const [institution, setInstitution] = useState<InstitutionOption | null>(null);
   const [alreadyRegistered, setAlreadyRegistered] = useState(false);
   const [instIndex, setInstIndex] = useState<InstitutionOption[]>([]);
+  const [profileCodeIndex, setProfileCodeIndex] = useState<InstitutionOption[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [verifying, setVerifying] = useState(false);
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
-  useEffect(() => { loadInstitutionIndex().then(({ institutions }) => setInstIndex(institutions)).catch(() => {}); }, []);
+  useEffect(() => { loadInstitutionIndex().then(({ institutions, profileCodeIndex }) => { setInstIndex(institutions); setProfileCodeIndex(profileCodeIndex); }).catch(() => {}); }, []);
   const searchResults = useMemo(() => searchInstitutions(instIndex, searchQuery, 12), [instIndex, searchQuery]);
   const verifyInstitution = async (inst: InstitutionOption | null, code: string) => {
     setInstitution(inst); setAlreadyRegistered(false);
-    if (!inst) { setError(new Error('Profile code not found in the NBTE/NUC institution database. Check the code, or search by institution name below to find it.')); return; }
+    if (!inst) { setError(new Error('Profile code not found among schools in the NBTE/NUC database. Only schools can register — polytechnics, colleges of nursing, colleges of health technology, allied institutions and universities. Check the code, or search by school name below.')); return; }
     setError(null); setVerifying(true);
     try {
       const r = await api.resolveInstitution(inst.regulator, profileCodeOf(inst));
@@ -107,8 +108,13 @@ export function Setup() {
     void code;
   };
   const verifyByCode = () => {
-    const inst = findInstitutionByProfileCode(instIndex, regulator, profileCode) as InstitutionOption | null;
-    void verifyInstitution(inst, profileCode);
+    const { status, institution: found } = classifyProfileCode(profileCodeIndex, regulator, profileCode);
+    if (status === 'non-school') {
+      setInstitution(null); setAlreadyRegistered(false);
+      setError(new Error(nonSchoolProfileMessage(found)));
+      return;
+    }
+    void verifyInstitution(status === 'school' ? found as InstitutionOption : null, profileCode);
   };
   const pickFromSearch = (inst: InstitutionOption) => {
     setRegulator(inst.regulator); setProfileCode(profileCodeOf(inst)); setSearchQuery('');
@@ -157,7 +163,7 @@ export function Setup() {
           {type === 'institution' ? <>
             <div>
               <p className="text-sm font-black">1. Institution profile code</p>
-              <p className="mt-1 text-xs text-neutral-500">Polytechnics and technical institutions: your NBTE register profile code (e.g. Federal Polytechnic, Ukana is 100253). Universities: search by name below and select your university — its code will fill in. One institution, one Attendix account; duplicates are not created.</p>
+              <p className="mt-1 text-xs text-neutral-500">Polytechnics and colleges: your NBTE register profile code (e.g. Federal Polytechnic, Ukana is 100253). Universities: search by name below and select your university — its code will fill in. One institution, one Attendix account; duplicates are not created.</p>
               <div className="mt-3 flex gap-2">
                 <select className="rounded-xl border border-neutral-300 px-2 text-sm font-bold" value={regulator}
                   onChange={(e) => { setRegulator(e.target.value as 'NBTE' | 'NUC'); setInstitution(null); }}>
@@ -367,7 +373,7 @@ export function Register() {
         <input className={inputCls} value={instQuery} placeholder="Search school name… e.g. Federal Polytechnic Ukana, University of Lagos"
           onChange={(e) => { setInstQuery(e.target.value); setSchoolNotRegistered(null); }} />
         <p className="mt-1 text-xs text-neutral-500">
-          {instIndex.length ? `${instIndex.length.toLocaleString()} institutions — NBTE register and NUC-approved universities${instMeta?.harvestedAt ? `, as at ${instMeta.harvestedAt}` : ''}.` : 'Loading institution database…'}
+          {instIndex.length ? `${instIndex.length.toLocaleString()} schools — NBTE polytechnics & colleges and NUC-approved universities${instMeta?.harvestedAt ? `, as at ${instMeta.harvestedAt}` : ''}.` : 'Loading institution database…'}
         </p>
         <div className="mt-3"><ErrorBox error={error} /></div>
         {!org && instQuery.trim().length >= 2 && !schoolNotRegistered && (
@@ -419,11 +425,11 @@ export function Register() {
             {org.type === 'institution' && <>
               <div>
                 {!institution && <Field label="Find your institution">
-                  <input className={inputCls} value={instQuery} placeholder="Search polytechnics, universities, colleges… e.g. Federal Polytechnic Ukana"
+                  <input className={inputCls} value={instQuery} placeholder="Search schools only — polytechnics, universities, colleges… e.g. Federal Polytechnic Ukana"
                     onChange={(e) => { setInstQuery(e.target.value); setInstitution(null); }} />
                 </Field>}
                 {!institution && <p className="mt-1 text-xs text-neutral-500">
-                  {instIndex.length ? `${instIndex.length.toLocaleString()} institutions — NBTE register (polytechnics & technical institutions) and NUC-approved universities${instMeta?.harvestedAt ? `, as at ${instMeta.harvestedAt}` : ''}.` : 'Loading institution database…'}
+                  {instIndex.length ? `${instIndex.length.toLocaleString()} schools — NBTE polytechnics & colleges and NUC-approved universities${instMeta?.harvestedAt ? `, as at ${instMeta.harvestedAt}` : ''}.` : 'Loading institution database…'}
                 </p>}
                 {!institution && instQuery.trim().length >= 2 && (
                   <div className="mt-2 max-h-64 space-y-1 overflow-y-auto">
@@ -708,7 +714,7 @@ export function Help() {
     <h1 className="text-3xl font-black">Help</h1>
     {[
       ['I do not have an invite code', 'Students: search your school name on the registration page and click your institution — no code needed. If your institution has not created its Attendix account yet, ask your admin/lecturer/SUG to set it up with the institution profile code. Staff: ask HR for the organisation invite code.'],
-      ['How does an institution create its account?', 'Go to Set up your organisation, choose Institution, enter the institution profile code (NBTE register code for polytechnics/technical institutions; universities search by name and select). Your institution name shows for confirmation before the admin account is created. One institution, one Attendix account — duplicates are refused.'],
+      ['How does an institution create its account?', 'Go to Set up your organisation, choose Institution, enter the institution profile code (NBTE register code for polytechnics and colleges; universities search by name and select). Only schools can register — skills training centres, master craft persons and vocational enterprise institutions are not included. Your institution name shows for confirmation before the admin account is created. One institution, one Attendix account — duplicates are refused.'],
       ['My passkey will not enrol', 'Use a current phone browser over HTTPS, with fingerprint/face/PIN enabled on the phone. Registration still saves without a passkey, but sign-in without one is flagged for review.'],
       ['I am inside the hall but blocked for location', 'Allow precise location, move near a window/open area, and retry. Attendix allows 300 metres plus your GPS accuracy; the result shows the measured distance.'],
       ['The session code expired', 'Codes rotate every 30 seconds so a photographed QR dies quickly. Use the fresh code on the lecturer screen.'],

@@ -17,9 +17,16 @@ institution accounts link their profile code once from the dashboard.
 Student registers once — search school name, click the institution (invite
 code remains a secondary entry); if the institution has no Attendix account
 yet, registration says so clearly. Institutions come from the
-NBTE public register (all 3,668 institutions; accredited programmes
-harvested for all 208 polytechnics, 5,166 programmes) or the NUC-approved
-universities list, labelled by regulator. Approved departments are derived
+NBTE public register, schools only (817 NBTE schools: 208 polytechnics,
+241 colleges of nursing, 159 colleges of health technology, 209 allied
+institutions; accredited programmes harvested for all 208 polytechnics,
+5,166 programmes) or the NUC-approved universities list (355), labelled
+by regulator — 1,172 schools in search. Skills training centres (2,501),
+master craft persons (322) and vocational enterprise institutions (28)
+are excluded everywhere in the UI by the shared filter in
+`worker/lib/nbte.js` (applied at load and in search/profile-code lookup);
+entering a non-school profile code at setup explains that only schools
+can register. Approved departments are derived
 by grouping the institution's accredited programmes; programme shows
 accreditation status. Level depends on the programme: ND1/ND2, HND1/HND2,
 100–500 Level for university degrees. Registered courses come from NBTE
