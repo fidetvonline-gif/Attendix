@@ -47,7 +47,14 @@ Public/member screens (no staff account needed, organisation invite code):
   distance, risk score and reasons
 - Staff clock-in/out against assigned team/shift with late marking
 - Digital ID card with personal QR and own attendance history
-- Help and honest methodology pages
+- Help page and a complete Methodology technical paper (`/methodology`,
+  modelled on the version 1 scholarly layout): abstract, architecture
+  diagram, WebAuthn/geofence/rotating-code equations, risk-scoring and
+  anomaly-detection tables, NBTE/NUC data methodology, security, testing,
+  Federal Polytechnic Ukana case study, limitations and references, with
+  summary-card view, print view and `Attendix_Scientific_Methodology.pdf`
+  download (existing html2canvas/jsPDF deps, lazy-loaded). Every claim
+  matches the built system; a content test guards against invented results.
 
 Institution staff screens: dashboard, departments & staff accounts, courses
 CRUD plus bulk course upload (select department -> download CSV template

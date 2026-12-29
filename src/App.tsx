@@ -4,7 +4,8 @@ import { Fingerprint, LogOut } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { Loading } from '@/components/common';
-import { CheckIn, ClockIn, Help, Home, Login, MemberId, Methodology, Register, Setup } from './pages/Public';
+import { CheckIn, ClockIn, Help, Home, Login, MemberId, Register, Setup } from './pages/Public';
+import { Methodology } from './pages/Methodology';
 import { Audit, CompanyBoard, Courses, Dashboard, History, InsightsPage, Members, Reports, SessionLive, Sessions, staffNav, Structure, Teams } from './pages/Staff';
 
 function Header() {

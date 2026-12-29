@@ -871,25 +871,3 @@ export function Help() {
   </div>;
 }
 
-export function Methodology() {
-  return <div className="mx-auto max-w-3xl space-y-5">
-    <h1 className="text-3xl font-black">Methodology</h1>
-    <Card title="Four signals, checked together">
-      <ol className="list-decimal space-y-2 pl-5 text-sm text-slate-600">
-        <li><strong>Who:</strong> WebAuthn passkey (fingerprint/face/device PIN). Biometrics never leave the phone; the server verifies a cryptographic assertion against the stored public key.</li>
-        <li><strong>Where:</strong> GPS distance from the session/team venue using the Haversine formula, allowed radius 300 metres plus GPS accuracy tolerance.</li>
-        <li><strong>When / which session:</strong> rotating 30-second session code/QR; only the current and previous window validate.</li>
-        <li><strong>How:</strong> hashed device signal, duplicate checks, same-device and burst patterns scored by a server-side rule engine.</li>
-      </ol>
-    </Card>
-    <Card title="Decisions">
-      <p className="text-sm text-slate-600">Hard rules block (expired code, session not live, outside geofence, not enrolled/assigned, duplicate). Soft signals add risk points; 40+ is flagged for lecturer/manager review. Every attempt — verified, flagged or blocked — is stored with reasons and written to the audit log.</p>
-    </Card>
-    <Card title="Artificial Intelligence insights">
-      <p className="text-sm text-slate-600">Deterministic anomaly detection looks for same-device patterns, possible proxy pairs, geofence-edge drift, sudden behaviour change and time clustering. Each insight cites evidence records and uses possible/review wording. An optional server-side language model may reword summaries; when it does, the panel labels it model-generated. Insights never prove cheating and never punish automatically.</p>
-    </Card>
-    <Card title="Architecture">
-      <p className="text-sm text-slate-600">React frontend on Cloudflare Pages, Workers API enforcing every rule server-side, D1 database. One product, two interfaces: institution (departments/courses/sessions) and company/parastatal (units/teams/shifts/clock-in-out), selected by organisation type at setup.</p>
-    </Card>
-  </div>;
-}
