@@ -5,7 +5,7 @@ import type { Organisation, StaffUser } from './types';
 interface AuthState {
   user: StaffUser | null; organisation: Organisation | null; loading: boolean;
   refresh: () => Promise<void>;
-  login: (email: string, password: string) => Promise<{ user: StaffUser; organisation: Organisation }>;
+  login: (email: string, password: string) => Promise<{ user: StaffUser; organisation: Organisation | null }>;
   setup: (body: unknown) => Promise<{ user: StaffUser; organisation: Organisation; emailVerification?: { required: boolean; email: string; delivery: string; provider: string | null; expiresMinutes: number } }>;
   logout: () => Promise<void>;
 }

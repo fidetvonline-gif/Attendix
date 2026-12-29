@@ -22,7 +22,7 @@ test('staff dashboard uses vertical sidebar, public keeps top header', () => {
   assert.ok(app.includes('Open dashboard menu') && app.includes('role="dialog"'));
   assert.ok(app.includes('max-w-[85vw]'), 'drawer width');
   // Staff routes render inside shell only when signed in; no horizontal staff nav remains.
-  assert.ok(app.includes('if (staffRoute && user)'));
+  assert.ok(app.includes("if (staffRoute && user && user.role !== 'super_admin')"));
   assert.ok(app.includes('<StaffShell>{routes}</StaffShell>'));
   assert.ok(!app.includes('overflow-x-auto px-4 py-2'), 'old horizontal staff menu removed');
   // Public header/menu unchanged.

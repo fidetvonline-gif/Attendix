@@ -309,7 +309,7 @@ export function Login() {
   const [unverifiedEmail, setUnverifiedEmail] = useState('');
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true); setError(null); setUnverifiedEmail('');
-    try { await login(email, password); navigate('/app'); }
+    try { const r = await login(email, password); navigate(r.user.role === 'super_admin' ? '/super' : '/app'); }
     catch (err) {
       setError(err);
       if (err instanceof ApiError && err.data?.code === 'email_not_verified') setUnverifiedEmail(err.data.email ?? email);

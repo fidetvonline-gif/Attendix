@@ -18,6 +18,7 @@ import {
 } from './lib/course-import.js';
 import {
   isEduNgEmail, generateVerificationCode, generateVerificationToken, sendVerificationEmail,
+  emailProviderConfigured,
   VERIFICATION_TTL_MINUTES, VERIFICATION_MAX_ATTEMPTS,
   VERIFICATION_RESEND_COOLDOWN_SECONDS,
 } from './lib/email.js';
@@ -264,10 +265,63 @@ export async function handleApi(request, env) {
         expiresMinutes: VERIFICATION_TTL_MINUTES });
     }
 
+    // ---------- Super Admin one-time setup ----------
+    // The platform super admin is created once, gated by the
+    // SUPER_ADMIN_SETUP_TOKEN secret (set in Cloudflare Pages secrets,
+    // never committed). Once a super admin exists this endpoint refuses,
+    // so the token can be removed/rotated after setup. Public sign-up
+    // and staff creation can never grant super_admin.
+    if (path === 'super/status' && method === 'GET') {
+      const count = await superAdminCount(db);
+      return json({ setupAvailable: count === 0 && Boolean(env.SUPER_ADMIN_SETUP_TOKEN),
+        migrated: count !== null });
+    }
+    if (path === 'super/setup' && method === 'POST') {
+      const count = await superAdminCount(db);
+      if (count === null) return fail(503, 'Super Admin is not available yet — database migration 0007 must be applied first.');
+      if (count > 0) return fail(409, 'Super Admin account already exists. Sign in with it instead.');
+      if (!env.SUPER_ADMIN_SETUP_TOKEN) return fail(503, 'Super Admin setup is not configured. Set the SUPER_ADMIN_SETUP_TOKEN secret first.');
+      const email = String(body.email ?? '').trim().toLowerCase();
+      const expectedEmail = String(env.SUPER_ADMIN_EMAIL || SUPER_ADMIN_EMAIL).trim().toLowerCase();
+      if (email !== expectedEmail) return fail(403, 'Super Admin setup is restricted to the platform owner email.');
+      if (!(await tokenMatches(body.setupToken, env.SUPER_ADMIN_SETUP_TOKEN))) {
+        return fail(403, 'Incorrect setup token.');
+      }
+      const name = String(body.name ?? '').trim() || 'Fidelis Emmanuel Sibe';
+      if (!body.password || String(body.password).length < 10) {
+        return fail(400, 'Choose a Super Admin password of at least 10 characters (use a different password from your organisation admin account).');
+      }
+      const id = randomId();
+      await db.prepare('INSERT INTO super_admins (id,name,email,password_hash) VALUES (?,?,?,?)')
+        .bind(id, name, email, await hashPassword(body.password)).run();
+      await audit('super_admin.created', 'super_admin', id, { name, email },
+        { organisationId: null, actorId: id });
+      const token = await signSession(
+        { sub: id, organisationId: null, role: 'super_admin', name }, env.SESSION_SECRET);
+      return json({ user: { id, name, email, role: 'super_admin' }, organisation: null },
+        201, { 'set-cookie': sessionCookie(token) });
+    }
+
     // ---------- auth ----------
     if (path === 'auth/login' && method === 'POST') {
       const { email, password, organisationId } = body;
       if (!email || !password) return fail(400, 'email and password required');
+      // Platform Super Admin sign-in. The super admin email may also be
+      // an organisation admin email (Fidelis): the password decides which
+      // account opens, so the Super Admin password must differ.
+      if (!organisationId) {
+        const superAdmin = await superAdminRow(db, email);
+        if (superAdmin && await verifyPassword(password, superAdmin.password_hash)) {
+          await audit('auth.login', 'super_admin', superAdmin.id,
+            { email: email.toLowerCase(), name: superAdmin.name, role: 'super_admin' },
+            { organisationId: null, actorId: superAdmin.id });
+          const token = await signSession(
+            { sub: superAdmin.id, organisationId: null, role: 'super_admin', name: superAdmin.name },
+            env.SESSION_SECRET);
+          return json({ user: { id: superAdmin.id, name: superAdmin.name, email: superAdmin.email, role: 'super_admin' },
+            organisation: null }, 200, { 'set-cookie': sessionCookie(token) });
+        }
+      }
       const user = organisationId
         ? await db.prepare('SELECT * FROM users WHERE organisation_id=? AND email=?').bind(organisationId, email.toLowerCase()).first()
         : await db.prepare('SELECT * FROM users WHERE email=?').bind(email.toLowerCase()).first();
@@ -278,6 +332,13 @@ export async function handleApi(request, env) {
         return fail(401, 'Invalid email or password');
       }
       const org = await orgById(db, user.organisation_id);
+      if (org?.suspended) {
+        await audit('auth.login_blocked_suspended', 'user', user.id,
+          { email: email.toLowerCase(), name: user.name },
+          { organisationId: user.organisation_id, actorId: user.id });
+        return json({ error: 'This organisation account has been suspended by the platform administrator. Contact Attendix support to resolve it.',
+          code: 'organisation_suspended' }, 403);
+      }
       if (org?.type === 'institution' && org.email_verified === 0) {
         await audit('auth.login_blocked_unverified', 'user', user.id,
           { email: email.toLowerCase(), name: user.name },
@@ -299,6 +360,13 @@ export async function handleApi(request, env) {
     }
     if (path === 'auth/me' && method === 'GET') {
       const denied = requireRole(); if (denied) return denied;
+      if (auth.role === 'super_admin') {
+        const row = await db.prepare('SELECT id,name,email FROM super_admins WHERE id=?')
+          .bind(auth.sub).first().catch(() => null);
+        if (!row) return fail(401, 'Sign in required');
+        return json({ user: { id: row.id, name: row.name, email: row.email, role: 'super_admin' },
+          organisation: null });
+      }
       const org = await orgById(db, auth.organisationId);
       return json({ user: { id: auth.sub, name: auth.name, role: auth.role }, organisation: org });
     }
@@ -308,6 +376,17 @@ export async function handleApi(request, env) {
       const { currentPassword, newPassword } = body;
       if (!currentPassword || !newPassword) return fail(400, 'Current and new password required');
       if (String(newPassword).length < 8) return fail(400, 'New password must be at least 8 characters');
+      if (auth.role === 'super_admin') {
+        const row = await db.prepare('SELECT * FROM super_admins WHERE id=?')
+          .bind(auth.sub).first().catch(() => null);
+        if (!row || !(await verifyPassword(currentPassword, row.password_hash)))
+          return fail(401, 'Current password is incorrect');
+        await db.prepare('UPDATE super_admins SET password_hash=? WHERE id=?')
+          .bind(await hashPassword(newPassword), row.id).run();
+        await audit('auth.password_changed', 'super_admin', row.id,
+          { name: row.name, role: 'super_admin' }, { organisationId: null, actorId: row.id });
+        return json({ ok: true });
+      }
       const user = await db.prepare('SELECT * FROM users WHERE id=? AND organisation_id=?')
         .bind(auth.sub, auth.organisationId).first();
       if (!user || !(await verifyPassword(currentPassword, user.password_hash)))
@@ -1672,6 +1751,208 @@ export async function handleApi(request, env) {
       return json({ ok: true });
     }
 
+    // ---------- Super Admin platform oversight ----------
+    // Read-mostly oversight across every organisation plus audited
+    // management actions (suspend/activate, manual verify, resend
+    // verification). Server-enforced super_admin only.
+    if (segments[0] === 'super' && segments[1] && !['status', 'setup'].includes(segments[1])) {
+      const denied = requireRole('super_admin'); if (denied) return denied;
+      if ((await superAdminCount(db)) === null) {
+        return fail(503, 'Super Admin is not available yet — database migration 0007 must be applied first.');
+      }
+      const count = async (sql, ...params) => {
+        try { const row = await db.prepare(sql).bind(...params).first(); return row?.n ?? 0; }
+        catch { return 0; }
+      };
+
+      if (path === 'super/overview' && method === 'GET') {
+        const today = new Date().toISOString().slice(0, 10);
+        const [orgTotal, orgInstitution, orgCompany, orgVerified, orgPending, orgSuspended,
+          users, members, students, employees, courses, sessions, activeSessions,
+          attendanceTotal, attendanceToday, flagged, blocked, manual] = await Promise.all([
+          count('SELECT COUNT(*) n FROM organisations'),
+          count("SELECT COUNT(*) n FROM organisations WHERE type='institution'"),
+          count("SELECT COUNT(*) n FROM organisations WHERE type='company'"),
+          count('SELECT COUNT(*) n FROM organisations WHERE email_verified=1'),
+          count('SELECT COUNT(*) n FROM organisations WHERE email_verified=0'),
+          count('SELECT COUNT(*) n FROM organisations WHERE suspended=1'),
+          count('SELECT COUNT(*) n FROM users'),
+          count('SELECT COUNT(*) n FROM members'),
+          count(`SELECT COUNT(*) n FROM members m JOIN organisations o ON o.id=m.organisation_id WHERE o.type='institution'`),
+          count(`SELECT COUNT(*) n FROM members m JOIN organisations o ON o.id=m.organisation_id WHERE o.type='company'`),
+          count('SELECT COUNT(*) n FROM courses'),
+          count('SELECT COUNT(*) n FROM sessions'),
+          count('SELECT COUNT(*) n FROM sessions WHERE is_active=1'),
+          count('SELECT COUNT(*) n FROM attendance'),
+          count("SELECT COUNT(*) n FROM attendance WHERE date(timestamp)=date(?)", today),
+          count("SELECT COUNT(*) n FROM attendance WHERE status='flagged'"),
+          count("SELECT COUNT(*) n FROM attendance WHERE status='blocked'"),
+          count("SELECT COUNT(*) n FROM attendance WHERE status='manual'"),
+        ]);
+        return json({ overview: {
+          organisations: { total: orgTotal, institution: orgInstitution, company: orgCompany,
+            verified: orgVerified, pendingVerification: orgPending, suspended: orgSuspended },
+          users, members, students, employees, courses,
+          sessions, activeSessions,
+          attendance: { total: attendanceTotal, today: attendanceToday, flagged, blocked, manual },
+          emailProvider: emailProviderConfigured(env),
+        } });
+      }
+
+      if (path === 'super/organisations' && method === 'GET') {
+        const q = (url.searchParams.get('q') || '').trim().toLowerCase();
+        const type = url.searchParams.get('type');
+        const status = url.searchParams.get('status');
+        let results;
+        const base = (cols) => `SELECT o.${cols.split(',').join(',o.')},o.created_at,
+            (SELECT COUNT(*) FROM members m WHERE m.organisation_id=o.id) AS members_count,
+            (SELECT COUNT(*) FROM users u WHERE u.organisation_id=o.id) AS users_count,
+            (SELECT COUNT(*) FROM attendance a WHERE a.organisation_id=o.id) AS attendance_count
+          FROM organisations o ORDER BY o.created_at DESC`;
+        try {
+          ({ results } = await db.prepare(base(ORG_PROFILE_COLUMNS)).all());
+        } catch {
+          ({ results } = await db.prepare(base(ORG_PROFILE_COLUMNS_NO_SUSPEND)).all());
+          results = results.map((r) => ({ ...r, suspended: 0, suspended_at: null, suspension_reason: null }));
+        }
+        const filtered = results.filter((o) =>
+          (!type || o.type === type) &&
+          (!status || (status === 'verified' ? o.email_verified === 1
+            : status === 'pending' ? o.email_verified === 0
+            : status === 'suspended' ? Boolean(o.suspended)
+            : status === 'active' ? !o.suspended : true)) &&
+          (!q || [o.name, o.profile_code, o.institution_email, o.invite_code]
+            .some((v) => String(v ?? '').toLowerCase().includes(q))));
+        return json({ organisations: filtered });
+      }
+
+      if (segments[1] === 'organisations' && segments[2] && !segments[3] && method === 'GET') {
+        const org = await orgById(db, segments[2]);
+        if (!org) return fail(404, 'Organisation not found');
+        const [usersQ, counts, recentAudit] = await Promise.all([
+          db.prepare('SELECT id,name,email,role,created_at FROM users WHERE organisation_id=? ORDER BY created_at')
+            .bind(org.id).all(),
+          Promise.all([
+            count('SELECT COUNT(*) n FROM members WHERE organisation_id=?', org.id),
+            count('SELECT COUNT(*) n FROM courses WHERE organisation_id=?', org.id),
+            count('SELECT COUNT(*) n FROM teams WHERE organisation_id=?', org.id),
+            count('SELECT COUNT(*) n FROM sessions WHERE organisation_id=?', org.id),
+            count('SELECT COUNT(*) n FROM attendance WHERE organisation_id=?', org.id),
+            count("SELECT COUNT(*) n FROM attendance WHERE organisation_id=? AND status='flagged'", org.id),
+          ]),
+          db.prepare(`SELECT a.id,a.action,a.entity_type,a.entity_id,a.details,a.created_at,
+              COALESCE(u.name, s.name) AS actor_name, COALESCE(u.role, CASE WHEN s.id IS NOT NULL THEN 'super_admin' END) AS actor_role
+            FROM audit_log a LEFT JOIN users u ON u.id=a.actor_id
+            LEFT JOIN super_admins s ON s.id=a.actor_id
+            WHERE a.organisation_id=? ORDER BY a.created_at DESC, a.rowid DESC LIMIT 25`)
+            .bind(org.id).all().catch(() => ({ results: [] })),
+        ]);
+        const [members, courses, teams, sessions, attendance, flagged] = counts;
+        return json({ organisation: org, users: usersQ.results,
+          counts: { members, courses, teams, sessions, attendance, flagged },
+          recentAudit: recentAudit.results });
+      }
+
+      if (segments[1] === 'organisations' && segments[2] && segments[3] && method === 'POST') {
+        const org = await orgById(db, segments[2]);
+        if (!org) return fail(404, 'Organisation not found');
+        const action = segments[3];
+        const reason = String(body.reason ?? '').trim().slice(0, 300);
+        if (action === 'suspend') {
+          if (!reason) return fail(400, 'State the reason for suspending this organisation.');
+          await db.prepare("UPDATE organisations SET suspended=1,suspended_at=datetime('now'),suspension_reason=? WHERE id=?")
+            .bind(reason, org.id).run();
+          await audit('super.organisation_suspended', 'organisation', org.id,
+            { name: org.name, type: org.type, reason }, { organisationId: org.id });
+          return json({ ok: true, organisation: await orgById(db, org.id) });
+        }
+        if (action === 'activate') {
+          await db.prepare('UPDATE organisations SET suspended=0,suspended_at=NULL,suspension_reason=NULL WHERE id=?')
+            .bind(org.id).run();
+          await audit('super.organisation_activated', 'organisation', org.id,
+            { name: org.name, type: org.type, reason: reason || null }, { organisationId: org.id });
+          return json({ ok: true, organisation: await orgById(db, org.id) });
+        }
+        if (action === 'verify') {
+          if (!reason) return fail(400, 'State the reason for manually verifying this organisation.');
+          await db.prepare('UPDATE organisations SET email_verified=1 WHERE id=?').bind(org.id).run();
+          await db.prepare("UPDATE email_verifications SET consumed_at=datetime('now') WHERE organisation_id=? AND consumed_at IS NULL")
+            .bind(org.id).run().catch(() => {});
+          await audit('super.organisation_manually_verified', 'organisation', org.id,
+            { name: org.name, type: org.type, reason }, { organisationId: org.id });
+          return json({ ok: true, organisation: await orgById(db, org.id) });
+        }
+        if (action === 'resend-verification') {
+          if (org.type !== 'institution') return fail(400, 'Only institution accounts verify an institution email.');
+          if (org.email_verified) return fail(400, 'This organisation email is already verified.');
+          const admin = await db.prepare("SELECT id,email FROM users WHERE organisation_id=? AND role='admin' ORDER BY created_at LIMIT 1")
+            .bind(org.id).first();
+          const email = org.institution_email || admin?.email;
+          if (!admin || !email) return fail(400, 'No admin email found for this organisation.');
+          const sent = await issueVerificationCode(db, env, audit,
+            { orgId: org.id, userId: admin.id, email, organisationName: org.name, origin: url.origin });
+          await audit('super.verification_resent', 'organisation', org.id,
+            { name: org.name, email, delivery: sent.delivery, provider: sent.provider },
+            { organisationId: org.id });
+          return json({ ok: true, delivery: sent.delivery, provider: sent.provider, email });
+        }
+        return fail(404, 'Unknown Super Admin action');
+      }
+
+      if (path === 'super/users' && method === 'GET') {
+        const q = (url.searchParams.get('q') || '').trim().toLowerCase();
+        const { results } = await db.prepare(
+          `SELECT u.id,u.name,u.email,u.role,u.created_at,u.organisation_id,
+                  o.name AS organisation_name,o.type AS organisation_type
+           FROM users u JOIN organisations o ON o.id=u.organisation_id
+           ORDER BY u.created_at DESC LIMIT 500`).all();
+        const filtered = q ? results.filter((u) =>
+          [u.name, u.email, u.role, u.organisation_name]
+            .some((v) => String(v ?? '').toLowerCase().includes(q))) : results;
+        return json({ users: filtered });
+      }
+
+      if (path === 'super/audit' && method === 'GET') {
+        const actionPrefix = url.searchParams.get('action');
+        const search = url.searchParams.get('q');
+        const limit = Math.min(Math.max(parseInt(url.searchParams.get('limit') ?? '200', 10) || 200, 1), 500);
+        let sql = `SELECT a.id,a.organisation_id,o.name AS organisation_name,a.actor_id,
+              COALESCE(u.name, s.name) AS actor_name,
+              COALESCE(u.role, CASE WHEN s.id IS NOT NULL THEN 'super_admin' END) AS actor_role,
+              a.action,a.entity_type,a.entity_id,a.details,a.created_at
+            FROM audit_log a
+            LEFT JOIN organisations o ON o.id=a.organisation_id
+            LEFT JOIN users u ON u.id=a.actor_id
+            LEFT JOIN super_admins s ON s.id=a.actor_id
+            WHERE 1=1`;
+        const params = [];
+        if (actionPrefix) { sql += ' AND a.action LIKE ?'; params.push(`${actionPrefix}%`); }
+        if (search) {
+          sql += ' AND (a.action LIKE ? OR a.details LIKE ? OR o.name LIKE ? OR u.name LIKE ? OR s.name LIKE ?)';
+          params.push(`%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`);
+        }
+        sql += ' ORDER BY a.created_at DESC, a.rowid DESC LIMIT ?';
+        params.push(limit);
+        const { results } = await db.prepare(sql).bind(...params).all();
+        return json({ audit: results.map((r) => ({ ...r, actor_name: r.actor_name ?? 'System / member' })) });
+      }
+
+      if (path === 'super/health' && method === 'GET') {
+        const tables = ['organisations', 'users', 'super_admins', 'members', 'courses', 'teams',
+          'sessions', 'attendance', 'audit_log', 'ai_insights', 'email_verifications'];
+        const counts = {};
+        for (const table of tables) counts[table] = await count(`SELECT COUNT(*) n FROM ${table}`);
+        return json({ health: {
+          emailProvider: emailProviderConfigured(env),
+          emailFromConfigured: Boolean(env.EMAIL_FROM),
+          geminiConfigured: Boolean(env.GEMINI_API_KEY),
+          superAdmins: counts.super_admins,
+          counts,
+        } });
+      }
+      return fail(404, 'Unknown Super Admin route');
+    }
+
     // ---------- WebAuthn ----------
     if (path === 'webauthn/register/options' && method === 'POST') {
       const member = await db.prepare('SELECT * FROM members WHERE id=?').bind(body.memberId).first();
@@ -1764,17 +2045,23 @@ function makeInviteCode(name) {
   return `${prefix}-${suffix}`;
 }
 const ORG_COLUMNS = 'id,name,type,radius_m,invite_code,latitude,longitude';
-const ORG_PROFILE_COLUMNS = `${ORG_COLUMNS},profile_code,profile_regulator,institution_type,institution_state,institution_ownership,email_verified,institution_email`;
+const ORG_PROFILE_COLUMNS = `${ORG_COLUMNS},profile_code,profile_regulator,institution_type,institution_state,institution_ownership,email_verified,institution_email,suspended,suspended_at,suspension_reason`;
+const ORG_PROFILE_COLUMNS_NO_SUSPEND = `${ORG_COLUMNS},profile_code,profile_regulator,institution_type,institution_state,institution_ownership,email_verified,institution_email`;
 async function orgSelect(db, where, ...params) {
   try {
     return await db.prepare(`SELECT ${ORG_PROFILE_COLUMNS} FROM organisations WHERE ${where}`).bind(...params).first();
   } catch {
     try {
-      // Migration 0006 not applied yet: verification fields absent.
-      return await db.prepare(`SELECT ${ORG_COLUMNS},profile_code,profile_regulator,institution_type,institution_state,institution_ownership FROM organisations WHERE ${where}`).bind(...params).first();
+      // Migration 0007 not applied yet: suspension fields absent.
+      return await db.prepare(`SELECT ${ORG_PROFILE_COLUMNS_NO_SUSPEND} FROM organisations WHERE ${where}`).bind(...params).first();
     } catch {
-      // Migration 0004 not applied yet: profile fields simply absent.
-      return db.prepare(`SELECT ${ORG_COLUMNS} FROM organisations WHERE ${where}`).bind(...params).first();
+      try {
+        // Migration 0006 not applied yet: verification fields absent.
+        return await db.prepare(`SELECT ${ORG_COLUMNS},profile_code,profile_regulator,institution_type,institution_state,institution_ownership FROM organisations WHERE ${where}`).bind(...params).first();
+      } catch {
+        // Migration 0004 not applied yet: profile fields simply absent.
+        return db.prepare(`SELECT ${ORG_COLUMNS} FROM organisations WHERE ${where}`).bind(...params).first();
+      }
     }
   }
 }
@@ -1794,10 +2081,15 @@ async function orgByProfile(db, regulator, code) {
       .bind(...params).first() ?? null;
   } catch {
     try {
-      return await db.prepare(`SELECT ${ORG_COLUMNS},profile_code,profile_regulator,institution_type,institution_state,institution_ownership FROM organisations WHERE ${where}`)
+      return await db.prepare(`SELECT ${ORG_PROFILE_COLUMNS_NO_SUSPEND} FROM organisations WHERE ${where}`)
         .bind(...params).first() ?? null;
     } catch {
-      return 'unmigrated';
+      try {
+        return await db.prepare(`SELECT ${ORG_COLUMNS},profile_code,profile_regulator,institution_type,institution_state,institution_ownership FROM organisations WHERE ${where}`)
+          .bind(...params).first() ?? null;
+      } catch {
+        return 'unmigrated';
+      }
     }
   }
 }
@@ -1926,6 +2218,25 @@ async function memberCoursePayload(db, member) {
     carryoverCount: enrollments.filter((e) => e.status === 'carryover' || e.status === 'borrowed').length };
 }
 
+// ---------- Super Admin (platform oversight, migration 0007) ----------
+const SUPER_ADMIN_EMAIL = 'fidetvonline@gmail.com';
+async function superAdminRow(db, email) {
+  try {
+    return await db.prepare('SELECT * FROM super_admins WHERE email=?')
+      .bind(String(email).trim().toLowerCase()).first();
+  } catch { return null; } // migration 0007 not applied yet
+}
+async function superAdminCount(db) {
+  try {
+    const row = await db.prepare('SELECT COUNT(*) AS n FROM super_admins').first();
+    return row?.n ?? 0;
+  } catch { return null; } // null = table absent (pre-migration)
+}
+async function tokenMatches(provided, expected) {
+  if (!provided || !expected) return false;
+  const [a, b] = await Promise.all([sha256Hex(String(provided)), sha256Hex(String(expected))]);
+  return a === b;
+}
 function rpId(env, request) {
   return env.RP_ID || new URL(request.url).hostname;
 }

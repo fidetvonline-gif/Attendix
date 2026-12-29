@@ -2,3 +2,4 @@
 SESSION_SECRET="replace-with-a-long-random-string"
 # GEMINI_API_KEY="optional"
 # RP_ID="localhost"
+# SUPER_ADMIN_SETUP_TOKEN="choose-a-long-random-token-for-local-super-setup"

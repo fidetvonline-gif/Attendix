@@ -15,6 +15,9 @@ migrations_dir = "migrations"
 
 # Secrets are set with `wrangler pages secret put`, never committed:
 #   SESSION_SECRET   (required, long random string)
+#   SUPER_ADMIN_SETUP_TOKEN (one-time Super Admin creation at /super/setup;
+#     set, create the account, then remove/rotate. Optional SUPER_ADMIN_EMAIL
+#     overrides the default owner email fidetvonline@gmail.com)
 #   GEMINI_API_KEY   (optional, Artificial Intelligence narrative layer)
 # Email verification (institution .edu.ng sign-up) needs ONE provider:
 #   EMAIL send_email binding (Cloudflare Email Service, onboarded domain)

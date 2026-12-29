@@ -247,3 +247,25 @@ bottom. Mobile: sticky top bar with organisation name and hamburger
 opening a left drawer (overlay, Escape/close, closes on navigation).
 Public home/header remains the top horizontal menu (Register, Check-in,
 Digital ID, Methodology, Help; Staff sign in + Set up your organisation).
+
+## Super Admin (platform oversight)
+- A platform-level `super_admin` account oversees every organisation on
+  Attendix (migration `0007_super_admin.sql`: separate `super_admins`
+  table, not tied to one organisation; organisations gain a `suspended`
+  flag). Public sign-up and staff creation can never grant this role.
+- One-time creation: set the `SUPER_ADMIN_SETUP_TOKEN` secret in Cloudflare
+  Pages (Settings → Variables and secrets, Production), redeploy, then open
+  `/super/setup`, enter the token and choose the Super Admin password
+  (owner email `fidetvonline@gmail.com`, or `SUPER_ADMIN_EMAIL` if set).
+  Use a different password from the organisation admin account — at sign-in
+  the password decides which account opens. Once created, setup refuses
+  further attempts; remove/rotate the token secret afterwards. No password
+  is seeded or committed anywhere.
+- Dashboard at `/super` (vertical sidebar): Platform overview (organisations
+  by type, verified/pending/suspended, users, students/employees, courses,
+  sessions, attendance today/total, flagged/blocked/manual), Organisations
+  (search/filter, detail, suspend/activate with reason — suspended users
+  cannot sign in — manual verify with reason, resend verification), Users
+  across organisations, cross-platform Audit log, Platform health (email
+  provider configured or not, database counts). Read-mostly oversight;
+  every management action is audit-logged with the Super Admin as actor.

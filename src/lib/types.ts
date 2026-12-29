@@ -1,6 +1,6 @@
 export type OrgType = 'institution' | 'company';
-export type Role = 'admin' | 'lecturer' | 'manager' | 'member';
-export interface Organisation { id: string; name: string; type: OrgType; invite_code?: string | null; radius_m?: number; latitude?: number | null; longitude?: number | null; profile_code?: string | null; profile_regulator?: string | null; institution_type?: string | null; institution_state?: string | null; institution_ownership?: string | null; }
+export type Role = 'super_admin' | 'admin' | 'lecturer' | 'manager' | 'member';
+export interface Organisation { id: string; name: string; type: OrgType; invite_code?: string | null; radius_m?: number; latitude?: number | null; longitude?: number | null; profile_code?: string | null; profile_regulator?: string | null; institution_type?: string | null; institution_state?: string | null; institution_ownership?: string | null; email_verified?: number; institution_email?: string | null; suspended?: number; suspended_at?: string | null; suspension_reason?: string | null; }
 export interface StaffUser { id: string; name: string; email?: string; role: Role; created_at?: string; }
 export interface Department { id: string; name: string; kind: string; }
 export interface Course { id: string; course_name: string; course_code?: string | null; credit_units?: number | null; source?: string | null; department_id?: string | null; department_name?: string | null; lecturer_id?: string | null; session_year?: string | null; semester?: string | null; programme?: string | null; year_of_study?: string | null; }

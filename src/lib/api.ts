@@ -29,7 +29,7 @@ export const api = {
   createOrganisation: (body: unknown) => post<{ organisation: Organisation; user: StaffUser; emailVerification?: { required: boolean; email: string; delivery: string; provider: string | null; expiresMinutes: number } }>('/organisations', body),
   verifyEmail: (email: string, code: string, token?: string) => post<{ ok: boolean; alreadyVerified?: boolean }>('/auth/verify-email', { email, code, token }),
   resendVerification: (email: string) => post<{ ok: boolean; delivery: string; provider?: string | null; expiresMinutes?: number }>('/auth/resend-verification', { email }),
-  login: (email: string, password: string, organisationId?: string) => post<{ user: StaffUser; organisation: Organisation }>('/auth/login', { email, password, organisationId }),
+  login: (email: string, password: string, organisationId?: string) => post<{ user: StaffUser; organisation: Organisation | null }>('/auth/login', { email, password, organisationId }),
   logout: () => post<{ ok: boolean }>('/auth/logout'),
   changePassword: (currentPassword: string, newPassword: string) => post<{ ok: boolean }>('/auth/change-password', { currentPassword, newPassword }),
   updateOrganisation: (body: unknown) => patch<{ organisation: Organisation }>('/organisation', body),
@@ -37,7 +37,7 @@ export const api = {
   bulkImportMembers: (body: unknown) => post<{ created: number; skipped: number; failed: number; total: number; results: { row: number; externalId: string | null; status: string; reason?: string }[] }>('/members/bulk', body),
   setMemberTeams: (id: string, teamIds: string[]) => post<any>(`/members/${id}/teams`, { teamIds }),
   manualCheckIn: (body: unknown) => post<any>('/attendance/manual-clock', body),
-  me: () => request<{ user: StaffUser; organisation: Organisation }>('/auth/me'),
+  me: () => request<{ user: StaffUser; organisation: Organisation | null }>('/auth/me'),
   dashboard: () => request<{ stats: DashboardStats; recent: AttendanceRecord[] }>('/dashboard'),
   departments: () => request<{ departments: Department[] }>('/departments'),
   createDepartment: (body: unknown) => post<{ id: string }>('/departments', body),
@@ -100,4 +100,16 @@ export const api = {
   webauthnRegisterOptions: (memberId: string) => post<any>('/webauthn/register/options', { memberId }),
   webauthnRegisterVerify: (memberId: string, response: unknown) => post<any>('/webauthn/register/verify', { memberId, response }),
   webauthnAuthOptions: (memberId: string) => post<any>('/webauthn/auth/options', { memberId }),
+  superStatus: () => request<{ setupAvailable: boolean; migrated: boolean }>('/super/status'),
+  superSetup: (body: unknown) => post<{ user: StaffUser; organisation: null }>('/super/setup', body),
+  superOverview: () => request<{ overview: any }>('/super/overview'),
+  superOrganisations: (params: Record<string, string | undefined> = {}) =>
+    request<{ organisations: any[] }>(`/super/organisations${qs(params)}`),
+  superOrganisation: (id: string) => request<any>(`/super/organisations/${id}`),
+  superOrganisationAction: (id: string, action: string, reason?: string) =>
+    post<any>(`/super/organisations/${id}/${action}`, { reason }),
+  superUsers: (q?: string) => request<{ users: any[] }>(`/super/users${qs({ q })}`),
+  superAudit: (params: Record<string, string | undefined> = {}) =>
+    request<{ audit: any[] }>(`/super/audit${qs(params)}`),
+  superHealth: () => request<{ health: any }>('/super/health'),
 };
