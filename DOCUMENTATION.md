@@ -90,3 +90,46 @@ Attendix is a full-stack web application designed for modern educational institu
 
 ---
 *Built with ❤️ by Fidetvmedia Studio*
+
+---
+
+## 7. Version 2 — Cloudflare Upgrade (Phase 1, 2026-12-29)
+
+Attendix is moving from Supabase/Vercel to Cloudflare: Pages hosting,
+Workers API (Pages Functions at `/api/*`), and a D1 database. One product,
+two interfaces — organisation type `institution` (departments, course
+registration, course sessions, matric numbers) or `company` (units,
+teams/shifts, clock-in/out with late marking, staff IDs, payroll-ready CSV).
+
+Built and tested in Phase 1:
+- D1 schema (`migrations/0001_init.sql`): organisations, users, members
+  (students/employees unified), departments, courses, enrollments, teams,
+  team_members, sessions, attendance (verified/flagged/blocked/manual/
+  present/late + risk score + reasons), WebAuthn credentials/challenges,
+  audit log, AI insights. Exported Supabase UUIDs import unchanged via
+  `scripts/import-supabase.mjs`.
+- Server-side enforcement of every rule (the old database had row-level
+  security disabled on most tables): enrollment/shift membership, 300 m
+  geofence plus GPS-accuracy tolerance, rotating 30-second session codes,
+  duplicate prevention, same-device/burst/new-device risk scoring,
+  manual override with required reason, flag review, audit log.
+- Auth: PBKDF2 password hashing, signed HttpOnly session cookie, role
+  checks on every route. No API secrets in the frontend bundle.
+- WebAuthn: registration parsing (COSE -> JWK) and ES256/RS256 assertion
+  verification with challenge, origin, RP-ID and sign-counter checks.
+  Attestation statement verification beyond `none`/`packed` parsing is not
+  performed; every assertion is verified cryptographically.
+- Artificial Intelligence insights: deterministic anomaly detection
+  (same-device multiple members, possible proxy pairs, geofence-edge drift,
+  sudden behaviour change, time clustering) with cited evidence and
+  possible/review wording. Optional Gemini narrative wording only when a
+  server-side key is configured; otherwise deterministic text, labelled
+  `modelGenerated: false`. No automatic punishment.
+- Tests: 20 unit/integration tests (geofence, rule engine, anomaly rules,
+  auth/session, rotating codes, WebAuthn assertion, full API flows against
+  the real migration). Local Cloudflare Pages + D1 smoke test passed.
+
+Pending (Phase 2): migrate existing screens to `/api`, company-interface
+screens, organisation setup UI, live board polling (replacing realtime),
+data import of the existing 51 rows, Cloudflare preview deploy, then
+Fidelis's approval before replacing the original release.

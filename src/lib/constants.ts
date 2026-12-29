@@ -26,4 +26,4 @@ export const DEPARTMENTS = [
   'ND Office Technology Management'
 ];
 
-export const ATTENDANCE_RADIUS_METERS = 1000; // Allow check-in within 1000 meters to account for GPS inaccuracy and larger campuses
+export const ATTENDANCE_RADIUS_METERS = 300; // Attendix default geofence; GPS accuracy tolerance is added at check-in

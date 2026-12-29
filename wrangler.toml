@@ -1,0 +1,22 @@
+# Attendix — Cloudflare Pages + Workers (Pages Functions) + D1
+name = "attendix"
+compatibility_date = "2025-01-01"
+pages_build_output_dir = "dist"
+
+# Create the database once, then paste its id here:
+#   npx wrangler d1 create attendix
+# Apply migrations:
+#   npx wrangler d1 migrations apply attendix --remote
+[[d1_databases]]
+binding = "DB"
+database_name = "attendix"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+# Secrets are set with `wrangler pages secret put`, never committed:
+#   SESSION_SECRET   (required, long random string)
+#   GEMINI_API_KEY   (optional, Artificial Intelligence narrative layer)
+# Optional plain variable:
+#   RP_ID            (WebAuthn relying-party domain; defaults to request host)
+[vars]
+# RP_ID = "attendix.example.com"
