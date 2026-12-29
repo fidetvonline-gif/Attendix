@@ -50,7 +50,11 @@ Public/member screens (no staff account needed, organisation invite code):
 - Help and honest methodology pages
 
 Institution staff screens: dashboard, departments & staff accounts, courses
-CRUD, students with course-enrollment management, session start from lecturer
+CRUD plus bulk course upload (select department -> download CSV template
+with department pre-filled -> upload filled CSV -> preview with per-row
+validation -> import; duplicates by course_code within the institution are
+skipped, a department column in the file is honoured find-or-create,
+max 500 rows per import, audit-logged), students with course-enrollment management, session start from lecturer
 location, live session board (4-second polling) with rotating QR/code, flag
 review (accept/reject with note), manual/personal-QR sign-in with required
 reason, absent list, attendance history with filters + CSV, course

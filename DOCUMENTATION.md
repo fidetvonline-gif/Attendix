@@ -36,7 +36,9 @@ back gracefully until it is applied to live D1). Refresh NBTE data with
 coverage beyond polytechnics).
 
 - Lecturer/admin: departments, staff accounts (admin/lecturer), courses
-  CRUD with lecturer assignment, student management with course-enrollment
+  CRUD with lecturer assignment, bulk course upload by CSV (department
+  first, downloadable template, preview validation, duplicate course codes
+  skipped, per-row created/skipped/failed report, audit entry), student management with course-enrollment
   editing, attendance history with department/status/date/search filters
   and CSV export, course attendance percentages (below 75% highlighted).
 - Sessions: lecturer starts from the venue (location anchors the 300 m

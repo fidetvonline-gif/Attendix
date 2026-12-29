@@ -36,6 +36,7 @@ export const api = {
   deleteDepartment: (id: string) => del(`/departments/${id}`),
   courses: () => request<{ courses: Course[] }>('/courses'),
   createCourse: (body: unknown) => post<{ id: string }>('/courses', body),
+  bulkImportCourses: (body: unknown) => post<{ created: number; skipped: number; failed: number; total: number; results: { row: number; courseCode: string | null; status: string; reason?: string }[] }>('/courses/bulk', body),
   updateCourse: (id: string, body: unknown) => patch(`/courses/${id}`, body),
   deleteCourse: (id: string) => del(`/courses/${id}`),
   teams: () => request<{ teams: Team[] }>('/teams'),

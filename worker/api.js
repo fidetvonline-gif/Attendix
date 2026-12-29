@@ -12,6 +12,9 @@ import {
   detectAnomalies, buildAnalyticsInsights, toCsv,
 } from './lib/core.js';
 import { verifyRegistration, verifyAssertion } from './lib/webauthn.js';
+import {
+  validateCourseRows, existingCourseCodes, MAX_BULK_COURSE_ROWS,
+} from './lib/course-import.js';
 
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), {
@@ -214,6 +217,92 @@ export async function handleApi(request, env) {
       const { results } = await db.prepare('SELECT * FROM courses WHERE organisation_id=? ORDER BY course_name')
         .bind(auth.organisationId).all();
       return json({ courses: results });
+    }
+    // Bulk course upload (CSV template -> preview -> import). The client
+    // parses the CSV; the server re-validates every row with the same
+    // shared rules. Selected department applies to all rows; a row naming
+    // another department is honoured (find-or-create), so one file can
+    // cover several departments. Duplicates by course_code within the
+    // organisation are skipped, invalid rows fail with reasons — every
+    // row is reported, nothing fails silently.
+    if (path === 'courses/bulk' && method === 'POST') {
+      const denied = requireRole('admin', 'lecturer'); if (denied) return denied;
+      const org = await orgById(db, auth.organisationId);
+      if (!org || org.type !== 'institution') return fail(400, 'Bulk course upload is for institution accounts');
+      const rows = Array.isArray(body.rows) ? body.rows : null;
+      if (!rows || !rows.length) return fail(400, 'No course rows supplied');
+      if (rows.length > MAX_BULK_COURSE_ROWS) {
+        return fail(400, `Too many rows — import at most ${MAX_BULK_COURSE_ROWS} courses at a time`);
+      }
+      const department = body.departmentId
+        ? await db.prepare('SELECT * FROM departments WHERE id=? AND organisation_id=?')
+          .bind(body.departmentId, auth.organisationId).first()
+        : null;
+      if (body.departmentId && !department) return fail(404, 'Selected department not found');
+      if (!department && rows.some((r) => !String(r?.department ?? '').trim())) {
+        return fail(400, 'Select a department first, or fill the department column for every row');
+      }
+      const [{ results: existing }, { results: staff }, { results: departments }] = await Promise.all([
+        db.prepare('SELECT course_code, course_name FROM courses WHERE organisation_id=?')
+          .bind(auth.organisationId).all().catch(() => ({ results: [] })),
+        db.prepare("SELECT id, email FROM users WHERE organisation_id=? AND role IN ('admin','lecturer')")
+          .bind(auth.organisationId).all(),
+        db.prepare('SELECT * FROM departments WHERE organisation_id=?').bind(auth.organisationId).all(),
+      ]);
+      const lecturerByEmail = new Map(staff.map((u) => [u.email.toLowerCase(), u.id]));
+      const validated = validateCourseRows(
+        rows.map((r, i) => ({ ...r, rowNumber: Number(r?.rowNumber) || i + 2 })),
+        { existingCodes: existingCourseCodes(existing),
+          lecturerEmails: new Set(lecturerByEmail.keys()),
+          defaultDepartment: department?.name ?? '' });
+      const deptByName = new Map(departments.map((d) => [d.name.toLowerCase(), d]));
+      const results = [];
+      let created = 0, skipped = 0, failed = 0;
+      for (const v of validated) {
+        if (v.status === 'duplicate') {
+          skipped++;
+          results.push({ row: v.rowNumber, courseCode: v.courseCode ?? null,
+            status: 'skipped', reason: v.errors.join('; ') });
+          continue;
+        }
+        if (v.status === 'error') {
+          failed++;
+          results.push({ row: v.rowNumber, courseCode: v.courseCode ?? null,
+            status: 'failed', reason: v.errors.join('; ') });
+          continue;
+        }
+        const c = v.course;
+        let dept = deptByName.get(c.department.toLowerCase());
+        if (!dept) {
+          dept = { id: randomId(), name: c.department };
+          await db.prepare('INSERT INTO departments (id,organisation_id,name,kind) VALUES (?,?,?,?)')
+            .bind(dept.id, auth.organisationId, dept.name, 'department').run();
+          deptByName.set(dept.name.toLowerCase(), dept);
+          await audit('department.created', 'department', dept.id,
+            { name: dept.name, kind: 'department', source: 'bulk course upload' });
+        }
+        const id = randomId();
+        try {
+          await db.prepare(`INSERT INTO courses (id,organisation_id,department_id,lecturer_id,course_name,
+              department_name,session_year,semester,programme,year_of_study,course_code,credit_units,source)
+              VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+            .bind(id, auth.organisationId, dept.id,
+              c.lecturerEmail ? lecturerByEmail.get(c.lecturerEmail)
+                : (auth.role === 'lecturer' ? auth.sub : null),
+              c.courseName, dept.name, c.sessionYear, c.semester, c.programme, c.level,
+              c.courseCode, c.creditUnits, 'Bulk CSV import').run();
+          created++;
+          results.push({ row: v.rowNumber, courseCode: c.courseCode, status: 'created', id });
+        } catch (err) {
+          failed++;
+          results.push({ row: v.rowNumber, courseCode: c.courseCode, status: 'failed',
+            reason: `Could not save: ${err.message ?? 'database error'}` });
+        }
+      }
+      await audit('course.bulk_imported', 'course', null,
+        { departmentName: department?.name ?? 'Multiple departments (from CSV)',
+          total: rows.length, created, skipped, failed });
+      return json({ created, skipped, failed, total: rows.length, results });
     }
     if (path === 'teams' && method === 'POST') {
       const denied = requireRole('admin', 'manager'); if (denied) return denied;

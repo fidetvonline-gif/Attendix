@@ -4,11 +4,15 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
 import {
-  Building2, CalendarClock, ClipboardList, Download, Flag, GraduationCap, LayoutDashboard,
-  MapPin, Play, Plus, ScanLine, Sparkles, Square, Trash2, Users,
+  Building2, CalendarClock, ClipboardList, Download, FileSpreadsheet, Flag, GraduationCap, LayoutDashboard,
+  MapPin, Play, Plus, ScanLine, Sparkles, Square, Trash2, Upload, Users,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { loadInstitutionIndex, findInstitutionByProfileCode, profileCodeOf, searchInstitutions } from '@/lib/institutions';
+import {
+  parseCourseCsv, validateCourseRows, existingCourseCodes,
+  buildCourseTemplate, courseTemplateFilename, MAX_BULK_COURSE_ROWS,
+} from '../../worker/lib/course-import.js';
 import type { InstitutionOption } from '@/lib/institutions';
 import { useAuth } from '@/lib/auth';
 import { fmtDateTime, getLocation } from '@/lib/device';
@@ -244,7 +248,149 @@ export function Structure() {
   </div>;
 }
 
+function BulkCourseUpload({ departments, courses, users, isAdmin, reload }: {
+  departments: { id: string; name: string }[]; courses: Course[];
+  users: { email?: string; role: string }[]; isAdmin: boolean; reload: () => Promise<void>;
+}) {
+  const [departmentId, setDepartmentId] = useState('');
+  const [newDepartment, setNewDepartment] = useState('');
+  const [fileName, setFileName] = useState('');
+  const [rows, setRows] = useState<any[]>([]);
+  const [parseError, setParseError] = useState('');
+  const [unknownColumns, setUnknownColumns] = useState<string[]>([]);
+  const [importing, setImporting] = useState(false);
+  const [report, setReport] = useState<any>(null);
+  const department = departments.find((d) => d.id === departmentId);
+  const lecturerEmails = useMemo(() => new Set(users
+    .filter((u) => ['lecturer', 'admin'].includes(u.role) && u.email)
+    .map((u) => u.email!.toLowerCase())), [users]);
+  const preview = useMemo(() => rows.length ? validateCourseRows(rows, {
+    existingCodes: existingCourseCodes(courses),
+    lecturerEmails: lecturerEmails.size ? lecturerEmails : null,
+    defaultDepartment: department?.name ?? '',
+  }) : [], [rows, courses, lecturerEmails, department]);
+  const ready = preview.filter((p) => p.status === 'ready').length;
+  const duplicates = preview.filter((p) => p.status === 'duplicate').length;
+  const invalid = preview.filter((p) => p.status === 'error').length;
+
+  const downloadTemplate = () => {
+    if (!department) return;
+    const blob = new Blob([buildCourseTemplate(department.name)], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = courseTemplateFilename(department.name); a.click();
+    URL.revokeObjectURL(url);
+  };
+  const readFile = async (file: File | undefined) => {
+    if (!file) return;
+    setReport(null); setFileName(file.name);
+    const parsed = parseCourseCsv(await file.text());
+    setParseError(parsed.error ?? '');
+    setUnknownColumns(parsed.unknownColumns);
+    setRows(parsed.error ? [] : parsed.rows.slice(0, MAX_BULK_COURSE_ROWS));
+    if (parsed.rows.length > MAX_BULK_COURSE_ROWS) {
+      setParseError(`File has ${parsed.rows.length} rows — only the first ${MAX_BULK_COURSE_ROWS} will be imported. Split the file and upload the rest after.`);
+    }
+  };
+  const createDepartment = async () => {
+    if (!newDepartment.trim()) return;
+    try {
+      const r = await api.createDepartment({ name: newDepartment.trim() });
+      setNewDepartment(''); await reload(); setDepartmentId(r.id);
+      toast.success('Department created');
+    } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed'); }
+  };
+  const importRows = async () => {
+    setImporting(true);
+    try {
+      const r = await api.bulkImportCourses({ departmentId: departmentId || undefined, rows });
+      setReport(r);
+      toast.success(`Imported ${r.created} course${r.created === 1 ? '' : 's'} (${r.skipped} skipped, ${r.failed} failed)`);
+      setRows([]); setFileName('');
+      await reload();
+    } catch (err) { toast.error(err instanceof Error ? err.message : 'Import failed'); }
+    finally { setImporting(false); }
+  };
+
+  return <Card title="Bulk upload courses (CSV)">
+    <div className="space-y-4">
+      <p className="text-sm text-neutral-500">Load many courses at once: select the department, download the template, fill it in Excel or Google Sheets, then upload it back. Rows naming another department in the file are honoured, so one file can cover several departments. Courses whose code already exists are skipped, never overwritten.</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Step 1 — Select department">
+          <select className={inputCls} value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
+            <option value="">Select department…</option>
+            {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </select>
+        </Field>
+        <div className="flex items-end">
+          <button type="button" className={btnSecondary} disabled={!department} onClick={downloadTemplate}>
+            <Download className="h-4 w-4" /> Step 2 — Download CSV template{department ? ` for ${department.name}` : ''}
+          </button>
+        </div>
+      </div>
+      {!departments.length && <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+        No departments yet. {isAdmin ? 'Create the first department here, then download its template.' : 'Ask your institution admin to create departments first (Departments & staff page).'}
+      </div>}
+      {isAdmin && <div className="flex flex-wrap gap-2">
+        <input className={`${inputCls} max-w-xs`} value={newDepartment} onChange={(e) => setNewDepartment(e.target.value)} placeholder="New department name" />
+        <button type="button" className={btnSecondary} onClick={createDepartment}><Plus className="h-4 w-4" /> Create department</button>
+      </div>}
+      <div
+        className="rounded-xl border-2 border-dashed border-neutral-200 p-4 text-center"
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => { e.preventDefault(); void readFile(e.dataTransfer.files?.[0]); }}>
+        <FileSpreadsheet className="mx-auto h-6 w-6 text-emerald-800" />
+        <p className="mt-1 text-sm font-bold">Step 3 — Upload the filled CSV</p>
+        <p className="text-xs text-neutral-500">Drag and drop the file here, or choose it. Delete the 2 example rows in the template before uploading. Required columns: course_code, course_title. Optional: credit_units, level (ND1/HND2/100 Level…), semester (First/Second), programme, session_year, lecturer_email.</p>
+        <label className={`${btnSecondary} mt-3 cursor-pointer`}>
+          <Upload className="h-4 w-4" /> Choose CSV file
+          <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => void readFile(e.target.files?.[0])} />
+        </label>
+        {fileName && <p className="mt-2 text-sm font-semibold">{fileName} — {rows.length} row{rows.length === 1 ? '' : 's'}</p>}
+      </div>
+      {parseError && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{parseError}</div>}
+      {!!unknownColumns.length && <p className="text-xs text-amber-700">Ignored unknown column{unknownColumns.length === 1 ? '' : 's'}: {unknownColumns.join(', ')}</p>}
+      {!!preview.length && <>
+        <p className="text-sm font-bold">Preview: {ready} ready · {duplicates} duplicate (will skip) · {invalid} invalid (will fail)</p>
+        <div className="max-h-80 overflow-auto rounded-xl border border-neutral-200">
+          <table className="w-full min-w-[760px] text-left text-sm">
+            <thead><tr className="border-b bg-neutral-50 text-xs uppercase text-neutral-400">
+              <th className="px-3 py-2">Row</th><th>Code</th><th>Title</th><th>Units</th><th>Level</th><th>Semester</th><th>Department</th><th>Status</th>
+            </tr></thead>
+            <tbody>{preview.map((p, i) => {
+              const r = rows[i];
+              return <tr key={p.rowNumber} className="border-b border-neutral-100 align-top">
+                <td className="px-3 py-2">{p.rowNumber}</td>
+                <td className="font-mono font-bold">{r.course_code || '—'}</td>
+                <td>{r.course_title || '—'}</td>
+                <td>{r.credit_units || '—'}</td><td>{p.course?.level ?? r.level ?? '—'}</td>
+                <td>{p.course?.semester ?? r.semester ?? '—'}</td>
+                <td>{p.course?.department ?? r.department ?? department?.name ?? '—'}</td>
+                <td className={p.status === 'ready' ? 'font-bold text-emerald-700' : p.status === 'duplicate' ? 'font-bold text-amber-700' : 'font-bold text-red-700'}>
+                  {p.status === 'ready' ? 'Ready' : p.status === 'duplicate' ? 'Duplicate — skip' : 'Invalid'}
+                  {!!p.errors.length && <span className="block text-xs font-normal text-neutral-500">{p.errors.join('; ')}</span>}
+                </td>
+              </tr>;
+            })}</tbody>
+          </table>
+        </div>
+        <button type="button" className={btnPrimary} disabled={!ready || importing || !department} onClick={importRows}>
+          <Upload className="h-4 w-4" /> {importing ? 'Importing…' : `Step 4 — Import ${ready} course${ready === 1 ? '' : 's'}`}
+        </button>
+        {!department && <p className="text-xs text-amber-700">Select the department in Step 1 before importing.</p>}
+      </>}
+      {report && <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm">
+        <p className="font-black">Import finished: {report.created} created · {report.skipped} skipped · {report.failed} failed (of {report.total})</p>
+        {!!report.results.filter((r: any) => r.status !== 'created').length &&
+          <ul className="mt-1 list-disc pl-5">{report.results.filter((r: any) => r.status !== 'created').map((r: any) =>
+            <li key={r.row}>Row {r.row} ({r.courseCode ?? 'no code'}): {r.status} — {r.reason}</li>)}</ul>}
+      </div>}
+    </div>
+  </Card>;
+}
+
 export function Courses() {
+  const { user } = useAuth();
   const { data, error, loading, reload } = useAsync(async () => {
     const [courses, departments, users, sessions] = await Promise.all([
       api.courses(), api.departments(), api.users().catch(() => ({ users: [] })), api.sessions(),
@@ -279,12 +425,14 @@ export function Courses() {
         <div className="flex items-end gap-2"><button className={btnPrimary}>{editing ? 'Save course' : 'Add course'}</button>{editing && <button type="button" className={btnSecondary} onClick={() => setEditing(null)}>Cancel</button>}</div>
       </form>
     </Card>
+    <BulkCourseUpload departments={data?.departments ?? []} courses={data?.courses ?? []}
+      users={data?.users ?? []} isAdmin={user?.role === 'admin'} reload={reload} />
     <Card title="All courses">
       {data?.courses.length ? <div className="grid gap-3 md:grid-cols-2">{data.courses.map((c) => {
         const live = data.sessions.find((s) => s.course_id === c.id && s.is_active);
         return <article key={c.id} className="rounded-xl border border-neutral-200 p-4">
           <div className="flex items-start justify-between gap-2"><div><h3 className="font-black">{c.course_name}</h3>
-          <p className="text-sm text-neutral-500">{c.department_name ?? ''} {c.programme ?? ''} {c.year_of_study ?? ''} {c.semester ?? ''}</p></div>
+          <p className="text-sm text-neutral-500">{c.department_name ?? ''} {c.programme ?? ''} {c.year_of_study ?? ''} {c.semester ?? ''}{c.credit_units ? ` · ${c.credit_units} units` : ''}{c.source ? ` · ${c.source}` : ''}</p></div>
           {live && <span className="rounded-full bg-red-100 px-2 py-1 text-xs font-black text-red-700">LIVE</span>}</div>
           <div className="mt-3 flex flex-wrap gap-2">
             {live ? <Link className={btnPrimary} to={`/app/sessions/${live.id}`}>Open live session</Link>
@@ -687,6 +835,7 @@ const AUDIT_LABELS: Record<string, string> = {
   'department.created': 'Department / unit created',
   'department.deleted': 'Department / unit deleted',
   'course.created': 'Course created',
+  'course.bulk_imported': 'Bulk course upload (CSV)',
   'course.updated': 'Course updated',
   'course.deleted': 'Course deleted',
   'team.created': 'Team / shift created',
