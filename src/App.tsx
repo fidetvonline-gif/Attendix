@@ -12,44 +12,44 @@ function Header() {
   const navigate = useNavigate(); const location = useLocation();
   const institution = organisation?.type === 'institution';
   return (
-    <header className="sticky top-0 z-50 border-b border-neutral-200 bg-white/90 backdrop-blur">
+    <header className="sticky top-0 z-50 border-b border-white/40 bg-white/70 shadow-sm backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4">
         <Link to="/" className="flex items-center gap-2">
-          <span className="rounded-xl bg-emerald-800 p-1.5 text-white"><Fingerprint className="h-6 w-6" /></span>
+          <span className="rounded-2xl bg-indigo-600 p-2 text-white shadow-lg shadow-indigo-600/30"><Fingerprint className="h-6 w-6" /></span>
           <span className="leading-none"><span className="block text-xl font-black italic tracking-tight">ATTENDIX</span>
-          <span className="text-[9px] font-black uppercase tracking-[0.2em] text-emerald-800">Biometric attendance</span></span>
+          <span className="text-[9px] font-black uppercase tracking-[0.2em] text-indigo-600">Biometric attendance</span></span>
         </Link>
-        <nav className="hidden items-center gap-5 text-sm font-semibold text-neutral-600 md:flex">
-          <Link className="hover:text-emerald-800" to="/register">Register</Link>
-          <Link className="hover:text-emerald-800" to="/check-in">Check-in</Link>
-          <Link className="hover:text-emerald-800" to="/clock-in">Clock-in</Link>
-          <Link className="hover:text-emerald-800" to="/member/id">Digital ID</Link>
-          <Link className="hover:text-emerald-800" to="/help">Help</Link>
-          <Link className="hover:text-emerald-800" to="/methodology">Methodology</Link>
+        <nav className="hidden items-center gap-5 text-sm font-semibold text-slate-600 md:flex">
+          <Link className="hover:text-indigo-800" to="/register">Register</Link>
+          <Link className="hover:text-indigo-800" to="/check-in">Check-in</Link>
+          <Link className="hover:text-indigo-800" to="/clock-in">Clock-in</Link>
+          <Link className="hover:text-indigo-800" to="/member/id">Digital ID</Link>
+          <Link className="hover:text-indigo-800" to="/help">Help</Link>
+          <Link className="hover:text-indigo-800" to="/methodology">Methodology</Link>
         </nav>
         {user ? (
           <div className="flex items-center gap-2">
-            <Link to="/app" className="hidden rounded-xl bg-emerald-50 px-3 py-2 text-sm font-black text-emerald-900 sm:block">
+            <Link to="/app" className="hidden rounded-xl bg-indigo-600/10 px-3 py-2 text-sm font-black text-indigo-700 sm:block">
               {organisation?.name} · {institution ? 'Institution' : 'Company'}
             </Link>
-            <button className="inline-flex items-center gap-1 rounded-xl border border-neutral-300 px-3 py-2 text-sm font-bold"
+            <button className="inline-flex items-center gap-1 rounded-2xl border-2 border-slate-200 bg-white px-4 py-2 text-sm font-bold shadow-sm"
               onClick={async () => { await logout(); navigate('/'); }}>
               <LogOut className="h-4 w-4" /> Logout
             </button>
           </div>
         ) : (
           <div className="flex gap-2">
-            <Link to="/login" className="rounded-xl border border-neutral-300 px-3 py-2 text-sm font-bold">Staff sign in</Link>
-            <Link to="/setup" className="hidden rounded-xl bg-emerald-800 px-3 py-2 text-sm font-bold text-white sm:block">Set up</Link>
+            <Link to="/login" className="rounded-2xl border-2 border-slate-200 bg-white px-4 py-2 text-sm font-bold shadow-sm">Staff sign in</Link>
+            <Link to="/setup" className="hidden rounded-2xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white shadow-lg shadow-indigo-600/20 sm:block">Set up</Link>
           </div>
         )}
       </div>
       {user && location.pathname.startsWith('/app') && (
-        <nav className="border-t border-neutral-100">
+        <nav className="border-t border-slate-100">
           <div className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 py-2">
             {staffNav(institution).map((item) => (
               <NavLink key={item.to} to={item.to} end={item.end}
-                className={({ isActive }) => `inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold ${isActive ? 'bg-emerald-800 text-white' : 'text-neutral-600 hover:bg-emerald-50'}`}>
+                className={({ isActive }) => `inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold ${isActive ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/25' : 'text-slate-600 hover:bg-indigo-600/10 hover:text-indigo-700'}`}>
                 <item.icon className="h-4 w-4" />{item.label}
               </NavLink>
             ))}
@@ -75,9 +75,9 @@ function LegacySession() {
 
 function AppContent() {
   return (
-    <div className="flex min-h-screen flex-col bg-neutral-50 font-sans text-neutral-900">
+    <div className="relative flex min-h-screen flex-col overflow-x-hidden bg-[oklch(0.99_0.005_240)] font-sans text-slate-900"><div aria-hidden className="pointer-events-none absolute -top-40 left-1/2 h-[560px] w-[820px] max-w-[110vw] -translate-x-1/2 rounded-full bg-indigo-600/10 blur-[120px]" />
       <Header />
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-14">
+      <main className="relative mx-auto w-full max-w-7xl flex-1 px-4 py-8 pb-16">
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/setup" element={<Setup />} />
@@ -86,6 +86,7 @@ function AppContent() {
           <Route path="/check-in" element={<CheckIn />} />
           <Route path="/clock-in" element={<ClockIn />} />
           <Route path="/member/id" element={<MemberId />} />
+          <Route path="/student/courses" element={<MemberId />} />
           <Route path="/help" element={<Help />} />
           <Route path="/methodology" element={<Methodology />} />
 
@@ -116,9 +117,9 @@ function AppContent() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
-      <footer className="border-t border-neutral-200 bg-white py-8">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 text-sm text-neutral-500">
-          <p><strong className="text-neutral-900">Attendix</strong> · Passkey + 300-metre geofence + rotating codes + Artificial Intelligence insights</p>
+      <footer className="relative border-t border-white/40 bg-white/70 py-8 backdrop-blur-md">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 text-sm text-slate-500">
+          <p><strong className="text-slate-900">Attendix</strong> · Passkey + 300-metre geofence + rotating codes + Artificial Intelligence insights</p>
           <p>© {new Date().getFullYear()} FideTV Media Studio · Engineered in Nigeria</p>
         </div>
       </footer>

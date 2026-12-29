@@ -366,11 +366,13 @@ export async function handleApi(request, env) {
       const denied = requireRole('admin', 'lecturer'); if (denied) return denied;
       const member = await memberInOrg(db, segments[1], auth.organisationId);
       if (!member) return fail(404, 'Member not found');
-      await db.batch((body.courseIds ?? []).map((courseId) =>
-        db.prepare('INSERT OR IGNORE INTO enrollments (id,member_id,course_id) VALUES (?,?,?)')
-          .bind(randomId(), member.id, courseId)));
+      const org = await orgById(db, auth.organisationId);
+      const added = await addCoursesToMember(db, org, member,
+        { courseIds: body.courseIds ?? [], curriculumCourses: body.curriculumCourses ?? [],
+          status: ENROLLMENT_STATUSES.includes(body.status) ? body.status : 'registered',
+          source: body.source ?? 'staff-assigned' });
       await audit('enrollment.added', 'member', member.id,
-        { memberName: member.name, externalId: member.external_id, courseCount: (body.courseIds ?? []).length });
+        { memberName: member.name, externalId: member.external_id, courseCount: added.length, courses: added });
       return json({ ok: true });
     }
     if (segments[0] === 'members' && segments[2] === 'team' && method === 'POST') {
@@ -383,6 +385,61 @@ export async function handleApi(request, env) {
       await audit('team_member.added', 'member', member.id,
         { memberName: member.name, externalId: member.external_id, teamName: team?.name ?? null });
       return json({ ok: true });
+    }
+
+
+    // Staff: one student/employee with ID-card data + registered courses.
+    if (segments[0] === 'members' && segments[1] && !segments[2] && method === 'GET') {
+      const denied = requireRole('admin', 'lecturer', 'manager'); if (denied) return denied;
+      const member = await memberInOrg(db, segments[1], auth.organisationId);
+      if (!member) return fail(404, 'Member not found');
+      const org = await orgById(db, auth.organisationId);
+      const payload = await memberCoursePayload(db, member);
+      return json({ organisation: org,
+        member: { ...member, passkey_enrolled: member.credential_id ? 1 : 0 }, ...payload });
+    }
+    // Staff: assign/add courses to a student (org courses and/or NBTE curriculum).
+    if (segments[0] === 'members' && segments[2] === 'courses' && !segments[3] && method === 'POST') {
+      const denied = requireRole('admin', 'lecturer'); if (denied) return denied;
+      const member = await memberInOrg(db, segments[1], auth.organisationId);
+      if (!member) return fail(404, 'Member not found');
+      const org = await orgById(db, auth.organisationId);
+      const status = ENROLLMENT_STATUSES.includes(body.status) ? body.status : 'registered';
+      const added = await addCoursesToMember(db, org, member, {
+        courseIds: body.courseIds, curriculumCourses: body.curriculumCourses, status,
+        source: body.source ?? 'staff-assigned', level: body.level ?? member.year_of_study,
+        semester: body.semester ?? member.semester, sessionYear: body.sessionYear ?? member.session_year,
+        programme: body.programme ?? member.programme, departmentName: member.department_name,
+      });
+      if (!added.length) return fail(400, 'Select at least one course to assign');
+      await audit('enrollment.added', 'member', member.id,
+        { memberName: member.name, externalId: member.external_id, status, courseCount: added.length, courses: added });
+      return json({ ok: true, added, ...(await memberCoursePayload(db, member)) });
+    }
+    // Staff: drop ALL of a student's courses (then assign another set).
+    if (segments[0] === 'members' && segments[2] === 'courses' && segments[3] === 'drop-all' && method === 'POST') {
+      const denied = requireRole('admin', 'lecturer'); if (denied) return denied;
+      const member = await memberInOrg(db, segments[1], auth.organisationId);
+      if (!member) return fail(404, 'Member not found');
+      const before = await enrollmentRows(db, member.id);
+      await db.prepare('DELETE FROM enrollments WHERE member_id=?').bind(member.id).run();
+      await audit('enrollment.dropped_all', 'member', member.id,
+        { memberName: member.name, externalId: member.external_id, droppedCount: before.length,
+          courses: before.map((e) => e.course_name) });
+      return json({ ok: true, dropped: before.length, ...(await memberCoursePayload(db, member)) });
+    }
+    // Staff: drop one course from a student.
+    if (segments[0] === 'members' && segments[2] === 'courses' && segments[3] && method === 'DELETE') {
+      const denied = requireRole('admin', 'lecturer'); if (denied) return denied;
+      const member = await memberInOrg(db, segments[1], auth.organisationId);
+      if (!member) return fail(404, 'Member not found');
+      const rows = await enrollmentRows(db, member.id);
+      const target = rows.find((e) => e.course_id === segments[3]);
+      await db.prepare('DELETE FROM enrollments WHERE member_id=? AND course_id=?')
+        .bind(member.id, segments[3]).run();
+      await audit('enrollment.dropped', 'member', member.id,
+        { memberName: member.name, externalId: member.external_id, courseName: target?.course_name ?? null });
+      return json({ ok: true, ...(await memberCoursePayload(db, member)) });
     }
 
     // ---------- sessions (institution) ----------
@@ -598,8 +655,9 @@ export async function handleApi(request, env) {
       if (!org) return fail(404, 'Organisation not found');
       const { name, externalId, courseIds = [], teamId } = body;
       if (!name || !externalId) return fail(400, 'name and externalId (matric/staff ID) required');
-      const existing = await db.prepare('SELECT id,name,external_id,credential_id IS NOT NULL AS passkey_enrolled FROM members WHERE organisation_id=? AND external_id=?').bind(org.id, externalId).first();
-      if (existing) return json({ member: existing, organisation: org, alreadyRegistered: true });
+      const existing = await db.prepare('SELECT *, credential_id IS NOT NULL AS passkey_enrolled FROM members WHERE organisation_id=? AND external_id=?').bind(org.id, externalId).first();
+      if (existing) return json({ member: existing, organisation: org, alreadyRegistered: true,
+        ...(await memberCoursePayload(db, existing)) });
       const id = randomId();
       // NBTE/NUC flow fields (migration 0003). Insert with them when the
       // columns exist; fall back gracefully until the migration is applied
@@ -612,45 +670,20 @@ export async function handleApi(request, env) {
         await db.prepare(`INSERT INTO members (id,organisation_id,department_id,name,external_id,department_name,programme,year_of_study,session_year,semester,semester_year) VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
           .bind(id, org.id, body.departmentId ?? null, name, externalId, body.departmentName ?? null, body.programme ?? null, body.yearOfStudy ?? null, body.sessionYear ?? null, body.semester ?? null, body.semesterYear ?? null).run();
       }
+      // Automatically registered courses land as pre_registered; the student
+      // confirms them with the Register courses step (or drops/adds first).
+      const memberRow = { id, name, external_id: externalId, programme: body.programme ?? null,
+        department_name: body.departmentName ?? null, year_of_study: body.yearOfStudy ?? null,
+        semester: body.semester ?? null, session_year: body.sessionYear ?? null };
+      const addedCourses = await addCoursesToMember(db, org, memberRow, {
+        courseIds, curriculumCourses: body.curriculumCourses,
+        status: org.type === 'institution' ? 'pre_registered' : 'registered',
+        source: 'student-registration', level: body.yearOfStudy ?? null,
+        semester: body.semester ?? null, sessionYear: body.sessionYear ?? null,
+        programme: body.programme ?? null, departmentName: body.departmentName ?? null,
+      });
+      const curriculumEnrolled = addedCourses.length;
       const statements = [];
-      // Only enrol into courses that belong to this organisation.
-      for (const courseId of courseIds) {
-        const course = await db.prepare('SELECT id FROM courses WHERE id=? AND organisation_id=?').bind(courseId, org.id).first();
-        if (course) statements.push(db.prepare('INSERT OR IGNORE INTO enrollments (id,member_id,course_id) VALUES (?,?,?)').bind(randomId(), id, courseId));
-      }
-      // NBTE/NUC curriculum courses: find or create the organisation course
-      // record (labelled with its source) so lecturer sessions and
-      // attendance work on real enrollments.
-      const curriculumCourses = Array.isArray(body.curriculumCourses) ? body.curriculumCourses.slice(0, 30) : [];
-      let curriculumEnrolled = 0;
-      for (const cc of curriculumCourses) {
-        const code = String(cc?.code ?? '').trim().slice(0, 20);
-        const title = String(cc?.title ?? '').trim().slice(0, 160);
-        if (!code || !title) continue;
-        const courseName = `${code} — ${title}`;
-        let course = null;
-        try {
-          course = await db.prepare('SELECT id FROM courses WHERE organisation_id=? AND course_code=? AND programme IS ? AND year_of_study IS ? AND semester IS ?')
-            .bind(org.id, code, body.programme ?? null, body.yearOfStudy ?? null, body.semester ?? null).first();
-        } catch { /* course_code column not migrated yet */ }
-        if (!course) {
-          course = await db.prepare('SELECT id FROM courses WHERE organisation_id=? AND course_name=?').bind(org.id, courseName).first();
-        }
-        if (!course) {
-          const courseId = randomId();
-          try {
-            await db.prepare(`INSERT INTO courses (id,organisation_id,course_name,department_name,programme,year_of_study,semester,session_year,course_code,credit_units,source) VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
-              .bind(courseId, org.id, courseName, body.departmentName ?? null, body.programme ?? null, body.yearOfStudy ?? null, body.semester ?? null, body.sessionYear ?? null,
-                code, Number.isFinite(cc.creditUnits) ? cc.creditUnits : null, String(cc.source ?? 'NBTE curriculum').slice(0, 60)).run();
-          } catch {
-            await db.prepare(`INSERT INTO courses (id,organisation_id,course_name,department_name,programme,year_of_study,semester,session_year) VALUES (?,?,?,?,?,?,?,?)`)
-              .bind(courseId, org.id, courseName, body.departmentName ?? null, body.programme ?? null, body.yearOfStudy ?? null, body.semester ?? null, body.sessionYear ?? null).run();
-          }
-          course = { id: courseId };
-        }
-        statements.push(db.prepare('INSERT OR IGNORE INTO enrollments (id,member_id,course_id) VALUES (?,?,?)').bind(randomId(), id, course.id));
-        curriculumEnrolled++;
-      }
       if (teamId) {
         const team = await db.prepare('SELECT id FROM teams WHERE id=? AND organisation_id=?').bind(teamId, org.id).first();
         if (team) statements.push(db.prepare('INSERT OR IGNORE INTO team_members (id,member_id,team_id) VALUES (?,?,?)').bind(randomId(), id, teamId));
@@ -659,19 +692,100 @@ export async function handleApi(request, env) {
       await audit('member.created', 'member', id,
         { name, externalId, courseCount: courseIds.length + curriculumEnrolled, curriculumCourseCount: curriculumEnrolled, institutionName: body.institutionName ?? null, programme: body.programme ?? null, teamAssigned: !!teamId, source: 'public-self-registration' },
         { organisationId: org.id, actorId: null });
-      return json({ member: { id, name, external_id: externalId, passkey_enrolled: 0 }, organisation: org, curriculumEnrolled }, 201);
+      return json({ member: { id, name, external_id: externalId, passkey_enrolled: 0,
+          programme: body.programme ?? null, year_of_study: body.yearOfStudy ?? null,
+          semester: body.semester ?? null, session_year: body.sessionYear ?? null,
+          department_name: body.departmentName ?? null },
+        organisation: org, curriculumEnrolled, addedCourses,
+        ...(await memberCoursePayload(db, memberRow)) }, 201);
     }
     if (segments[0] === 'public' && segments[1] === 'organisations' && segments[3] === 'member' && method === 'GET') {
       const org = await orgByInvite(db, decodeURIComponent(segments[2]));
       if (!org) return fail(404, 'Organisation not found');
       const externalId = url.searchParams.get('externalId');
       if (!externalId) return fail(400, 'externalId required');
-      const member = await db.prepare('SELECT id,name,external_id,department_name,programme,year_of_study,session_year,semester,status,credential_id IS NOT NULL AS passkey_enrolled FROM members WHERE organisation_id=? AND external_id=?').bind(org.id, externalId).first();
+      let member;
+      try {
+        member = await db.prepare('SELECT id,name,external_id,department_name,programme,year_of_study,session_year,semester,status,institution_name,institution_type,institution_regulator,credential_id IS NOT NULL AS passkey_enrolled FROM members WHERE organisation_id=? AND external_id=?').bind(org.id, externalId).first();
+      } catch {
+        member = await db.prepare('SELECT id,name,external_id,department_name,programme,year_of_study,session_year,semester,status,credential_id IS NOT NULL AS passkey_enrolled FROM members WHERE organisation_id=? AND external_id=?').bind(org.id, externalId).first();
+      }
       if (!member) return fail(404, 'No member with that matric/staff ID in this organisation');
-      const { results: enrollments } = await db.prepare('SELECT c.id,c.course_name,c.department_name FROM enrollments e JOIN courses c ON c.id=e.course_id WHERE e.member_id=? ORDER BY c.course_name').bind(member.id).all();
+      const coursePayload = await memberCoursePayload(db, member);
+      const enrollments = coursePayload.enrollments.map((e) => ({ id: e.course_id, ...e }));
       const { results: teams } = await db.prepare('SELECT t.id,t.name,t.shift_start,t.shift_end FROM team_members tm JOIN teams t ON t.id=tm.team_id WHERE tm.member_id=? ORDER BY t.name').bind(member.id).all();
       const { results: attendance } = await db.prepare('SELECT id,kind,status,timestamp,distance_m,reasons FROM attendance WHERE member_id=? ORDER BY timestamp DESC LIMIT 100').bind(member.id).all();
-      return json({ organisation: org, member, enrollments, teams, attendance });
+      return json({ organisation: org, member, enrollments, teams, attendance, totalCreditUnits: coursePayload.totalCreditUnits, preRegisteredCount: coursePayload.preRegisteredCount, carryoverCount: coursePayload.carryoverCount });
+    }
+
+
+    // Student course registration (public member flow: invite/school + matric,
+    // same identity model as digital ID / check-in lookup).
+    if (segments[0] === 'public' && segments[1] === 'organisations' && segments[3] === 'member'
+        && segments[4] === 'courses' && method === 'POST') {
+      const org = await orgByInvite(db, decodeURIComponent(segments[2]));
+      if (!org) return fail(404, 'Organisation not found');
+      if (org.type !== 'institution') return fail(400, 'Course registration is for institution accounts');
+      const externalId = String(body.externalId ?? '').trim();
+      if (!externalId) return fail(400, 'Matric number required');
+      const member = await db.prepare('SELECT * FROM members WHERE organisation_id=? AND external_id=?')
+        .bind(org.id, externalId).first();
+      if (!member) return fail(404, 'No student with that matric number in this institution');
+      const action = segments[5] ?? 'add';
+      if (action === 'register') {
+        // Confirm automatically registered (pre_registered) courses.
+        let changed = 0;
+        try {
+          const before = await enrollmentRows(db, member.id);
+          changed = before.filter((e) => e.status === 'pre_registered').length;
+          await db.prepare(`UPDATE enrollments SET status='registered', registered_at=datetime('now')
+            WHERE member_id=? AND status='pre_registered'`).bind(member.id).run();
+        } catch { changed = 0; }
+        await audit('enrollment.registered', 'member', member.id,
+          { memberName: member.name, externalId: member.external_id, confirmedCount: changed },
+          { organisationId: org.id, actorId: null });
+        return json({ ok: true, confirmed: changed, ...(await memberCoursePayload(db, member)) });
+      }
+      if (action === 'drop') {
+        if (body.all) {
+          const before = await enrollmentRows(db, member.id);
+          await db.prepare('DELETE FROM enrollments WHERE member_id=?').bind(member.id).run();
+          await audit('enrollment.dropped_all', 'member', member.id,
+            { memberName: member.name, externalId: member.external_id, droppedCount: before.length, source: 'student' },
+            { organisationId: org.id, actorId: null });
+          return json({ ok: true, dropped: before.length, ...(await memberCoursePayload(db, member)) });
+        }
+        if (!body.courseId) return fail(400, 'courseId required');
+        const rows = await enrollmentRows(db, member.id);
+        const target = rows.find((e) => e.course_id === body.courseId);
+        if (!target) return fail(404, 'Course not in your register');
+        await db.prepare('DELETE FROM enrollments WHERE member_id=? AND course_id=?')
+          .bind(member.id, body.courseId).run();
+        await audit('enrollment.dropped', 'member', member.id,
+          { memberName: member.name, externalId: member.external_id, courseName: target.course_name, source: 'student' },
+          { organisationId: org.id, actorId: null });
+        return json({ ok: true, ...(await memberCoursePayload(db, member)) });
+      }
+      if (action === 'add') {
+        const kind = ['carryover', 'borrowed'].includes(body.kind) ? body.kind
+          : body.kind === 'pre_registered' ? 'pre_registered' : 'registered';
+        const added = await addCoursesToMember(db, org, member, {
+          courseIds: body.courseIds, curriculumCourses: body.curriculumCourses, status: kind,
+          source: kind === 'carryover' ? 'carryover' : kind === 'borrowed' ? 'borrowed' : 'student',
+          level: body.level ?? member.year_of_study, semester: body.semester ?? member.semester,
+          sessionYear: body.sessionYear ?? member.session_year,
+          programme: member.programme, departmentName: member.department_name,
+        });
+        if (!added.length) return fail(400, 'Select at least one course to add');
+        await audit(kind === 'carryover' || kind === 'borrowed' ? 'enrollment.carryover_added' : 'enrollment.added',
+          'member', member.id,
+          { memberName: member.name, externalId: member.external_id, status: kind,
+            level: body.level ?? null, semester: body.semester ?? null,
+            sessionYear: body.sessionYear ?? null, courseCount: added.length, courses: added },
+          { organisationId: org.id, actorId: null });
+        return json({ ok: true, added, ...(await memberCoursePayload(db, member)) });
+      }
+      return fail(404, 'Unknown course registration action');
     }
 
     // ---------- Phase 2: staff accounts ----------
@@ -775,9 +889,19 @@ export async function handleApi(request, env) {
     }
     if (path === 'enrollments' && method === 'GET') {
       const denied = requireRole('admin','lecturer','manager'); if (denied) return denied;
-      const { results } = await db.prepare(
-        `SELECT e.member_id,e.course_id,c.course_name FROM enrollments e JOIN courses c ON c.id=e.course_id
-         WHERE c.organisation_id=?`).bind(auth.organisationId).all();
+      let results;
+      try {
+        ({ results } = await db.prepare(
+          `SELECT e.member_id,e.course_id,e.status,e.source,e.level,e.semester,e.session_year,
+                  c.course_name,c.course_code,c.credit_units
+           FROM enrollments e JOIN courses c ON c.id=e.course_id WHERE c.organisation_id=?`)
+          .bind(auth.organisationId).all());
+      } catch {
+        ({ results } = await db.prepare(
+          `SELECT e.member_id,e.course_id,'registered' AS status,c.course_name
+           FROM enrollments e JOIN courses c ON c.id=e.course_id WHERE c.organisation_id=?`)
+          .bind(auth.organisationId).all());
+      }
       return json({ enrollments: results });
     }
     if (path === 'team-members' && method === 'GET') {
@@ -888,15 +1012,40 @@ export async function handleApi(request, env) {
       const denied = requireRole('admin','lecturer','manager'); if (denied) return denied;
       const member = await memberInOrg(db, segments[1], auth.organisationId);
       if (!member) return fail(404, 'Member not found');
-      await db.prepare(`UPDATE members SET name=COALESCE(?,name),department_name=COALESCE(?,department_name),
-          programme=COALESCE(?,programme),year_of_study=COALESCE(?,year_of_study),status=COALESCE(?,status)
-          WHERE id=? AND organisation_id=?`)
-        .bind(body.name ?? null, body.departmentName ?? null, body.programme ?? null, body.yearOfStudy ?? null,
-          body.status ?? null, segments[1], auth.organisationId).run();
+      if (body.externalId && String(body.externalId).trim() !== member.external_id) {
+        const clash = await db.prepare('SELECT id FROM members WHERE organisation_id=? AND external_id=? AND id<>?')
+          .bind(auth.organisationId, String(body.externalId).trim(), member.id).first();
+        if (clash) return fail(409, 'Another student already uses that matric/staff ID in this organisation');
+      }
+      try {
+        await db.prepare(`UPDATE members SET name=COALESCE(?,name),external_id=COALESCE(?,external_id),
+            department_name=COALESCE(?,department_name),programme=COALESCE(?,programme),
+            year_of_study=COALESCE(?,year_of_study),session_year=COALESCE(?,session_year),
+            semester=COALESCE(?,semester),status=COALESCE(?,status),
+            institution_name=COALESCE(?,institution_name),institution_type=COALESCE(?,institution_type),
+            institution_regulator=COALESCE(?,institution_regulator)
+            WHERE id=? AND organisation_id=?`)
+          .bind(body.name ?? null, body.externalId ? String(body.externalId).trim() : null,
+            body.departmentName ?? null, body.programme ?? null, body.yearOfStudy ?? null,
+            body.sessionYear ?? null, body.semester ?? null, body.status ?? null,
+            body.institutionName ?? null, body.institutionType ?? null, body.institutionRegulator ?? null,
+            segments[1], auth.organisationId).run();
+      } catch {
+        await db.prepare(`UPDATE members SET name=COALESCE(?,name),external_id=COALESCE(?,external_id),
+            department_name=COALESCE(?,department_name),programme=COALESCE(?,programme),
+            year_of_study=COALESCE(?,year_of_study),session_year=COALESCE(?,session_year),
+            semester=COALESCE(?,semester),status=COALESCE(?,status)
+            WHERE id=? AND organisation_id=?`)
+          .bind(body.name ?? null, body.externalId ? String(body.externalId).trim() : null,
+            body.departmentName ?? null, body.programme ?? null, body.yearOfStudy ?? null,
+            body.sessionYear ?? null, body.semester ?? null, body.status ?? null,
+            segments[1], auth.organisationId).run();
+      }
       if (Array.isArray(body.courseIds)) {
         await db.prepare('DELETE FROM enrollments WHERE member_id=?').bind(member.id).run();
-        if (body.courseIds.length) await db.batch(body.courseIds.map((courseId) =>
-          db.prepare('INSERT OR IGNORE INTO enrollments (id,member_id,course_id) VALUES (?,?,?)').bind(randomId(), member.id, courseId)));
+        const org = await orgById(db, auth.organisationId);
+        await addCoursesToMember(db, org, member,
+          { courseIds: body.courseIds, status: 'registered', source: 'staff-assigned' });
       }
       if (Array.isArray(body.teamIds)) {
         await db.prepare('DELETE FROM team_members WHERE member_id=?').bind(member.id).run();
@@ -912,9 +1061,16 @@ export async function handleApi(request, env) {
     if (segments[0] === 'members' && segments[1] && !segments[2] && method === 'DELETE') {
       const denied = requireRole('admin'); if (denied) return denied;
       const member = await memberInOrg(db, segments[1], auth.organisationId);
+      if (!member) return fail(404, 'Member not found');
+      const enrollments = await enrollmentRows(db, member.id).catch(() => []);
+      const attendanceCount = (await db.prepare('SELECT COUNT(*) n FROM attendance WHERE member_id=?')
+        .bind(member.id).first())?.n ?? 0;
+      // Hard delete: enrollments, attendance, passkey credentials and team
+      // links cascade with the member row. The audit entry remains.
       await db.prepare('DELETE FROM members WHERE id=? AND organisation_id=?').bind(segments[1], auth.organisationId).run();
       await audit('member.deleted', 'member', segments[1],
-        { memberName: member?.name ?? null, externalId: member?.external_id ?? null });
+        { memberName: member.name, externalId: member.external_id,
+          droppedCourseCount: enrollments.length, attendanceRecordsRemoved: attendanceCount });
       return json({ ok: true });
     }
 
@@ -1126,6 +1282,114 @@ function readProfile(body) {
     institutionOwnership: String(body.institutionOwnership ?? '').trim().slice(0, 80) || null,
   };
 }
+
+// ---------- course registration (migration 0005, graceful pre-migration) ----------
+const ENROLLMENT_STATUSES = ['pre_registered', 'registered', 'carryover', 'borrowed'];
+async function enrollmentRows(db, memberId) {
+  try {
+    const { results } = await db.prepare(
+      `SELECT e.id AS enrollment_id,e.course_id,e.status,e.source,e.level,e.semester,e.session_year,e.registered_at,
+              c.course_name,c.course_code,c.credit_units,c.department_name,c.programme,c.year_of_study,c.semester AS course_semester,c.source AS course_source
+       FROM enrollments e JOIN courses c ON c.id=e.course_id WHERE e.member_id=? ORDER BY c.course_name`)
+      .bind(memberId).all();
+    return results;
+  } catch {
+    try {
+      const { results } = await db.prepare(
+        `SELECT e.id AS enrollment_id,e.course_id,'registered' AS status,NULL AS source,NULL AS level,NULL AS semester,NULL AS session_year,NULL AS registered_at,
+                c.course_name,c.course_code,c.credit_units,c.department_name,c.programme,c.year_of_study,c.semester AS course_semester,c.source AS course_source
+         FROM enrollments e JOIN courses c ON c.id=e.course_id WHERE e.member_id=? ORDER BY c.course_name`)
+        .bind(memberId).all();
+      return results;
+    } catch {
+      const { results } = await db.prepare(
+        `SELECT e.id AS enrollment_id,e.course_id,'registered' AS status,c.course_name,c.department_name,c.programme,c.year_of_study
+         FROM enrollments e JOIN courses c ON c.id=e.course_id WHERE e.member_id=? ORDER BY c.course_name`)
+        .bind(memberId).all();
+      return results.map((r) => ({ ...r, course_code: null, credit_units: null, source: null }));
+    }
+  }
+}
+const creditTotal = (rows) => rows.reduce((sum, r) => sum + (Number(r.credit_units) || 0), 0);
+async function insertEnrollment(db, memberId, courseId, opts = {}) {
+  const status = ENROLLMENT_STATUSES.includes(opts.status) ? opts.status : 'registered';
+  try {
+    await db.prepare(
+      `INSERT INTO enrollments (id,member_id,course_id,status,source,level,semester,session_year,registered_at)
+       VALUES (?,?,?,?,?,?,?,?, CASE WHEN ?='pre_registered' THEN NULL ELSE datetime('now') END)
+       ON CONFLICT(member_id,course_id) DO UPDATE SET status=excluded.status,source=excluded.source,
+         level=excluded.level,semester=excluded.semester,session_year=excluded.session_year,
+         registered_at=COALESCE(enrollments.registered_at,excluded.registered_at)`)
+      .bind(randomId(), memberId, courseId, status, opts.source ?? null, opts.level ?? null,
+        opts.semester ?? null, opts.sessionYear ?? null, status).run();
+  } catch {
+    await db.prepare('INSERT OR IGNORE INTO enrollments (id,member_id,course_id) VALUES (?,?,?)')
+      .bind(randomId(), memberId, courseId).run();
+  }
+}
+async function findOrCreateCurriculumCourse(db, org, cc, ctx = {}) {
+  const code = String(cc?.code ?? '').trim().slice(0, 20);
+  const title = String(cc?.title ?? '').trim().slice(0, 160);
+  if (!code || !title) return null;
+  const courseName = `${code} — ${title}`;
+  let course = null;
+  try {
+    course = await db.prepare('SELECT id,course_name,course_code,credit_units FROM courses WHERE organisation_id=? AND course_code=? AND programme IS ? AND year_of_study IS ? AND semester IS ?')
+      .bind(org.id, code, ctx.programme ?? null, ctx.level ?? null, ctx.semester ?? null).first();
+  } catch { /* course_code column not migrated yet */ }
+  if (!course) {
+    course = await db.prepare('SELECT id,course_name FROM courses WHERE organisation_id=? AND course_name=?')
+      .bind(org.id, courseName).first();
+  }
+  if (!course) {
+    const courseId = randomId();
+    try {
+      await db.prepare(`INSERT INTO courses (id,organisation_id,course_name,department_name,programme,year_of_study,semester,session_year,course_code,credit_units,source) VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
+        .bind(courseId, org.id, courseName, ctx.departmentName ?? null, ctx.programme ?? null,
+          ctx.level ?? null, ctx.semester ?? null, ctx.sessionYear ?? null,
+          code, Number.isFinite(Number(cc.creditUnits)) ? Number(cc.creditUnits) : null,
+          String(cc.source ?? 'NBTE curriculum').slice(0, 60)).run();
+    } catch {
+      await db.prepare(`INSERT INTO courses (id,organisation_id,course_name,department_name,programme,year_of_study,semester,session_year) VALUES (?,?,?,?,?,?,?,?)`)
+        .bind(courseId, org.id, courseName, ctx.departmentName ?? null, ctx.programme ?? null,
+          ctx.level ?? null, ctx.semester ?? null, ctx.sessionYear ?? null).run();
+    }
+    course = { id: courseId, course_name: courseName, course_code: code, credit_units: cc.creditUnits ?? null };
+  }
+  return course;
+}
+/** Add org courses and/or curriculum courses to a member. Returns added course names. */
+async function addCoursesToMember(db, org, member, input = {}) {
+  const added = [];
+  for (const courseId of (Array.isArray(input.courseIds) ? input.courseIds.slice(0, 60) : [])) {
+    const course = await db.prepare('SELECT id,course_name FROM courses WHERE id=? AND organisation_id=?')
+      .bind(courseId, org.id).first();
+    if (!course) continue;
+    await insertEnrollment(db, member.id, course.id, input);
+    added.push(course.course_name);
+  }
+  for (const cc of (Array.isArray(input.curriculumCourses) ? input.curriculumCourses.slice(0, 30) : [])) {
+    const course = await findOrCreateCurriculumCourse(db, org, cc, {
+      programme: input.programme ?? member.programme ?? null,
+      departmentName: input.departmentName ?? member.department_name ?? null,
+      level: input.level ?? member.year_of_study ?? null,
+      semester: input.semester ?? member.semester ?? null,
+      sessionYear: input.sessionYear ?? member.session_year ?? null,
+    });
+    if (!course) continue;
+    await insertEnrollment(db, member.id, course.id,
+      { ...input, source: input.source ?? String(cc.source ?? 'NBTE curriculum') });
+    added.push(course.course_name);
+  }
+  return added;
+}
+async function memberCoursePayload(db, member) {
+  const enrollments = await enrollmentRows(db, member.id);
+  return { enrollments, totalCreditUnits: creditTotal(enrollments),
+    preRegisteredCount: enrollments.filter((e) => e.status === 'pre_registered').length,
+    carryoverCount: enrollments.filter((e) => e.status === 'carryover' || e.status === 'borrowed').length };
+}
+
 function rpId(env, request) {
   return env.RP_ID || new URL(request.url).hostname;
 }

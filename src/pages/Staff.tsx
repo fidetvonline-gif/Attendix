@@ -4,11 +4,11 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
 import {
-  Building2, CalendarClock, ClipboardList, Download, FileSpreadsheet, Flag, GraduationCap, LayoutDashboard,
-  MapPin, Play, Plus, ScanLine, Sparkles, Square, Trash2, Upload, Users,
+  BookOpen, Building2, CalendarClock, ClipboardList, Download, FileSpreadsheet, Flag, GraduationCap, IdCard, LayoutDashboard,
+  MapPin, Pencil, Play, Plus, Printer, ScanLine, Sparkles, Square, Trash2, Upload, Users, X,
 } from 'lucide-react';
 import { api } from '@/lib/api';
-import { loadInstitutionIndex, findInstitutionByProfileCode, profileCodeOf, searchInstitutions } from '@/lib/institutions';
+import { loadInstitutionIndex, loadCurriculum, curriculumCourses, levelsForProgramme, findInstitutionByProfileCode, profileCodeOf, searchInstitutions } from '@/lib/institutions';
 import {
   parseCourseCsv, validateCourseRows, existingCourseCodes,
   buildCourseTemplate, courseTemplateFilename, MAX_BULK_COURSE_ROWS,
@@ -33,12 +33,13 @@ export function Dashboard() {
   const s = data?.stats;
   return <div className="space-y-5">
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><p className="text-xs font-black uppercase tracking-widest text-emerald-800">{institution ? 'Institution interface' : 'Company / parastatal interface'}</p>
+      <div><p className="text-xs font-black uppercase tracking-widest text-indigo-800">{institution ? 'Institution interface' : 'Company / parastatal interface'}</p>
       <h1 className="text-3xl font-black">{organisation?.name}</h1>
-      <p className="text-neutral-500">Welcome, {user?.name} ({user?.role}). Invite code: <strong className="font-mono text-neutral-900">{organisation?.invite_code ?? '—'}</strong>
-      {institution && organisation?.profile_code && <> · {organisation.profile_regulator} profile code: <strong className="font-mono text-neutral-900">{organisation.profile_code}</strong></>}</p></div>
+      <p className="text-slate-500">Welcome, {user?.name} ({user?.role}). Invite code: <strong className="font-mono text-slate-900">{organisation?.invite_code ?? '—'}</strong>
+      {institution && organisation?.profile_code && <> · {organisation.profile_regulator} profile code: <strong className="font-mono text-slate-900">{organisation.profile_code}</strong></>}</p></div>
       <div className="flex gap-2">
-        {institution ? <Link className={btnPrimary} to="/app/sessions"><Play className="h-4 w-4" /> Start session</Link>
+        {institution && <Link className={btnPrimary} to="/app/members"><Users className="h-4 w-4" /> Manage Students</Link>}
+        {institution ? <Link className={btnSecondary} to="/app/sessions"><Play className="h-4 w-4" /> Start session</Link>
           : <Link className={btnPrimary} to="/app/board"><ClipboardList className="h-4 w-4" /> Live board</Link>}
         <Link className={btnSecondary} to="/app/insights"><Sparkles className="h-4 w-4" /> Insights</Link>
       </div>
@@ -53,10 +54,10 @@ export function Dashboard() {
       <Stat label="Attendance today" value={s.todayAttendance} />
     </div>}
     <div className="grid gap-5 lg:grid-cols-2">
-      <Card title="Recent attendance" action={<Link className="text-sm font-bold text-emerald-800" to="/app/history">View history</Link>}>
+      <Card title="Recent attendance" action={<Link className="text-sm font-bold text-indigo-800" to="/app/history">View history</Link>}>
         {data?.recent.length ? <div className="space-y-2">{data.recent.map((a) => (
-          <div key={a.id} className="flex items-center justify-between gap-2 rounded-xl border border-neutral-100 px-3 py-2">
-            <span className="text-sm"><strong>{a.member_name}</strong> <span className="text-neutral-400">{a.external_id}</span><br /><span className="text-xs text-neutral-500 capitalize">{a.kind.replace('_', ' ')} · {fmtDateTime(a.timestamp)}</span></span>
+          <div key={a.id} className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 px-3 py-2">
+            <span className="text-sm"><strong>{a.member_name}</strong> <span className="text-slate-400">{a.external_id}</span><br /><span className="text-xs text-slate-500 capitalize">{a.kind.replace('_', ' ')} · {fmtDateTime(a.timestamp)}</span></span>
             <StatusBadge status={a.status} />
           </div>))}</div> : <Empty text="No attendance yet. Start a session or ask staff to clock in." />}
       </Card>
@@ -102,7 +103,7 @@ function LinkInstitutionProfile() {
     <div className="space-y-3">
       <ErrorBox error={error} />
       <div className="flex gap-2">
-        <select className="rounded-xl border border-neutral-300 px-2 text-sm font-bold" value={regulator}
+        <select className="rounded-xl border border-slate-300 px-2 text-sm font-bold" value={regulator}
           onChange={(e) => { setRegulator(e.target.value as 'NBTE' | 'NUC'); setFound(null); }}>
           <option value="NBTE">NBTE</option><option value="NUC">NUC</option>
         </select>
@@ -116,11 +117,11 @@ function LinkInstitutionProfile() {
       {query.trim().length >= 2 && <div className="max-h-48 space-y-1 overflow-y-auto">
         {results.map((inst) => (
           <button key={`${inst.regulator}-${inst.id}`} type="button" onClick={() => pick(inst)}
-            className="block w-full rounded-xl border border-neutral-200 px-3 py-2 text-left text-sm hover:border-emerald-700 hover:bg-emerald-50">
-            <strong>{inst.n}</strong> <span className="text-neutral-500">· {inst.t} · {inst.regulator} code {profileCodeOf(inst)}</span>
+            className="block w-full rounded-xl border border-slate-200 px-3 py-2 text-left text-sm hover:border-indigo-700 hover:bg-indigo-50">
+            <strong>{inst.n}</strong> <span className="text-slate-500">· {inst.t} · {inst.regulator} code {profileCodeOf(inst)}</span>
           </button>))}
       </div>}
-      {found && <div className="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-900">
+      {found && <div className="rounded-xl bg-indigo-50 px-4 py-3 text-sm font-bold text-indigo-900">
         {found.n} · {found.t} · {found.o}{found.s ? ` · ${found.s}` : ''} · {found.regulator} profile code {profileCodeOf(found)}
         <div className="mt-3"><button type="button" className={btnPrimary} disabled={busy} onClick={() => void link()}>{busy ? 'Linking…' : 'Link this profile to my account'}</button></div>
       </div>}
@@ -147,7 +148,7 @@ export function InsightsPanel({ compact = false, initial }: { compact?: boolean;
   const severityStyle: Record<string, string> = {
     urgent: 'border-red-200 bg-red-50/70',
     review: 'border-amber-200 bg-amber-50/60',
-    info: 'border-emerald-200 bg-emerald-50/60',
+    info: 'border-indigo-200 bg-indigo-50/60',
   };
   const formatEvidence = (evidence: any): string => {
     const ev = typeof evidence === 'string' ? (() => { try { return JSON.parse(evidence); } catch { return {}; } })() : (evidence ?? {});
@@ -174,22 +175,22 @@ export function InsightsPanel({ compact = false, initial }: { compact?: boolean;
           <div className="flex flex-wrap items-center gap-2">
             <Sparkles className="h-4 w-4 text-amber-700" /><h3 className="font-black">{insight.title}</h3>
             <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-black uppercase">{insight.severity}</span>
-            <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-neutral-500">{insight.modelGenerated ? 'Model-worded summary' : 'Deterministic analysis'}</span>
+            <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-slate-500">{insight.modelGenerated ? 'Model-worded summary' : 'Deterministic analysis'}</span>
           </div>
-          <p className="mt-2 text-sm text-neutral-700">{insight.summary}</p>
-          <p className="mt-2 text-xs text-neutral-500">Evidence: {formatEvidence(insight.evidence)}</p>
+          <p className="mt-2 text-sm text-slate-700">{insight.summary}</p>
+          <p className="mt-2 text-xs text-slate-500">Evidence: {formatEvidence(insight.evidence)}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Link className={btnSecondary} to="/app/history?status=flagged"><Flag className="h-4 w-4" /> View flagged records</Link>
             {insight.id && <button className={btnSecondary} onClick={() => void dismiss(insight.id)}>Dismiss with note</button>}
           </div>
         </article>))}
     </div> : <Empty text="No insights yet — refresh after attendance is recorded." />}
-    {data?.note && <p className="mt-3 text-xs text-neutral-500">{data.note}</p>}
+    {data?.note && <p className="mt-3 text-xs text-slate-500">{data.note}</p>}
   </Card>;
 }
 
 export function InsightsPage() {
-  return <div className="space-y-5"><div><h1 className="text-3xl font-black">Insights</h1><p className="text-neutral-500">Evidence-cited attendance analysis and possible proxy patterns. Lecturer/manager decides every case.</p></div><InsightsPanel /></div>;
+  return <div className="space-y-5"><div><h1 className="text-3xl font-black">Insights</h1><p className="text-slate-500">Evidence-cited attendance analysis and possible proxy patterns. Lecturer/manager decides every case.</p></div><InsightsPanel /></div>;
 }
 
 export function Structure() {
@@ -207,20 +208,20 @@ export function Structure() {
   useEffect(() => { void load(); }, [load]);
   return <div className="space-y-5">
     <div><h1 className="text-3xl font-black">{institution ? 'Departments & staff' : 'Units & staff'}</h1>
-    <p className="text-neutral-500">Invite code for members: <strong className="font-mono">{organisation?.invite_code ?? '—'}</strong></p></div>
+    <p className="text-slate-500">Invite code for members: <strong className="font-mono">{organisation?.invite_code ?? '—'}</strong></p></div>
     <ErrorBox error={error} />
     <div className="grid gap-5 lg:grid-cols-2">
       <Card title={institution ? 'Departments' : 'Departments / units'}>
         <form className="mb-4 flex gap-2" onSubmit={async (e) => { e.preventDefault(); try { await api.createDepartment(dept); setDept({ ...dept, name: '' }); await load(); toast.success('Added'); } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed'); } }}>
           <input required className={inputCls} value={dept.name} onChange={(e) => setDept({ ...dept, name: e.target.value })} placeholder={institution ? 'Computer Science' : 'Registry Unit'} />
-          <select className="rounded-xl border border-neutral-300 px-2 text-sm" value={dept.kind} onChange={(e) => setDept({ ...dept, kind: e.target.value })}>
+          <select className="rounded-xl border border-slate-300 px-2 text-sm" value={dept.kind} onChange={(e) => setDept({ ...dept, kind: e.target.value })}>
             <option value="department">Department</option><option value="unit">Unit</option><option value="branch">Branch</option><option value="faculty">Faculty</option>
           </select>
           <button className={btnPrimary}><Plus className="h-4 w-4" /></button>
         </form>
         {departments.length ? <div className="space-y-2">{departments.map((d) => (
-          <div key={d.id} className="flex items-center justify-between rounded-xl border border-neutral-100 px-3 py-2">
-            <span className="text-sm"><strong>{d.name}</strong> <span className="capitalize text-neutral-400">· {d.kind}</span></span>
+          <div key={d.id} className="flex items-center justify-between rounded-xl border border-slate-100 px-3 py-2">
+            <span className="text-sm"><strong>{d.name}</strong> <span className="capitalize text-slate-400">· {d.kind}</span></span>
             {user?.role === 'admin' && <button className={btnDanger} onClick={async () => { if (confirm(`Delete ${d.name}?`)) { await api.deleteDepartment(d.id); await load(); } }}><Trash2 className="h-4 w-4" /></button>}
           </div>))}</div> : <Empty text="No departments/units yet." />}
       </Card>
@@ -238,8 +239,8 @@ export function Structure() {
             <button className={btnPrimary}><Plus className="h-4 w-4" /> Create staff account</button>
           </form>
           <div className="space-y-2">{users.map((u) => (
-            <div key={u.id} className="flex items-center justify-between rounded-xl border border-neutral-100 px-3 py-2">
-              <span className="text-sm"><strong>{u.name}</strong><br /><span className="text-neutral-500">{u.email} · {u.role}</span></span>
+            <div key={u.id} className="flex items-center justify-between rounded-xl border border-slate-100 px-3 py-2">
+              <span className="text-sm"><strong>{u.name}</strong><br /><span className="text-slate-500">{u.email} · {u.role}</span></span>
               {u.id !== user.id && <button className={btnDanger} onClick={async () => { if (confirm(`Delete staff account ${u.name}?`)) { await api.deleteUser(u.id); await load(); } }}><Trash2 className="h-4 w-4" /></button>}
             </div>))}</div>
         </> : <Empty text="Only admins can manage staff accounts." />}
@@ -314,7 +315,7 @@ function BulkCourseUpload({ departments, courses, users, isAdmin, reload }: {
 
   return <Card title="Bulk upload courses (CSV)">
     <div className="space-y-4">
-      <p className="text-sm text-neutral-500">Load many courses at once: select the department, download the template, fill it in Excel or Google Sheets, then upload it back. Rows naming another department in the file are honoured, so one file can cover several departments. Courses whose code already exists are skipped, never overwritten.</p>
+      <p className="text-sm text-slate-500">Load many courses at once: select the department, download the template, fill it in Excel or Google Sheets, then upload it back. Rows naming another department in the file are honoured, so one file can cover several departments. Courses whose code already exists are skipped, never overwritten.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Step 1 — Select department">
           <select className={inputCls} value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
@@ -336,12 +337,12 @@ function BulkCourseUpload({ departments, courses, users, isAdmin, reload }: {
         <button type="button" className={btnSecondary} onClick={createDepartment}><Plus className="h-4 w-4" /> Create department</button>
       </div>}
       <div
-        className="rounded-xl border-2 border-dashed border-neutral-200 p-4 text-center"
+        className="rounded-xl border-2 border-dashed border-slate-200 p-4 text-center"
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => { e.preventDefault(); void readFile(e.dataTransfer.files?.[0]); }}>
-        <FileSpreadsheet className="mx-auto h-6 w-6 text-emerald-800" />
+        <FileSpreadsheet className="mx-auto h-6 w-6 text-indigo-800" />
         <p className="mt-1 text-sm font-bold">Step 3 — Upload the filled CSV</p>
-        <p className="text-xs text-neutral-500">Drag and drop the file here, or choose it. Delete the 2 example rows in the template before uploading. Required columns: course_code, course_title. Optional: credit_units, level (ND1/HND2/100 Level…), semester (First/Second), programme, session_year, lecturer_email.</p>
+        <p className="text-xs text-slate-500">Drag and drop the file here, or choose it. Delete the 2 example rows in the template before uploading. Required columns: course_code, course_title. Optional: credit_units, level (ND1/HND2/100 Level…), semester (First/Second), programme, session_year, lecturer_email.</p>
         <label className={`${btnSecondary} mt-3 cursor-pointer`}>
           <Upload className="h-4 w-4" /> Choose CSV file
           <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => void readFile(e.target.files?.[0])} />
@@ -352,23 +353,23 @@ function BulkCourseUpload({ departments, courses, users, isAdmin, reload }: {
       {!!unknownColumns.length && <p className="text-xs text-amber-700">Ignored unknown column{unknownColumns.length === 1 ? '' : 's'}: {unknownColumns.join(', ')}</p>}
       {!!preview.length && <>
         <p className="text-sm font-bold">Preview: {ready} ready · {duplicates} duplicate (will skip) · {invalid} invalid (will fail)</p>
-        <div className="max-h-80 overflow-auto rounded-xl border border-neutral-200">
+        <div className="max-h-80 overflow-auto rounded-xl border border-slate-200">
           <table className="w-full min-w-[760px] text-left text-sm">
-            <thead><tr className="border-b bg-neutral-50 text-xs uppercase text-neutral-400">
+            <thead><tr className="border-b bg-slate-50 text-xs uppercase text-slate-400">
               <th className="px-3 py-2">Row</th><th>Code</th><th>Title</th><th>Units</th><th>Level</th><th>Semester</th><th>Department</th><th>Status</th>
             </tr></thead>
             <tbody>{preview.map((p, i) => {
               const r = rows[i];
-              return <tr key={p.rowNumber} className="border-b border-neutral-100 align-top">
+              return <tr key={p.rowNumber} className="border-b border-slate-100 align-top">
                 <td className="px-3 py-2">{p.rowNumber}</td>
                 <td className="font-mono font-bold">{r.course_code || '—'}</td>
                 <td>{r.course_title || '—'}</td>
                 <td>{r.credit_units || '—'}</td><td>{p.course?.level ?? r.level ?? '—'}</td>
                 <td>{p.course?.semester ?? r.semester ?? '—'}</td>
                 <td>{p.course?.department ?? r.department ?? department?.name ?? '—'}</td>
-                <td className={p.status === 'ready' ? 'font-bold text-emerald-700' : p.status === 'duplicate' ? 'font-bold text-amber-700' : 'font-bold text-red-700'}>
+                <td className={p.status === 'ready' ? 'font-bold text-indigo-700' : p.status === 'duplicate' ? 'font-bold text-amber-700' : 'font-bold text-red-700'}>
                   {p.status === 'ready' ? 'Ready' : p.status === 'duplicate' ? 'Duplicate — skip' : 'Invalid'}
-                  {!!p.errors.length && <span className="block text-xs font-normal text-neutral-500">{p.errors.join('; ')}</span>}
+                  {!!p.errors.length && <span className="block text-xs font-normal text-slate-500">{p.errors.join('; ')}</span>}
                 </td>
               </tr>;
             })}</tbody>
@@ -379,7 +380,7 @@ function BulkCourseUpload({ departments, courses, users, isAdmin, reload }: {
         </button>
         {!department && <p className="text-xs text-amber-700">Select the department in Step 1 before importing.</p>}
       </>}
-      {report && <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm">
+      {report && <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm">
         <p className="font-black">Import finished: {report.created} created · {report.skipped} skipped · {report.failed} failed (of {report.total})</p>
         {!!report.results.filter((r: any) => r.status !== 'created').length &&
           <ul className="mt-1 list-disc pl-5">{report.results.filter((r: any) => r.status !== 'created').map((r: any) =>
@@ -411,7 +412,7 @@ export function Courses() {
   };
   if (loading) return <Loading />;
   return <div className="space-y-5">
-    <div><h1 className="text-3xl font-black">Courses</h1><p className="text-neutral-500">Students only sign attendance for courses they registered for.</p></div>
+    <div><h1 className="text-3xl font-black">Courses</h1><p className="text-slate-500">Students only sign attendance for courses they registered for.</p></div>
     <ErrorBox error={error} />
     <Card title={editing ? `Edit ${editing.course_name}` : 'Add course'}>
       <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -430,9 +431,9 @@ export function Courses() {
     <Card title="All courses">
       {data?.courses.length ? <div className="grid gap-3 md:grid-cols-2">{data.courses.map((c) => {
         const live = data.sessions.find((s) => s.course_id === c.id && s.is_active);
-        return <article key={c.id} className="rounded-xl border border-neutral-200 p-4">
+        return <article key={c.id} className="rounded-xl border border-slate-200 p-4">
           <div className="flex items-start justify-between gap-2"><div><h3 className="font-black">{c.course_name}</h3>
-          <p className="text-sm text-neutral-500">{c.department_name ?? ''} {c.programme ?? ''} {c.year_of_study ?? ''} {c.semester ?? ''}{c.credit_units ? ` · ${c.credit_units} units` : ''}{c.source ? ` · ${c.source}` : ''}</p></div>
+          <p className="text-sm text-slate-500">{c.department_name ?? ''} {c.programme ?? ''} {c.year_of_study ?? ''} {c.semester ?? ''}{c.credit_units ? ` · ${c.credit_units} units` : ''}{c.source ? ` · ${c.source}` : ''}</p></div>
           {live && <span className="rounded-full bg-red-100 px-2 py-1 text-xs font-black text-red-700">LIVE</span>}</div>
           <div className="mt-3 flex flex-wrap gap-2">
             {live ? <Link className={btnPrimary} to={`/app/sessions/${live.id}`}>Open live session</Link>
@@ -462,7 +463,7 @@ export function Teams() {
   };
   if (loading) return <Loading />;
   return <div className="space-y-5">
-    <div><h1 className="text-3xl font-black">Teams & shifts</h1><p className="text-neutral-500">Clock-in is checked against shift start + grace minutes, inside 300 metres.</p></div>
+    <div><h1 className="text-3xl font-black">Teams & shifts</h1><p className="text-slate-500">Clock-in is checked against shift start + grace minutes, inside 300 metres.</p></div>
     <ErrorBox error={error} />
     <Card title={editing ? `Edit ${editing.name}` : 'Add team / shift'}>
       <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -477,9 +478,9 @@ export function Teams() {
     </Card>
     <Card title="All teams">
       {data?.teams.length ? <div className="grid gap-3 md:grid-cols-2">{data.teams.map((t) => (
-        <article key={t.id} className="rounded-xl border border-neutral-200 p-4">
+        <article key={t.id} className="rounded-xl border border-slate-200 p-4">
           <h3 className="font-black">{t.name}</h3>
-          <p className="text-sm text-neutral-500">Shift {t.shift_start ?? '—'}–{t.shift_end ?? '—'} · grace {t.grace_minutes ?? 10} min · radius {t.radius_m ?? 300} m{t.latitude == null ? ' · location not set' : ''}</p>
+          <p className="text-sm text-slate-500">Shift {t.shift_start ?? '—'}–{t.shift_end ?? '—'} · grace {t.grace_minutes ?? 10} min · radius {t.radius_m ?? 300} m{t.latitude == null ? ' · location not set' : ''}</p>
           <div className="mt-3 flex gap-2">
             <Link className={btnPrimary} to="/app/board">Live board</Link>
             <button className={btnSecondary} onClick={() => { setEditing(t); setForm({ name: t.name, shiftStart: t.shift_start ?? '08:00', shiftEnd: t.shift_end ?? '16:00', graceMinutes: String(t.grace_minutes ?? 10), managerId: t.manager_id ?? '', latitude: t.latitude == null ? '' : String(t.latitude), longitude: t.longitude == null ? '' : String(t.longitude) }); }}>Edit</button>
@@ -490,79 +491,255 @@ export function Teams() {
   </div>;
 }
 
-export function Members() {
-  const institution = isInstitution(); const { user } = useAuth();
+function StudentIdModal({ member, organisation, enrollments, onClose }: { member: Member; organisation: any; enrollments: any[]; onClose: () => void }) {
+  const qrValue = JSON.stringify({ attendix: 'member', organisationId: organisation?.id, inviteCode: organisation?.invite_code, memberId: member.id, externalId: member.external_id });
+  const units = enrollments.reduce((n, e) => n + (Number(e.credit_units) || 0), 0);
+  return (
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
+      <div className="w-full max-w-lg space-y-4">
+        <section id="attendix-student-id" className="overflow-hidden rounded-3xl bg-indigo-950 p-6 text-white shadow-2xl">
+          <div className="flex flex-wrap items-center justify-between gap-5">
+            <div className="min-w-0">
+              <p className="text-xs font-black uppercase tracking-[0.25em] text-indigo-300">Attendix · {organisation?.name}</p>
+              <h2 className="mt-2 text-3xl font-black">{member.name}</h2>
+              <p className="mt-1 font-mono text-indigo-100">{member.external_id}</p>
+              <p className="mt-2 text-sm text-indigo-100/80">{[member.department_name, member.programme, member.year_of_study, member.session_year, member.semester ? `${member.semester} semester` : ''].filter(Boolean).join(' · ')}</p>
+              {member.institution_name && <p className="mt-1 text-sm text-indigo-100/80">{member.institution_name}</p>}
+              <p className="mt-3 inline-flex rounded-full bg-white/10 px-3 py-1 text-xs font-bold">{member.passkey_enrolled ? 'Passkey enrolled' : 'Passkey not enrolled yet'} · {enrollments.length} courses · {units} credit units</p>
+            </div>
+            <div className="rounded-2xl bg-white p-3"><QRCodeSVG value={qrValue} size={170} /></div>
+          </div>
+          <p className="mt-4 text-xs text-indigo-200/80">Personal QR for lecturer-confirmed sign-in when the student has no device. That path is recorded manual/flagged with a reason.</p>
+        </section>
+        <div className="flex justify-end gap-2">
+          <button className={btnSecondary} onClick={() => window.print()}><Printer className="h-4 w-4" /> Print ID</button>
+          <button className={btnPrimary} onClick={onClose}>Close</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ManageStudentCourses({ member, courses, enrollments, reload, onClose }: {
+  member: Member; courses: Course[]; enrollments: any[]; reload: () => Promise<void>; onClose: () => void;
+}) {
+  const [rows, setRows] = useState<any[]>(enrollments);
   const [search, setSearch] = useState('');
+  const [selected, setSelected] = useState<string[]>([]);
+  const [curriculum, setCurriculum] = useState<any>(null);
+  const [currLevel, setCurrLevel] = useState(member.year_of_study ?? '');
+  const [currSemester, setCurrSemester] = useState(member.semester ?? 'First');
+  const [currSelected, setCurrSelected] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { loadCurriculum().then(setCurriculum).catch(() => {}); }, []);
+  const currResult = member.programme && currLevel && currSemester
+    ? curriculumCourses(curriculum, member.programme, currLevel, currSemester) : null;
+  const enrolledIds = new Set(rows.map((e) => e.course_id));
+  const available = courses.filter((c) => !enrolledIds.has(c.id)
+    && `${c.course_name} ${c.course_code ?? ''} ${c.department_name ?? ''}`.toLowerCase().includes(search.toLowerCase()));
+  const units = rows.reduce((n, e) => n + (Number(e.credit_units) || 0), 0);
+  const apply = async (fn: () => Promise<any>, message: string) => {
+    setBusy(true);
+    try { const r = await fn(); setRows(r.enrollments ?? rows); setSelected([]); setCurrSelected([]); toast.success(message); await reload(); }
+    catch (err) { toast.error(err instanceof Error ? err.message : 'Failed'); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className="fixed inset-0 z-[70] overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
+      <div className="mx-auto my-6 w-full max-w-3xl">
+        <Card title={`Manage courses — ${member.name}`}
+          subtitle={`${member.external_id} · ${[member.programme, member.year_of_study].filter(Boolean).join(' · ')} · ${rows.length} courses · ${units} credit units`}
+          action={<button className={btnSecondary} onClick={onClose}><X className="h-4 w-4" /> Close</button>}>
+          <div className="space-y-5">
+            <div>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-black uppercase tracking-wide text-slate-500">Registered courses</p>
+                {rows.length > 0 && <button className={btnDanger} disabled={busy} onClick={() => {
+                  if (confirm(`Drop ALL ${rows.length} courses for ${member.name}? You can assign another set after.`))
+                    void apply(() => api.dropAllMemberCourses(member.id), 'All courses dropped — assign another set below');
+                }}><Trash2 className="h-4 w-4" /> Drop all courses</button>}
+              </div>
+              {rows.length ? <div className="space-y-2">{rows.map((e) => (
+                <div key={e.course_id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-100 px-4 py-3">
+                  <span className="text-sm"><strong>{e.course_name}</strong>
+                    <span className="block text-xs text-slate-500">{[e.credit_units ? `${e.credit_units} credit units` : '', e.level, e.semester ? `${e.semester} semester` : '', e.source].filter(Boolean).join(' · ')}</span></span>
+                  <span className="flex items-center gap-2"><StatusBadge status={e.status ?? 'registered'} />
+                    <button className={btnDanger} disabled={busy} onClick={() => void apply(() => api.dropMemberCourse(member.id, e.course_id), 'Course dropped')}>Drop</button></span>
+                </div>))}</div> : <Empty text="No courses registered for this student yet. Assign courses below." />}
+            </div>
+            <div>
+              <p className="mb-2 text-xs font-black uppercase tracking-wide text-slate-500">Assign another course (institution courses)</p>
+              <input className={inputCls} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search course code / title / department…" />
+              <div className="mt-2 grid max-h-56 gap-2 overflow-y-auto sm:grid-cols-2">
+                {available.length ? available.map((c) => (
+                  <label key={c.id} className={`flex cursor-pointer gap-2 rounded-2xl border p-3 text-sm ${selected.includes(c.id) ? 'border-indigo-600 bg-indigo-50' : 'border-slate-200'}`}>
+                    <input type="checkbox" checked={selected.includes(c.id)}
+                      onChange={(ev) => setSelected((ids) => ev.target.checked ? [...ids, c.id] : ids.filter((id) => id !== c.id))} />
+                    <span><strong>{c.course_name}</strong><span className="block text-xs text-slate-500">{[c.department_name, c.year_of_study, c.credit_units ? `${c.credit_units} units` : ''].filter(Boolean).join(' · ')}</span></span>
+                  </label>)) : <Empty text="No matching institution courses. Create courses on the Courses page or use NBTE curriculum below." />}
+              </div>
+              <button className={`${btnPrimary} mt-3`} disabled={busy || !selected.length}
+                onClick={() => void apply(() => api.assignMemberCourses(member.id, { courseIds: selected }), 'Course(s) assigned')}>
+                <Plus className="h-4 w-4" /> Assign selected ({selected.length})
+              </button>
+            </div>
+            {member.programme && <div>
+              <p className="mb-2 text-xs font-black uppercase tracking-wide text-slate-500">Assign from NBTE curriculum — {member.programme}</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Level"><select className={inputCls} value={currLevel} onChange={(e) => { setCurrLevel(e.target.value); setCurrSelected([]); }}>
+                  <option value="">Select level</option>
+                  {levelsForProgramme(member.programme, member.institution_type ?? '').map((l: string) => <option key={l} value={l}>{l}</option>)}
+                </select></Field>
+                <Field label="Semester"><select className={inputCls} value={currSemester} onChange={(e) => { setCurrSemester(e.target.value); setCurrSelected([]); }}>
+                  <option>First</option><option>Second</option></select></Field>
+              </div>
+              {currResult ? <>
+                <div className="mt-3 grid max-h-56 gap-2 overflow-y-auto sm:grid-cols-2">{currResult.courses.map((c: any) => (
+                  <label key={c.code} className={`flex cursor-pointer gap-2 rounded-2xl border p-3 text-sm ${currSelected.includes(c.code) ? 'border-indigo-600 bg-indigo-50' : 'border-slate-200'}`}>
+                    <input type="checkbox" checked={currSelected.includes(c.code)}
+                      onChange={(ev) => setCurrSelected((ids) => ev.target.checked ? [...ids, c.code] : ids.filter((id) => id !== c.code))} />
+                    <span><strong>{c.code}</strong> — {c.title}<span className="block text-xs text-slate-500">{c.creditUnits ? `${c.creditUnits} credit units · ` : ''}NBTE curriculum</span></span>
+                  </label>))}</div>
+                <button className={`${btnPrimary} mt-3`} disabled={busy || !currSelected.length}
+                  onClick={() => void apply(() => api.assignMemberCourses(member.id, {
+                    curriculumCourses: currResult.courses.filter((c: any) => currSelected.includes(c.code))
+                      .map((c: any) => ({ code: c.code, title: c.title, creditUnits: c.creditUnits, source: 'NBTE curriculum' })),
+                    level: currLevel, semester: currSemester,
+                    status: currLevel !== member.year_of_study ? 'carryover' : 'registered',
+                  }), 'Curriculum course(s) assigned')}>
+                  <BookOpen className="h-4 w-4" /> Assign curriculum courses ({currSelected.length})
+                </button>
+              </> : <p className="mt-2 text-sm text-slate-500">Curriculum courses are not loaded for this programme/level/semester — assign from institution courses above.</p>}
+            </div>}
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+export function Members() {
+  const institution = isInstitution(); const { user, organisation } = useAuth();
+  const [search, setSearch] = useState('');
+  const [fDept, setFDept] = useState(''); const [fProgramme, setFProgramme] = useState('');
+  const [fLevel, setFLevel] = useState(''); const [fSession, setFSession] = useState('');
+  const [viewId, setViewId] = useState<Member | null>(null);
+  const [manageCourses, setManageCourses] = useState<Member | null>(null);
   const { data, error, loading, reload } = useAsync(async () => {
     const [members, courses, teams, enrollments, teamMembers] = await Promise.all([
       api.members(), api.courses(), api.teams(), api.enrollments(), api.teamMembers(),
     ]);
     return { members: members.members, courses: courses.courses, teams: teams.teams, enrollments: enrollments.enrollments, teamMembers: teamMembers.teamMembers };
   }, []);
-  const [form, setForm] = useState({ name: '', externalId: '', departmentName: '', programme: '', yearOfStudy: '', sessionYear: '', semester: '' });
+  const emptyForm = { name: '', externalId: '', departmentName: '', programme: '', yearOfStudy: '', sessionYear: '', semester: '', institutionName: '' };
+  const [form, setForm] = useState(emptyForm);
   const [courseIds, setCourseIds] = useState<string[]>([]); const [teamIds, setTeamIds] = useState<string[]>([]);
   const [editing, setEditing] = useState<Member | null>(null);
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
+  const enrollmentsOf = (id: string) => (data?.enrollments ?? []).filter((e: any) => e.member_id === id);
   const startEdit = (m: Member) => {
     setEditing(m);
-    setForm({ name: m.name, externalId: m.external_id, departmentName: m.department_name ?? '', programme: m.programme ?? '', yearOfStudy: m.year_of_study ?? '', sessionYear: m.session_year ?? '', semester: m.semester ?? '' });
-    setCourseIds(data?.enrollments.filter((e) => e.member_id === m.id).map((e) => e.course_id) ?? []);
-    setTeamIds(data?.teamMembers.filter((t) => t.member_id === m.id).map((t) => t.team_id) ?? []);
+    setForm({ name: m.name, externalId: m.external_id, departmentName: m.department_name ?? '', programme: m.programme ?? '', yearOfStudy: m.year_of_study ?? '', sessionYear: m.session_year ?? '', semester: m.semester ?? '', institutionName: m.institution_name ?? '' });
+    setCourseIds(enrollmentsOf(m.id).map((e: any) => e.course_id));
+    setTeamIds(data?.teamMembers.filter((t: any) => t.member_id === m.id).map((t: any) => t.team_id) ?? []);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     try {
-      if (editing) await api.updateMember(editing.id, { ...form, courseIds, teamIds });
+      if (editing) await api.updateMember(editing.id, { ...form, teamIds });
       else await api.createMember({ ...form, courseIds, teamId: teamIds[0] });
-      toast.success(editing ? 'Member updated' : 'Member added');
-      setEditing(null); setCourseIds([]); setTeamIds([]);
-      setForm({ name: '', externalId: '', departmentName: '', programme: '', yearOfStudy: '', sessionYear: '', semester: '' });
+      toast.success(editing ? 'Student details updated' : 'Member added');
+      setEditing(null); setCourseIds([]); setTeamIds([]); setForm(emptyForm);
       await reload();
     } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed'); }
   };
-  const filtered = (data?.members ?? []).filter((m) => `${m.name} ${m.external_id} ${m.department_name ?? ''}`.toLowerCase().includes(search.toLowerCase()));
+  const distinct = (key: keyof Member) => [...new Set((data?.members ?? []).map((m) => m[key]).filter(Boolean))] as string[];
+  const filtered = (data?.members ?? []).filter((m) =>
+    `${m.name} ${m.external_id} ${m.department_name ?? ''} ${m.programme ?? ''}`.toLowerCase().includes(search.toLowerCase())
+    && (!fDept || m.department_name === fDept) && (!fProgramme || m.programme === fProgramme)
+    && (!fLevel || m.year_of_study === fLevel) && (!fSession || m.session_year === fSession));
   if (loading) return <Loading />;
   return <div className="space-y-5">
-    <div><h1 className="text-3xl font-black">{memberWord(institution)}</h1><p className="text-neutral-500">{institution ? 'Registered students and their course enrollment.' : 'Employees and their team/shift assignment.'}</p></div>
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <p className="text-xs font-black uppercase tracking-widest text-indigo-600">{institution ? 'Student register' : 'Employee register'}</p>
+        <h1 className="text-4xl font-black tracking-tight">{institution ? 'Manage Students' : 'Manage Employees'}</h1>
+        <p className="text-slate-500">{institution
+          ? 'View student ID & QR, edit details, manage registered courses (drop, drop all, assign another), or delete a student.'
+          : 'Employees and their team/shift assignment.'}</p>
+      </div>
+      <span className="rounded-full bg-indigo-600/10 px-4 py-2 text-sm font-black text-indigo-700">{filtered.length} shown</span>
+    </div>
     <ErrorBox error={error} />
     <Card title={editing ? `Edit ${editing.name}` : `Add ${memberSingular(institution).toLowerCase()}`}>
       <form onSubmit={submit} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="Full name"><input required className={inputCls} value={form.name} onChange={(e) => set('name', e.target.value)} /></Field>
-          <Field label={institution ? 'Matric number' : 'Staff ID'}><input required disabled={!!editing} className={inputCls} value={form.externalId} onChange={(e) => set('externalId', e.target.value)} /></Field>
+          <Field label={institution ? 'Matric number' : 'Staff ID'}><input required className={inputCls} value={form.externalId} onChange={(e) => set('externalId', e.target.value)} /></Field>
           <Field label={institution ? 'Department' : 'Department / unit'}><input className={inputCls} value={form.departmentName} onChange={(e) => set('departmentName', e.target.value)} /></Field>
           {institution && <><Field label="Programme"><input className={inputCls} value={form.programme} onChange={(e) => set('programme', e.target.value)} /></Field>
-          <Field label="Level"><input className={inputCls} value={form.yearOfStudy} onChange={(e) => set('yearOfStudy', e.target.value)} /></Field>
-          <Field label="Session / semester"><input className={inputCls} value={form.sessionYear} onChange={(e) => set('sessionYear', e.target.value)} placeholder="2026/2027" /></Field></>}
+          <Field label="Level"><input className={inputCls} value={form.yearOfStudy} onChange={(e) => set('yearOfStudy', e.target.value)} placeholder="ND1 / HND2 / 300 Level" /></Field>
+          <Field label="Session"><input className={inputCls} value={form.sessionYear} onChange={(e) => set('sessionYear', e.target.value)} placeholder="2026/2027" /></Field>
+          <Field label="Semester"><select className={inputCls} value={form.semester} onChange={(e) => set('semester', e.target.value)}>
+            <option value="">Select semester</option><option>First</option><option>Second</option></select></Field>
+          <Field label="Institution"><input className={inputCls} value={form.institutionName} onChange={(e) => set('institutionName', e.target.value)} /></Field></>}
         </div>
-        {institution ? <div><p className="mb-2 text-xs font-bold uppercase tracking-wide text-neutral-500">Registered courses</p>
+        {!editing && (institution ? <div><p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Registered courses</p>
           <div className="flex flex-wrap gap-2">{data?.courses.map((c) => (
-            <label key={c.id} className={`cursor-pointer rounded-full border px-3 py-1.5 text-sm font-semibold ${courseIds.includes(c.id) ? 'border-emerald-700 bg-emerald-50' : 'border-neutral-200'}`}>
+            <label key={c.id} className={`cursor-pointer rounded-full border px-3 py-1.5 text-sm font-semibold ${courseIds.includes(c.id) ? 'border-indigo-600 bg-indigo-50' : 'border-slate-200'}`}>
               <input className="mr-1" type="checkbox" checked={courseIds.includes(c.id)} onChange={(e) => setCourseIds((ids) => e.target.checked ? [...ids, c.id] : ids.filter((id) => id !== c.id))} />{c.course_name}
             </label>))}</div></div>
-        : <div><p className="mb-2 text-xs font-bold uppercase tracking-wide text-neutral-500">Teams / shifts</p>
+        : <div><p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Teams / shifts</p>
           <div className="flex flex-wrap gap-2">{data?.teams.map((t) => (
-            <label key={t.id} className={`cursor-pointer rounded-full border px-3 py-1.5 text-sm font-semibold ${teamIds.includes(t.id) ? 'border-emerald-700 bg-emerald-50' : 'border-neutral-200'}`}>
+            <label key={t.id} className={`cursor-pointer rounded-full border px-3 py-1.5 text-sm font-semibold ${teamIds.includes(t.id) ? 'border-indigo-600 bg-indigo-50' : 'border-slate-200'}`}>
               <input className="mr-1" type="checkbox" checked={teamIds.includes(t.id)} onChange={(e) => setTeamIds((ids) => e.target.checked ? [...ids, t.id] : ids.filter((id) => id !== t.id))} />{t.name}
-            </label>))}</div></div>}
+            </label>))}</div></div>)}
+        {editing && institution && <p className="text-sm text-slate-500">Courses are managed with the <strong>Manage courses</strong> action on the student row — drop, drop all, or assign another course there.</p>}
         <div className="flex gap-2"><button className={btnPrimary}>{editing ? 'Save changes' : `Add ${memberSingular(institution).toLowerCase()}`}</button>
-        {editing && <button type="button" className={btnSecondary} onClick={() => setEditing(null)}>Cancel</button>}</div>
+        {editing && <button type="button" className={btnSecondary} onClick={() => { setEditing(null); setForm(emptyForm); }}>Cancel</button>}</div>
       </form>
     </Card>
-    <Card title={`All ${memberWord(institution).toLowerCase()} (${filtered.length})`} action={<input className={`${inputCls} max-w-xs`} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name / ID / department" />}>
-      {filtered.length ? <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm">
-        <thead><tr className="border-b text-xs uppercase text-neutral-400"><th className="py-2">Name</th><th>{institution ? 'Matric' : 'Staff ID'}</th><th>Department</th><th>{institution ? 'Courses' : 'Teams'}</th><th>Passkey</th><th></th></tr></thead>
-        <tbody>{filtered.map((m) => <tr key={m.id} className="border-b border-neutral-100">
-          <td className="py-2.5 font-bold">{m.name}</td><td className="font-mono">{m.external_id}</td>
-          <td>{m.department_name ?? '—'}{institution && (m.programme || m.institution_name) && <span className="block text-xs text-neutral-500">{[m.programme, m.year_of_study, m.session_year, m.institution_name].filter(Boolean).join(' · ')}</span>}</td>
-          <td>{institution ? data?.enrollments.filter((e) => e.member_id === m.id).map((e) => e.course_name).join(', ') || '—'
-            : data?.teamMembers.filter((t) => t.member_id === m.id).map((t) => t.team_name).join(', ') || '—'}</td>
-          <td>{m.passkey_enrolled ? <span className="font-bold text-emerald-700">Enrolled</span> : <span className="text-amber-700">Not yet</span>}</td>
-          <td><div className="flex justify-end gap-1"><button className={btnSecondary} onClick={() => startEdit(m)}>Edit</button>
-          {user?.role === 'admin' && <button className={btnDanger} onClick={async () => { if (confirm(`Delete ${m.name}? Attendance history will be removed.`)) { await api.deleteMember(m.id); await reload(); } }}><Trash2 className="h-4 w-4" /></button>}</div></td>
-        </tr>)}</tbody></table></div> : <Empty text={`No ${memberWord(institution).toLowerCase()} found.`} />}
+    <Card title={`${institution ? 'Student register' : 'All employees'} (${filtered.length})`}>
+      <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+        <input className={inputCls} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name / matric / department" />
+        {institution && <>
+          <select className={inputCls} value={fDept} onChange={(e) => setFDept(e.target.value)}><option value="">All departments</option>{distinct('department_name').map((v) => <option key={v} value={v}>{v}</option>)}</select>
+          <select className={inputCls} value={fProgramme} onChange={(e) => setFProgramme(e.target.value)}><option value="">All programmes</option>{distinct('programme').map((v) => <option key={v} value={v}>{v}</option>)}</select>
+          <select className={inputCls} value={fLevel} onChange={(e) => setFLevel(e.target.value)}><option value="">All levels</option>{distinct('year_of_study').map((v) => <option key={v} value={v}>{v}</option>)}</select>
+          <select className={inputCls} value={fSession} onChange={(e) => setFSession(e.target.value)}><option value="">All sessions</option>{distinct('session_year').map((v) => <option key={v} value={v}>{v}</option>)}</select>
+        </>}
+      </div>
+      {filtered.length ? <div className="overflow-x-auto"><table className="w-full min-w-[860px] text-left text-sm">
+        <thead><tr className="border-b text-xs uppercase text-slate-400"><th className="py-2">Name</th><th>{institution ? 'Matric' : 'Staff ID'}</th><th>Department</th><th>{institution ? 'Registered courses' : 'Teams'}</th><th>Passkey</th><th className="text-right">Actions</th></tr></thead>
+        <tbody>{filtered.map((m) => {
+          const rows = enrollmentsOf(m.id);
+          const units = rows.reduce((n: number, e: any) => n + (Number(e.credit_units) || 0), 0);
+          const carry = rows.filter((e: any) => e.status === 'carryover' || e.status === 'borrowed').length;
+          return <tr key={m.id} className="border-b border-slate-100 align-top">
+          <td className="py-3 font-bold">{m.name}</td><td className="py-3 font-mono">{m.external_id}</td>
+          <td className="py-3">{m.department_name ?? '—'}{institution && (m.programme || m.institution_name) && <span className="block text-xs text-slate-500">{[m.programme, m.year_of_study, m.session_year, m.semester ? `${m.semester} semester` : '', m.institution_name].filter(Boolean).join(' · ')}</span>}</td>
+          <td className="py-3">{institution
+            ? rows.length ? <span>{rows.length} course{rows.length === 1 ? '' : 's'}{units ? ` · ${units} units` : ''}{carry ? <span className="ml-1"><StatusBadge status="carryover" /></span> : null}
+                <span className="block max-w-xs truncate text-xs text-slate-500">{rows.map((e: any) => e.course_name).join(', ')}</span></span> : '—'
+            : data?.teamMembers.filter((t: any) => t.member_id === m.id).map((t: any) => t.team_name).join(', ') || '—'}</td>
+          <td className="py-3">{m.passkey_enrolled ? <span className="font-bold text-emerald-700">Enrolled</span> : <span className="text-amber-700">Not yet</span>}</td>
+          <td className="py-3"><div className="flex flex-wrap justify-end gap-1.5">
+            <button className={btnSecondary} onClick={() => setViewId(m)}><IdCard className="h-4 w-4" /> View ID & QR</button>
+            {institution && <button className={btnSecondary} onClick={() => setManageCourses(m)}><BookOpen className="h-4 w-4" /> Manage courses</button>}
+            <button className={btnSecondary} onClick={() => startEdit(m)}><Pencil className="h-4 w-4" /> Edit</button>
+            {user?.role === 'admin' && <button className={btnDanger} onClick={async () => {
+              if (confirm(`Delete ${m.name} (${m.external_id})? Their courses, attendance history and passkey will be removed. This cannot be undone.`)) {
+                try { await api.deleteMember(m.id); toast.success('Student deleted'); await reload(); }
+                catch (err) { toast.error(err instanceof Error ? err.message : 'Delete failed'); }
+              }
+            }}><Trash2 className="h-4 w-4" /> Delete</button>}
+          </div></td>
+        </tr>; })}</tbody></table></div> : <Empty text={`No ${memberWord(institution).toLowerCase()} match. Students appear here after registration.`} />}
     </Card>
+    {viewId && <StudentIdModal member={viewId} organisation={organisation} enrollments={enrollmentsOf(viewId.id)} onClose={() => setViewId(null)} />}
+    {manageCourses && <ManageStudentCourses member={manageCourses} courses={data?.courses ?? []}
+      enrollments={enrollmentsOf(manageCourses.id)} reload={reload} onClose={() => setManageCourses(null)} />}
   </div>;
 }
 
@@ -587,7 +764,7 @@ export function Sessions() {
   };
   if (loading) return <Loading />;
   return <div className="space-y-5">
-    <div><h1 className="text-3xl font-black">Course sessions</h1><p className="text-neutral-500">Start from the lecture venue. Your location anchors the 300-metre geofence.</p></div>
+    <div><h1 className="text-3xl font-black">Course sessions</h1><p className="text-slate-500">Start from the lecture venue. Your location anchors the 300-metre geofence.</p></div>
     <ErrorBox error={error} />
     <Card title="Start a session">
       {data?.courses.length ? <form onSubmit={start} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
@@ -598,9 +775,9 @@ export function Sessions() {
     </Card>
     <Card title="Sessions">
       {data?.sessions.length ? <div className="space-y-2">{data.sessions.map((s) => (
-        <div key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-100 px-4 py-3">
+        <div key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 px-4 py-3">
           <div><p className="font-black">{s.title || s.course_name} {s.is_active ? <span className="ml-1 rounded-full bg-red-100 px-2 py-0.5 text-xs font-black text-red-700">LIVE</span> : null}</p>
-          <p className="text-sm text-neutral-500">{s.course_name} · {fmtDateTime(s.start_time)} · {s.verified_count ?? 0} verified · {s.flagged_count ?? 0} flagged · {s.blocked_count ?? 0} blocked · {s.enrolled_count ?? 0} enrolled</p></div>
+          <p className="text-sm text-slate-500">{s.course_name} · {fmtDateTime(s.start_time)} · {s.verified_count ?? 0} verified · {s.flagged_count ?? 0} flagged · {s.blocked_count ?? 0} blocked · {s.enrolled_count ?? 0} enrolled</p></div>
           <div className="flex gap-2"><Link className={btnPrimary} to={`/app/sessions/${s.id}`}>{s.is_active ? 'Open live board' : 'View report'}</Link>
           {s.is_active ? <button className={btnSecondary} onClick={async () => { await api.endSession(s.id); await reload(); }}>End</button> : null}</div>
         </div>))}</div> : <Empty text="No sessions yet." />}
@@ -660,9 +837,9 @@ export function SessionLive() {
   return <div className="space-y-5">
     <ErrorBox error={error} />
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><p className="text-xs font-black uppercase tracking-widest text-emerald-800">{session?.is_active ? 'Live session · updates every 4 seconds' : 'Ended session report'}</p>
+      <div><p className="text-xs font-black uppercase tracking-widest text-indigo-800">{session?.is_active ? 'Live session · updates every 4 seconds' : 'Ended session report'}</p>
       <h1 className="text-3xl font-black">{session?.title || session?.course_name}</h1>
-      <p className="text-neutral-500">{session?.course_name} · started {fmtDateTime(session?.start_time)} · radius {session?.radius_m ?? 300} m</p></div>
+      <p className="text-slate-500">{session?.course_name} · started {fmtDateTime(session?.start_time)} · radius {session?.radius_m ?? 300} m</p></div>
       {session?.is_active ? <button className={btnDanger} onClick={async () => { if (confirm('End this session?')) { await api.endSession(sessionId); await load(); } }}><Square className="h-4 w-4" /> End session</button> : null}
     </div>
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
@@ -675,16 +852,16 @@ export function SessionLive() {
         <div className="flex flex-col items-center gap-3">
           <div className="rounded-2xl border bg-white p-3"><QRCodeSVG value={qrValue} size={240} /></div>
           <p className="font-mono text-4xl font-black tracking-[0.35em]">{code}</p>
-          <p className="break-all text-center text-xs text-neutral-400">Session ID: {sessionId}</p>
+          <p className="break-all text-center text-xs text-slate-400">Session ID: {sessionId}</p>
         </div>
-      </Card> : <Card title="Session closed"><p className="text-sm text-neutral-500">Ended {fmtDateTime(session?.end_time)}. Attendance below is the final record; flagged items can still be reviewed.</p></Card>}
+      </Card> : <Card title="Session closed"><p className="text-sm text-slate-500">Ended {fmtDateTime(session?.end_time)}. Attendance below is the final record; flagged items can still be reviewed.</p></Card>}
       <div className="space-y-5">
         <Card title="Live sign-ins" subtitle="Flagged attempts need your decision">
           {attendance.length ? <div className="space-y-2">{[...attendance].reverse().map((a) => (
-            <div key={a.id} className="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-neutral-100 px-3 py-2">
-              <div><p className="text-sm"><strong>{a.member_name}</strong> <span className="text-neutral-400">{a.external_id}</span></p>
-              <p className="text-xs text-neutral-500">{fmtDateTime(a.timestamp)}{a.distance_m != null ? ` · ${Math.round(a.distance_m)} m` : ''} · risk {a.risk_score ?? 0}</p>
-              <Reasons reasons={a.reasons} />{a.override_reason && <p className="text-xs text-neutral-500">Reason: {a.override_reason}</p>}</div>
+            <div key={a.id} className="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-slate-100 px-3 py-2">
+              <div><p className="text-sm"><strong>{a.member_name}</strong> <span className="text-slate-400">{a.external_id}</span></p>
+              <p className="text-xs text-slate-500">{fmtDateTime(a.timestamp)}{a.distance_m != null ? ` · ${Math.round(a.distance_m)} m` : ''} · risk {a.risk_score ?? 0}</p>
+              <Reasons reasons={a.reasons} />{a.override_reason && <p className="text-xs text-slate-500">Reason: {a.override_reason}</p>}</div>
               <div className="flex items-center gap-2"><StatusBadge status={a.status} /><FlagActions record={a} onDone={load} /></div>
             </div>))}</div> : <Empty text="No sign-ins yet. Students scan the QR or enter the code." />}
         </Card>
@@ -698,7 +875,7 @@ export function SessionLive() {
           </form>
         </Card>
         <Card title={`Absent (${absent.length})`}>
-          {absent.length ? <p className="text-sm text-neutral-600">{absent.map((m) => `${m.name} (${m.external_id})`).join(', ')}</p> : <Empty text="Every enrolled student has a sign-in attempt." />}
+          {absent.length ? <p className="text-sm text-slate-600">{absent.map((m) => `${m.name} (${m.external_id})`).join(', ')}</p> : <Empty text="Every enrolled student has a sign-in attempt." />}
         </Card>
       </div>
     </div>
@@ -725,13 +902,13 @@ export function CompanyBoard() {
   const absent = members.filter((m) => !byMember.has(m.id));
   const list = (title: string, rows: Member[]) => <Card title={`${title} (${rows.length})`}>
     {rows.length ? <div className="space-y-2">{rows.map((m) => { const a = byMember.get(m.id); return (
-      <div key={m.id} className="flex items-center justify-between rounded-xl border border-neutral-100 px-3 py-2">
-        <span className="text-sm"><strong>{m.name}</strong> <span className="text-neutral-400">{m.external_id}</span>{a && <><br /><span className="text-xs text-neutral-500">{a.team_name ?? ''} · {fmtDateTime(a.timestamp)}</span></>}</span>
+      <div key={m.id} className="flex items-center justify-between rounded-xl border border-slate-100 px-3 py-2">
+        <span className="text-sm"><strong>{m.name}</strong> <span className="text-slate-400">{m.external_id}</span>{a && <><br /><span className="text-xs text-slate-500">{a.team_name ?? ''} · {fmtDateTime(a.timestamp)}</span></>}</span>
         {a ? <StatusBadge status={a.status} /> : <StatusBadge status="absent" />}
       </div>); })}</div> : <Empty text="Nobody here right now." />}
   </Card>;
   return <div className="space-y-5">
-    <div><h1 className="text-3xl font-black">Live board</h1><p className="text-neutral-500">Today · updates every 4 seconds · {teams.length} teams/shifts</p></div>
+    <div><h1 className="text-3xl font-black">Live board</h1><p className="text-slate-500">Today · updates every 4 seconds · {teams.length} teams/shifts</p></div>
     <ErrorBox error={error} />
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <Stat label="Present" value={present.length} /><Stat label="Late" value={late.length} />
@@ -756,7 +933,7 @@ export function History() {
   const set = (k: string, v: string) => setFilters((f) => ({ ...f, [k]: v }));
   return <div className="space-y-5">
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><h1 className="text-3xl font-black">Attendance history</h1><p className="text-neutral-500">Every attempt, including blocked evidence rows.</p></div>
+      <div><h1 className="text-3xl font-black">Attendance history</h1><p className="text-slate-500">Every attempt, including blocked evidence rows.</p></div>
       <a className={btnPrimary} href={api.attendanceCsvUrl}><Download className="h-4 w-4" /> Export CSV</a>
     </div>
     <ErrorBox error={error} />
@@ -773,9 +950,9 @@ export function History() {
     </Card>
     <Card title={`Records (${rows.length})`}>
       {loading ? <Loading /> : rows.length ? <div className="overflow-x-auto"><table className="w-full min-w-[860px] text-left text-sm">
-        <thead><tr className="border-b text-xs uppercase text-neutral-400"><th className="py-2">Member</th><th>When</th><th>{institution ? 'Course' : 'Team'}</th><th>Kind</th><th>Status</th><th>Distance</th><th>Risk</th><th></th></tr></thead>
-        <tbody>{rows.map((a) => <tr key={a.id} className="border-b border-neutral-100 align-top">
-          <td className="py-2.5"><strong>{a.member_name}</strong><br /><span className="font-mono text-xs text-neutral-400">{a.external_id}</span><Reasons reasons={a.reasons} /></td>
+        <thead><tr className="border-b text-xs uppercase text-slate-400"><th className="py-2">Member</th><th>When</th><th>{institution ? 'Course' : 'Team'}</th><th>Kind</th><th>Status</th><th>Distance</th><th>Risk</th><th></th></tr></thead>
+        <tbody>{rows.map((a) => <tr key={a.id} className="border-b border-slate-100 align-top">
+          <td className="py-2.5"><strong>{a.member_name}</strong><br /><span className="font-mono text-xs text-slate-400">{a.external_id}</span><Reasons reasons={a.reasons} /></td>
           <td>{fmtDateTime(a.timestamp)}</td><td>{a.course_name ?? a.team_name ?? '—'}</td><td className="capitalize">{a.kind.replace('_', ' ')}</td>
           <td><StatusBadge status={a.status} /></td><td>{a.distance_m == null ? '—' : `${Math.round(a.distance_m)} m`}</td><td>{a.risk_score ?? 0}</td>
           <td><FlagActions record={a} onDone={reload} /></td>
@@ -793,16 +970,16 @@ export function Reports() {
     const rows = course.data?.courseAttendance ?? [];
     return <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h1 className="text-3xl font-black">Course attendance</h1><p className="text-neutral-500">Attendance percentage per student per registered course. Below 75% is highlighted for eligibility review.</p></div>
+        <div><h1 className="text-3xl font-black">Course attendance</h1><p className="text-slate-500">Attendance percentage per student per registered course. Below 75% is highlighted for eligibility review.</p></div>
         <a className={btnPrimary} href={api.attendanceCsvUrl}><Download className="h-4 w-4" /> Export attendance CSV</a>
       </div>
       <ErrorBox error={course.error} />
       <Card>{course.loading ? <Loading /> : rows.length ? <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm">
-        <thead><tr className="border-b text-xs uppercase text-neutral-400"><th className="py-2">Course</th><th>Student</th><th>Matric</th><th>Attended</th><th>Sessions</th><th>Percentage</th></tr></thead>
+        <thead><tr className="border-b text-xs uppercase text-slate-400"><th className="py-2">Course</th><th>Student</th><th>Matric</th><th>Attended</th><th>Sessions</th><th>Percentage</th></tr></thead>
         <tbody>{rows.map((r: any, i: number) => { const pct = r.total_sessions ? Math.round((r.attended_sessions / r.total_sessions) * 100) : 0; return (
-          <tr key={i} className="border-b border-neutral-100"><td className="py-2.5 font-bold">{r.course_name}</td><td>{r.name}</td><td className="font-mono">{r.external_id}</td>
+          <tr key={i} className="border-b border-slate-100"><td className="py-2.5 font-bold">{r.course_name}</td><td>{r.name}</td><td className="font-mono">{r.external_id}</td>
           <td>{r.attended_sessions}</td><td>{r.total_sessions}</td>
-          <td><span className={`rounded-full px-2 py-1 text-xs font-black ${pct >= 75 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}`}>{pct}%</span></td></tr>); })}</tbody>
+          <td><span className={`rounded-full px-2 py-1 text-xs font-black ${pct >= 75 ? 'bg-indigo-100 text-indigo-800' : 'bg-amber-100 text-amber-900'}`}>{pct}%</span></td></tr>); })}</tbody>
       </table></div> : <Empty text="No enrollments yet. Add courses and register students to see percentages." />}</Card>
       <InsightsPanel compact />
     </div>;
@@ -810,14 +987,14 @@ export function Reports() {
   const rows = monthly.data?.summary ?? [];
   return <div className="space-y-5">
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><h1 className="text-3xl font-black">Monthly payroll summary</h1><p className="text-neutral-500">Present, late and flagged days per employee for the selected month.</p></div>
+      <div><h1 className="text-3xl font-black">Monthly payroll summary</h1><p className="text-slate-500">Present, late and flagged days per employee for the selected month.</p></div>
       <div className="flex gap-2"><input type="month" className={inputCls} value={month} onChange={(e) => setMonth(e.target.value)} />
       <a className={btnPrimary} href={api.monthlyCsvUrl(month)}><Download className="h-4 w-4" /> Export CSV</a></div>
     </div>
     <ErrorBox error={monthly.error} />
     <Card>{monthly.loading ? <Loading /> : rows.length ? <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left text-sm">
-      <thead><tr className="border-b text-xs uppercase text-neutral-400"><th className="py-2">Employee</th><th>Staff ID</th><th>Unit</th><th>Present</th><th>Late</th><th>Flagged</th><th>Clock-outs</th><th>First in</th><th>Last out</th></tr></thead>
-      <tbody>{rows.map((r: any) => <tr key={r.member_id} className="border-b border-neutral-100">
+      <thead><tr className="border-b text-xs uppercase text-slate-400"><th className="py-2">Employee</th><th>Staff ID</th><th>Unit</th><th>Present</th><th>Late</th><th>Flagged</th><th>Clock-outs</th><th>First in</th><th>Last out</th></tr></thead>
+      <tbody>{rows.map((r: any) => <tr key={r.member_id} className="border-b border-slate-100">
         <td className="py-2.5 font-bold">{r.name}</td><td className="font-mono">{r.external_id}</td><td>{r.department_name ?? '—'}</td>
         <td>{r.present_days ?? 0}</td><td>{r.late_days ?? 0}</td><td>{r.flagged_days ?? 0}</td><td>{r.clock_outs ?? 0}</td>
         <td>{fmtDateTime(r.first_clock_in)}</td><td>{fmtDateTime(r.last_clock_out)}</td></tr>)}</tbody>
@@ -843,9 +1020,13 @@ const AUDIT_LABELS: Record<string, string> = {
   'team.deleted': 'Team / shift deleted',
   'member.created': 'Member registered',
   'member.updated': 'Member updated',
+  'enrollment.registered': 'Courses registered by student',
+  'enrollment.carryover_added': 'Carryover / borrowed course added',
+  'enrollment.dropped': 'Course dropped',
+  'enrollment.dropped_all': 'All courses dropped',
+  'enrollment.added': 'Course(s) assigned',
   'member.deleted': 'Member deleted',
   'member.passkey_enrolled': 'Passkey enrolled',
-  'enrollment.added': 'Course enrollment added',
   'team_member.added': 'Team assignment added',
   'session.started': 'Session started',
   'session.ended': 'Session ended',
@@ -895,7 +1076,7 @@ export function Audit() {
   return <div className="space-y-5">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><h1 className="text-3xl font-black">Audit log</h1>
-      <p className="text-neutral-500">Read-only record of who did what: sign-ins, registrations, sessions, attendance decisions, changes, exports and dismissals.</p></div>
+      <p className="text-slate-500">Read-only record of who did what: sign-ins, registrations, sessions, attendance decisions, changes, exports and dismissals.</p></div>
       <button className={btnSecondary} onClick={() => void load()}>Refresh</button>
     </div>
     <div className="flex flex-wrap gap-2">
@@ -919,16 +1100,16 @@ export function Audit() {
     </div>
     <ErrorBox error={error} />
     <Card>{loading ? <Loading text="Loading audit log…" /> : entries.length ? <div className="space-y-2">{entries.map((a: any) => (
-      <div key={a.id} className="rounded-xl border border-neutral-100 px-3 py-2.5 text-sm">
+      <div key={a.id} className="rounded-xl border border-slate-100 px-3 py-2.5 text-sm">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <strong>{auditLabel(a.action)}</strong>
-          <span className="text-xs text-neutral-400">{fmtDateTime(a.created_at)}</span>
+          <span className="text-xs text-slate-400">{fmtDateTime(a.created_at)}</span>
         </div>
-        <p className="text-xs text-neutral-500">
-          By <strong className="text-neutral-700">{a.actor_name ?? 'System / member'}</strong>
+        <p className="text-xs text-slate-500">
+          By <strong className="text-slate-700">{a.actor_name ?? 'System / member'}</strong>
           {a.actor_role ? ` (${a.actor_role})` : ''} · {String(a.entity_type ?? '').replace(/_/g, ' ')}
         </p>
-        {auditDetails(a.details) && <p className="mt-1 break-words text-xs text-neutral-500">{auditDetails(a.details)}</p>}
+        {auditDetails(a.details) && <p className="mt-1 break-words text-xs text-slate-500">{auditDetails(a.details)}</p>}
       </div>))}</div> : <Empty text={category || search
         ? 'No audit entries match this filter. Clear the filter or search to see everything.'
         : 'No audit entries yet. Sign-ins, registrations, sessions, attendance decisions, record changes, exports and insight dismissals will be recorded here automatically.'} />}</Card>
@@ -940,7 +1121,7 @@ export const staffNav = (institution: boolean) => [
   institution
     ? { to: '/app/courses', label: 'Courses', icon: GraduationCap }
     : { to: '/app/teams', label: 'Teams & shifts', icon: CalendarClock },
-  { to: '/app/members', label: memberWord(institution), icon: Users },
+  { to: '/app/members', label: institution ? 'Student Register' : 'Employees', icon: Users },
   institution
     ? { to: '/app/sessions', label: 'Sessions', icon: Play }
     : { to: '/app/board', label: 'Live board', icon: ClipboardList },

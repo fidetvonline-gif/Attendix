@@ -144,3 +144,35 @@ accounts and reassign courses, real-device passkey test on the preview
 domain (re-enrol members if RP ID changes), Fidelis preview approval, then
 merge and release as the new version over the existing subdomain with
 rollback to the previous deployment available.
+
+## Student register & course registration
+
+- Staff dashboard has a **Manage Students** button; the Student Register
+  (search + department/programme/level/session filters) gives per-student
+  actions: **View ID & QR** (printable digital ID card with personal QR),
+  **Manage courses** (see registered courses with status and credit units,
+  drop one, drop all, assign another course from institution courses or the
+  NBTE curriculum for the student's programme), **Edit** student details
+  (name, matric, department, programme, level, session, semester,
+  institution) and **Delete** (admin only, confirmed; hard delete cascades
+  enrollments/attendance/passkey, audit entry remains).
+- After student registration, curriculum courses are automatically
+  registered as `pre_registered`. The student reviews them, can drop/add,
+  then clicks **Register courses** to confirm for the semester (total
+  credit units shown). Returning students manage this from
+  Digital ID & course registration (invite/school code + matric number).
+- **Carryover / borrowed courses:** the student chooses the previous
+  level and semester (and session), sees that level/semester's NBTE
+  curriculum courses for their programme, and adds selected courses marked
+  `carryover` (or borrows an institution course, marked `borrowed`).
+  Staff see the carryover flag in the Student Register.
+- Enrollment status/source/level/semester/session live in migration
+  `0005_course_registration.sql`; the API falls back gracefully until it
+  is applied to the live D1 database. Every action is audit-logged
+  (`enrollment.registered`, `enrollment.carryover_added`,
+  `enrollment.dropped`, `enrollment.dropped_all`, `enrollment.added`).
+- UI: sharper design system inspired by version 1 — Inter, professional
+  indigo primary, glass cards with soft shadows and hover lift, bold
+  italic hero ("BIOMETRIC PRECISION."), portal cards with icon tiles,
+  rounded-2xl/3xl controls — applied across home, login, registration,
+  dashboards, student register and course registration.
