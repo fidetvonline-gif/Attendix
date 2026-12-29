@@ -19,7 +19,7 @@ function makeDb() {
   });
   return { prepare: (sql) => wrap(sql), batch: async (stmts) => { for (const s of stmts) sqlite.prepare(s._sql).run(...s._params); } };
 }
-const req = (path, method = 'GET', body, cookie) => new Request(`https://attendix.example.com${path}`, {
+const req = (path, method = 'GET', body, cookie) => new Request(`https://attendix.example.edu.ng${path}`, {
   method, headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
   body: body ? JSON.stringify(body) : undefined,
 });
@@ -29,7 +29,7 @@ async function institution() {
   const e = { DB: makeDb(), SESSION_SECRET: 'test-secret' };
   let res = await handleApi(req('/api/organisations', 'POST', {
     name: 'Federal Polytechnic, Ukana', type: 'institution',
-    admin: { name: 'Admin', email: 'admin@example.com', password: 'secret-pass' },
+    admin: { name: 'Admin', email: 'admin@example.edu.ng', password: 'secret-pass' },
   }), e);
   assert.equal(res.status, 201);
   const admin = cookieOf(res);
@@ -100,7 +100,7 @@ test('three ways: card scan + manual bypass with preset reasons, duplicate guard
     { sessionId, qrPayload: JSON.stringify({ attendix: 'member', organisationId: 'other-org', memberId: ibrahim }), reasonPreset: 'No device / phone' }, admin), e);
   assert.equal(res.status, 403);
   res = await handleApi(req('/api/attendance/manual-scan', 'POST',
-    { sessionId, qrPayload: 'https://example.com', reasonPreset: 'No device / phone' }, admin), e);
+    { sessionId, qrPayload: 'https://example.edu.ng', reasonPreset: 'No device / phone' }, admin), e);
   assert.equal(res.status, 400);
 
   // Way 3: lecturer manual bypass selecting the student, injury reason.
@@ -126,7 +126,7 @@ test('company: manager card scan + manual clock bypass with presets', async () =
   const e = { DB: makeDb(), SESSION_SECRET: 'test-secret' };
   let res = await handleApi(req('/api/organisations', 'POST', {
     name: 'Example Ministry', type: 'company',
-    admin: { name: 'Admin', email: 'admin@example.com', password: 'secret-pass' },
+    admin: { name: 'Admin', email: 'admin@example.edu.ng', password: 'secret-pass' },
   }), e);
   const admin = cookieOf(res); const org = (await res.clone().json()).organisation;
   res = await handleApi(req('/api/teams', 'POST', { name: 'Registry Unit', shiftStart: '08:00' }, admin), e);
@@ -202,7 +202,7 @@ test('analysis: company team/unit + pure buildAnalysis advice', async () => {
   const e = { DB: makeDb(), SESSION_SECRET: 'test-secret' };
   let res = await handleApi(req('/api/organisations', 'POST', {
     name: 'Example Ministry', type: 'company',
-    admin: { name: 'Admin', email: 'admin@example.com', password: 'secret-pass' },
+    admin: { name: 'Admin', email: 'admin@example.edu.ng', password: 'secret-pass' },
   }), e);
   const admin = cookieOf(res);
   res = await handleApi(req('/api/departments', 'POST', { name: 'Registry', kind: 'unit' }, admin), e);

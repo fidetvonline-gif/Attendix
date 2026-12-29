@@ -26,7 +26,9 @@ const qs = (params: Record<string, string | undefined>) => {
 
 export const api = {
   health: () => request<{ ok: boolean }>('/health'),
-  createOrganisation: (body: unknown) => post<{ organisation: Organisation; user: StaffUser }>('/organisations', body),
+  createOrganisation: (body: unknown) => post<{ organisation: Organisation; user: StaffUser; emailVerification?: { required: boolean; email: string; delivery: string; provider: string | null; expiresMinutes: number } }>('/organisations', body),
+  verifyEmail: (email: string, code: string, token?: string) => post<{ ok: boolean; alreadyVerified?: boolean }>('/auth/verify-email', { email, code, token }),
+  resendVerification: (email: string) => post<{ ok: boolean; delivery: string; provider?: string | null; expiresMinutes?: number }>('/auth/resend-verification', { email }),
   login: (email: string, password: string, organisationId?: string) => post<{ user: StaffUser; organisation: Organisation }>('/auth/login', { email, password, organisationId }),
   logout: () => post<{ ok: boolean }>('/auth/logout'),
   changePassword: (currentPassword: string, newPassword: string) => post<{ ok: boolean }>('/auth/change-password', { currentPassword, newPassword }),

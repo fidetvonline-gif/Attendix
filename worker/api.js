@@ -16,6 +16,11 @@ import { verifyRegistration, verifyAssertion } from './lib/webauthn.js';
 import {
   validateCourseRows, existingCourseCodes, MAX_BULK_COURSE_ROWS,
 } from './lib/course-import.js';
+import {
+  isEduNgEmail, generateVerificationCode, generateVerificationToken, sendVerificationEmail,
+  VERIFICATION_TTL_MINUTES, VERIFICATION_MAX_ATTEMPTS,
+  VERIFICATION_RESEND_COOLDOWN_SECONDS,
+} from './lib/email.js';
 
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), {
@@ -75,6 +80,10 @@ export async function handleApi(request, env) {
       const name = String(body.name || profile?.institutionName || '').trim();
       if (!name || !['institution', 'company'].includes(type)) return fail(400, 'name and type (institution|company) required');
       if (!admin?.name || !admin?.email || !admin?.password) return fail(400, 'admin name, email and password required');
+      const adminEmail = String(admin.email).trim().toLowerCase();
+      if (type === 'institution' && !isEduNgEmail(adminEmail)) {
+        return fail(400, 'Institution sign-up requires your institution email address ending in .edu.ng (for example admin@yourinstitution.edu.ng). Personal emails such as Gmail cannot register an institution.');
+      }
       let profileLinked = false;
       if (profile) {
         const existing = await orgByProfile(db, profile.regulator, profile.code);
@@ -89,19 +98,30 @@ export async function handleApi(request, env) {
       const adminId = randomId();
       const inviteCode = makeInviteCode(name);
       const insertUser = db.prepare('INSERT INTO users (id,organisation_id,name,email,password_hash,role) VALUES (?,?,?,?,?,?)')
-        .bind(adminId, orgId, admin.name, admin.email.toLowerCase(), await hashPassword(admin.password), 'admin');
+        .bind(adminId, orgId, admin.name, adminEmail, await hashPassword(admin.password), 'admin');
+      // Institution accounts start unverified (migration 0006); existing
+      // organisations are grandfathered verified by the column default.
+      // Pre-migration the insert falls back and verification is reported
+      // as pending_migration instead of locking the admin out.
+      let verificationMigrated = true;
+      const orgInsert = (withVerification) => profileLinked
+        ? db.prepare(`INSERT INTO organisations (id,name,type,latitude,longitude,radius_m,invite_code,
+            profile_code,profile_regulator,institution_type,institution_state,institution_ownership${withVerification ? ',email_verified,institution_email' : ''})
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?${withVerification ? ',?,?' : ''})`)
+          .bind(orgId, name, type, latitude ?? null, longitude ?? null, radiusM ?? DEFAULT_RADIUS_M, inviteCode,
+            profile.code, profile.regulator, profile.institutionType, profile.institutionState, profile.institutionOwnership,
+            ...(withVerification ? [type === 'institution' ? 0 : 1, type === 'institution' ? adminEmail : null] : []))
+        : db.prepare(`INSERT INTO organisations (id,name,type,latitude,longitude,radius_m,invite_code${withVerification ? ',email_verified,institution_email' : ''}) VALUES (?,?,?,?,?,?,?${withVerification ? ',?,?' : ''})`)
+          .bind(orgId, name, type, latitude ?? null, longitude ?? null, radiusM ?? DEFAULT_RADIUS_M, inviteCode,
+            ...(withVerification ? [type === 'institution' ? 0 : 1, type === 'institution' ? adminEmail : null] : []));
       try {
-        await db.batch([
-          profileLinked
-            ? db.prepare(`INSERT INTO organisations (id,name,type,latitude,longitude,radius_m,invite_code,
-                profile_code,profile_regulator,institution_type,institution_state,institution_ownership)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
-              .bind(orgId, name, type, latitude ?? null, longitude ?? null, radiusM ?? DEFAULT_RADIUS_M, inviteCode,
-                profile.code, profile.regulator, profile.institutionType, profile.institutionState, profile.institutionOwnership)
-            : db.prepare('INSERT INTO organisations (id,name,type,latitude,longitude,radius_m,invite_code) VALUES (?,?,?,?,?,?,?)')
-              .bind(orgId, name, type, latitude ?? null, longitude ?? null, radiusM ?? DEFAULT_RADIUS_M, inviteCode),
-          insertUser,
-        ]);
+        try {
+          await db.batch([orgInsert(true), insertUser]);
+        } catch (err) {
+          if (!/no such column|has no column/i.test(err.message ?? '')) throw err;
+          verificationMigrated = false;
+          await db.batch([orgInsert(false), insertUser]);
+        }
       } catch (err) {
         if (/unique|constraint/i.test(err.message ?? '')) {
           return fail(409, 'This institution profile code already has an Attendix account. Sign in as its admin — duplicate institution accounts are not created.');
@@ -109,17 +129,33 @@ export async function handleApi(request, env) {
         throw err;
       }
       await audit('organisation.created', 'organisation', orgId,
-        { name, type, inviteCode, adminName: admin.name, adminEmail: admin.email.toLowerCase(),
+        { name, type, inviteCode, adminName: admin.name, adminEmail,
           profileCode: profile?.code ?? null, profileRegulator: profile?.regulator ?? null, profileLinked },
         { organisationId: orgId, actorId: adminId });
+      const organisation = { id: orgId, name, type, invite_code: inviteCode,
+        profile_code: profileLinked ? profile.code : null,
+        profile_regulator: profileLinked ? profile.regulator : null,
+        institution_type: profile?.institutionType ?? null,
+        institution_state: profile?.institutionState ?? null,
+        email_verified: type === 'institution' && verificationMigrated ? 0 : 1,
+        institution_email: type === 'institution' ? adminEmail : null };
+      if (type === 'institution' && verificationMigrated) {
+        // Pending verification: send the 6-digit code, no session yet.
+        // Sign-in stays blocked until the .edu.ng email is verified.
+        const sent = await issueVerificationCode(db, env, audit,
+          { orgId, userId: adminId, email: adminEmail, organisationName: name, origin: url.origin });
+        return json({ organisation, user: { id: adminId, name: admin.name, role: 'admin' },
+          profileLinked: profile ? profileLinked : undefined,
+          emailVerification: { required: true, email: adminEmail, delivery: sent.delivery,
+            provider: sent.provider, expiresMinutes: VERIFICATION_TTL_MINUTES } }, 201);
+      }
       const token = await signSession({ sub: adminId, organisationId: orgId, role: 'admin', name: admin.name }, env.SESSION_SECRET);
-      return json({ organisation: { id: orgId, name, type, invite_code: inviteCode,
-          profile_code: profileLinked ? profile.code : null,
-          profile_regulator: profileLinked ? profile.regulator : null,
-          institution_type: profile?.institutionType ?? null,
-          institution_state: profile?.institutionState ?? null },
+      return json({ organisation,
         user: { id: adminId, name: admin.name, role: 'admin' },
-        profileLinked: profile ? profileLinked : undefined },
+        profileLinked: profile ? profileLinked : undefined,
+        ...(type === 'institution'
+          ? { emailVerification: { required: false, email: adminEmail, delivery: 'pending_migration', provider: null, expiresMinutes: VERIFICATION_TTL_MINUTES } }
+          : {}) },
         201, { 'set-cookie': sessionCookie(token) });
     }
 
@@ -160,6 +196,74 @@ export async function handleApi(request, env) {
         organisation: { id: org.id, name: org.name, type: org.type, invite_code: org.invite_code } });
     }
 
+    // ---------- institution email verification ----------
+    if (path === 'auth/verify-email' && method === 'POST') {
+      const email = String(body.email ?? '').trim().toLowerCase();
+      const code = String(body.code ?? '').trim();
+      const token = String(body.token ?? '').trim();
+      if (!email || (!/^\d{6}$/.test(code) && !token)) return fail(400, 'Enter your institution email and the 6-digit verification code, or open the verification link from the email.');
+      const user = await db.prepare('SELECT * FROM users WHERE email=?').bind(email).first();
+      const org = user ? await orgById(db, user.organisation_id) : null;
+      if (!user || !org || org.type !== 'institution') return fail(400, 'No pending institution verification for that email.');
+      if (org.email_verified) return json({ ok: true, alreadyVerified: true });
+      let row;
+      try {
+        row = await db.prepare(`SELECT * FROM email_verifications
+          WHERE organisation_id=? AND email=? AND consumed_at IS NULL ORDER BY created_at DESC, rowid DESC LIMIT 1`)
+          .bind(org.id, email).first();
+      } catch { return fail(503, 'Email verification is not available yet — database migration 0006 must be applied first.'); }
+      if (!row) return fail(400, 'No verification code is pending. Request a new code.');
+      if (new Date(row.expires_at).getTime() < Date.now()) {
+        await audit('organisation.email_verification_failed', 'organisation', org.id,
+          { email, reason: 'expired' }, { organisationId: org.id, actorId: user.id });
+        return fail(400, 'That code has expired. Request a new code.');
+      }
+      if (row.attempts >= VERIFICATION_MAX_ATTEMPTS) {
+        return fail(429, 'Too many incorrect attempts. Request a new code.');
+      }
+      const expected = token
+        ? await verificationCodeHash(env, org.id, email, token)
+        : await verificationCodeHash(env, org.id, email, code);
+      const stored = token ? row.token_hash : row.code_hash;
+      if (!stored || expected !== stored) {
+        await db.prepare('UPDATE email_verifications SET attempts=attempts+1 WHERE id=?').bind(row.id).run();
+        await audit('organisation.email_verification_failed', 'organisation', org.id,
+          { email, reason: token ? 'incorrect_link' : 'incorrect_code', attempts: row.attempts + 1 },
+          { organisationId: org.id, actorId: user.id });
+        return fail(400, token ? 'That verification link is invalid or already used. Request a new code.' : 'Incorrect verification code. Check the code sent to your institution email and try again.');
+      }
+      await db.batch([
+        db.prepare('UPDATE organisations SET email_verified=1 WHERE id=?').bind(org.id),
+        db.prepare("UPDATE email_verifications SET consumed_at=datetime('now') WHERE id=?").bind(row.id),
+      ]);
+      await audit('organisation.email_verified', 'organisation', org.id,
+        { email, institutionName: org.name }, { organisationId: org.id, actorId: user.id });
+      return json({ ok: true, organisation: { id: org.id, name: org.name, type: org.type } });
+    }
+    if (path === 'auth/resend-verification' && method === 'POST') {
+      const email = String(body.email ?? '').trim().toLowerCase();
+      if (!email) return fail(400, 'Enter your institution email address.');
+      const user = await db.prepare('SELECT * FROM users WHERE email=?').bind(email).first();
+      const org = user ? await orgById(db, user.organisation_id) : null;
+      // Generic response for unknown/verified emails: no account probing.
+      if (!user || !org || org.type !== 'institution' || org.email_verified) {
+        return json({ ok: true, delivery: 'not_required' });
+      }
+      let last;
+      try {
+        last = await db.prepare(`SELECT * FROM email_verifications
+          WHERE organisation_id=? AND email=? ORDER BY created_at DESC, rowid DESC LIMIT 1`)
+          .bind(org.id, email).first();
+      } catch { return fail(503, 'Email verification is not available yet — database migration 0006 must be applied first.'); }
+      if (last && Date.now() - new Date(last.last_sent_at).getTime() < VERIFICATION_RESEND_COOLDOWN_SECONDS * 1000) {
+        return fail(429, `Please wait ${VERIFICATION_RESEND_COOLDOWN_SECONDS} seconds before requesting another code.`);
+      }
+      const sent = await issueVerificationCode(db, env, audit,
+        { orgId: org.id, userId: user.id, email, organisationName: org.name, origin: url.origin });
+      return json({ ok: true, delivery: sent.delivery, provider: sent.provider,
+        expiresMinutes: VERIFICATION_TTL_MINUTES });
+    }
+
     // ---------- auth ----------
     if (path === 'auth/login' && method === 'POST') {
       const { email, password, organisationId } = body;
@@ -174,6 +278,13 @@ export async function handleApi(request, env) {
         return fail(401, 'Invalid email or password');
       }
       const org = await orgById(db, user.organisation_id);
+      if (org?.type === 'institution' && org.email_verified === 0) {
+        await audit('auth.login_blocked_unverified', 'user', user.id,
+          { email: email.toLowerCase(), name: user.name },
+          { organisationId: user.organisation_id, actorId: user.id });
+        return json({ error: 'Verify your institution email first. Enter the 6-digit code sent to your .edu.ng email address, then sign in.',
+          code: 'email_not_verified', email: email.toLowerCase() }, 403);
+      }
       await audit('auth.login', 'user', user.id,
         { email: email.toLowerCase(), name: user.name, role: user.role },
         { organisationId: user.organisation_id, actorId: user.id });
@@ -1623,19 +1734,48 @@ export async function handleApi(request, env) {
   }
 }
 
+async function verificationCodeHash(env, orgId, email, code) {
+  return sha256Hex(`${orgId}:${email}:${code}:${env.SESSION_SECRET}`);
+}
+/** Create + send a fresh 6-digit code. Code itself is never stored/logged. */
+async function issueVerificationCode(db, env, audit, { orgId, userId, email, organisationName, origin }) {
+  const code = generateVerificationCode();
+  const token = generateVerificationToken();
+  const now = new Date();
+  const expires = new Date(now.getTime() + VERIFICATION_TTL_MINUTES * 60000);
+  await db.prepare(`INSERT INTO email_verifications
+      (id,organisation_id,user_id,email,code_hash,token_hash,expires_at,attempts,last_sent_at)
+      VALUES (?,?,?,?,?,?,?,0,?)`)
+    .bind(randomId(), orgId, userId, email,
+      await verificationCodeHash(env, orgId, email, code),
+      await verificationCodeHash(env, orgId, email, token),
+      expires.toISOString(), now.toISOString()).run();
+  const base = String(env.APP_URL || origin || 'https://attendixv2.fidetv.online').replace(/\/$/, '');
+  const verifyUrl = `${base}/verify-email?email=${encodeURIComponent(email)}&token=${encodeURIComponent(token)}`;
+  const sent = await sendVerificationEmail(env, { to: email, code, organisationName, verifyUrl });
+  await audit('organisation.email_verification_sent', 'organisation', orgId,
+    { email, delivery: sent.delivery, provider: sent.provider },
+    { organisationId: orgId, actorId: userId });
+  return sent;
+}
 function makeInviteCode(name) {
   const prefix = String(name || 'ATT').replace(/[^a-z0-9]/gi, '').slice(0, 4).toUpperCase() || 'ATT';
   const suffix = b64url(crypto.getRandomValues(new Uint8Array(4))).replace(/[^a-z0-9]/gi, '').slice(0, 5).toUpperCase();
   return `${prefix}-${suffix}`;
 }
 const ORG_COLUMNS = 'id,name,type,radius_m,invite_code,latitude,longitude';
-const ORG_PROFILE_COLUMNS = `${ORG_COLUMNS},profile_code,profile_regulator,institution_type,institution_state,institution_ownership`;
+const ORG_PROFILE_COLUMNS = `${ORG_COLUMNS},profile_code,profile_regulator,institution_type,institution_state,institution_ownership,email_verified,institution_email`;
 async function orgSelect(db, where, ...params) {
   try {
     return await db.prepare(`SELECT ${ORG_PROFILE_COLUMNS} FROM organisations WHERE ${where}`).bind(...params).first();
   } catch {
-    // Migration 0004 not applied yet: profile fields simply absent.
-    return db.prepare(`SELECT ${ORG_COLUMNS} FROM organisations WHERE ${where}`).bind(...params).first();
+    try {
+      // Migration 0006 not applied yet: verification fields absent.
+      return await db.prepare(`SELECT ${ORG_COLUMNS},profile_code,profile_regulator,institution_type,institution_state,institution_ownership FROM organisations WHERE ${where}`).bind(...params).first();
+    } catch {
+      // Migration 0004 not applied yet: profile fields simply absent.
+      return db.prepare(`SELECT ${ORG_COLUMNS} FROM organisations WHERE ${where}`).bind(...params).first();
+    }
   }
 }
 async function orgByInvite(db, code) {
@@ -1647,12 +1787,18 @@ async function orgById(db, id) {
 }
 /** Organisation holding a profile code, null if none, 'unmigrated' if 0004 pending. */
 async function orgByProfile(db, regulator, code) {
+  const where = 'profile_regulator=? AND lower(profile_code)=?';
+  const params = [regulator, String(code).trim().toLowerCase()];
   try {
-    return await db.prepare(`SELECT ${ORG_PROFILE_COLUMNS} FROM organisations
-      WHERE profile_regulator=? AND lower(profile_code)=?`)
-      .bind(regulator, String(code).trim().toLowerCase()).first() ?? null;
+    return await db.prepare(`SELECT ${ORG_PROFILE_COLUMNS} FROM organisations WHERE ${where}`)
+      .bind(...params).first() ?? null;
   } catch {
-    return 'unmigrated';
+    try {
+      return await db.prepare(`SELECT ${ORG_COLUMNS},profile_code,profile_regulator,institution_type,institution_state,institution_ownership FROM organisations WHERE ${where}`)
+        .bind(...params).first() ?? null;
+    } catch {
+      return 'unmigrated';
+    }
   }
 }
 /** Validate institution profile fields from a setup/link request body. */

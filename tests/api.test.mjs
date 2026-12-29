@@ -24,7 +24,7 @@ function makeDb() {
 }
 
 const env = () => ({ DB: makeDb(), SESSION_SECRET: 'test-secret' });
-const req = (path, method = 'GET', body, cookie) => new Request(`https://attendix.example.com${path}`, {
+const req = (path, method = 'GET', body, cookie) => new Request(`https://attendix.example.edu.ng${path}`, {
   method,
   headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
   body: body ? JSON.stringify(body) : undefined,
@@ -37,7 +37,7 @@ before(async () => {
   e = env();
   const res = await handleApi(req('/api/organisations', 'POST', {
     name: 'Federal Polytechnic Ukana', type: 'institution',
-    admin: { name: 'Admin', email: 'admin@example.com', password: 'secret-pass' },
+    admin: { name: 'Admin', email: 'admin@example.edu.ng', password: 'secret-pass' },
   }), e);
   assert.equal(res.status, 201);
   adminCookie = cookieOf(res);
@@ -49,7 +49,7 @@ test('health + auth me + wrong login rejected', async () => {
   const me = await (await handleApi(req('/api/auth/me', 'GET', null, adminCookie), e)).json();
   assert.equal(me.organisation.type, 'institution');
   const bad = await handleApi(req('/api/auth/login', 'POST',
-    { email: 'admin@example.com', password: 'wrong' }), e);
+    { email: 'admin@example.edu.ng', password: 'wrong' }), e);
   assert.equal(bad.status, 401);
   const unauth = await handleApi(req('/api/members'), e);
   assert.equal(unauth.status, 401);
@@ -104,7 +104,7 @@ test('company flow: team, shift assignment, clock in/out', async () => {
   const e2 = env();
   let res = await handleApi(req('/api/organisations', 'POST', {
     name: 'Example Parastatal', type: 'company',
-    admin: { name: 'HR', email: 'hr@example.com', password: 'secret-pass' },
+    admin: { name: 'HR', email: 'hr@example.edu.ng', password: 'secret-pass' },
   }), e2);
   const cookie = cookieOf(res);
   res = await handleApi(req('/api/teams', 'POST',

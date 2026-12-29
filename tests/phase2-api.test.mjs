@@ -17,7 +17,7 @@ function makeDb() {
   });
   return { prepare: (sql) => wrap(sql), batch: async (stmts) => { for (const s of stmts) sqlite.prepare(s._sql).run(...s._params); } };
 }
-const req = (path, method = 'GET', body, cookie) => new Request(`https://attendix.example.com${path}`, {
+const req = (path, method = 'GET', body, cookie) => new Request(`https://attendix.example.edu.ng${path}`, {
   method, headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
   body: body ? JSON.stringify(body) : undefined,
 });
@@ -28,7 +28,7 @@ before(async () => {
   e = { DB: makeDb(), SESSION_SECRET: 'test-secret' };
   const res = await handleApi(req('/api/organisations', 'POST', {
     name: 'Federal Polytechnic Ukana', type: 'institution',
-    admin: { name: 'Admin', email: 'admin@example.com', password: 'secret-pass' },
+    admin: { name: 'Admin', email: 'admin@example.edu.ng', password: 'secret-pass' },
   }), e);
   assert.equal(res.status, 201);
   adminCookie = cookieOf(res);
@@ -61,9 +61,9 @@ test('public invite lookup, course list and student self-registration', async ()
 
 test('staff accounts, dashboard, sessions list/board, history filters, reports', async () => {
   let res = await handleApi(req('/api/users', 'POST',
-    { name: 'Lecturer One', email: 'lecturer@example.com', password: 'secret-pass', role: 'lecturer' }, adminCookie), e);
+    { name: 'Lecturer One', email: 'lecturer@example.edu.ng', password: 'secret-pass', role: 'lecturer' }, adminCookie), e);
   assert.equal(res.status, 201);
-  res = await handleApi(req('/api/auth/login', 'POST', { email: 'lecturer@example.com', password: 'secret-pass' }), e);
+  res = await handleApi(req('/api/auth/login', 'POST', { email: 'lecturer@example.edu.ng', password: 'secret-pass' }), e);
   assert.equal(res.status, 200);
   const lecturerCookie = cookieOf(res);
 
@@ -96,7 +96,7 @@ test('company public registration, monthly payroll summary and member maintenanc
   const e2 = { DB: makeDb(), SESSION_SECRET: 'test-secret' };
   let res = await handleApi(req('/api/organisations', 'POST', {
     name: 'Example Parastatal', type: 'company',
-    admin: { name: 'HR', email: 'hr@example.com', password: 'secret-pass' },
+    admin: { name: 'HR', email: 'hr@example.edu.ng', password: 'secret-pass' },
   }), e2);
   const cookie = cookieOf(res); const orgInvite = (await res.json()).organisation.invite_code;
   res = await handleApi(req('/api/teams', 'POST', { name: 'Registry', shiftStart: '00:00', graceMinutes: 100000, latitude: 5, longitude: 7 }, cookie), e2);

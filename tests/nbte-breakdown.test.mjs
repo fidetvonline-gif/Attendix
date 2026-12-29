@@ -56,7 +56,7 @@ function makeDb() {
   });
   return { prepare: (sql) => wrap(sql), batch: async (stmts) => { for (const s of stmts) sqlite.prepare(s._sql).run(...s._params); } };
 }
-const req = (path, method = 'GET', body, cookie) => new Request(`https://attendix.example.com${path}`, {
+const req = (path, method = 'GET', body, cookie) => new Request(`https://attendix.example.edu.ng${path}`, {
   method, headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
   body: body ? JSON.stringify(body) : undefined,
 });
@@ -66,7 +66,7 @@ test('course add from NBTE breakdown find-or-creates department, stores code+uni
   let res = await handleApi(req('/api/organisations', 'POST', {
     name: 'Federal Polytechnic Ukana', type: 'institution',
     profileCode: '100253', profileRegulator: 'NBTE',
-    admin: { name: 'Admin', email: 'admin@example.com', password: 'secret-pass' },
+    admin: { name: 'Admin', email: 'admin@example.edu.ng', password: 'secret-pass' },
   }), e);
   assert.equal(res.status, 201);
   const admin = res.headers.get('set-cookie')?.split(';')[0];

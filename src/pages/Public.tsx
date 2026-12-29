@@ -32,10 +32,11 @@ export function Home() {
         </p>
         <div className="mt-6 flex flex-wrap items-center gap-3">
           {user ? <Link className={btnPrimary} to="/app">Open {organisation?.name ?? 'dashboard'}</Link>
-            : <><Link className={btnPrimary} to="/register?type=institution">Student registration</Link>
+            : <><Link className={btnPrimary} to="/setup?type=institution"><GraduationCap className="h-4 w-4" /> Register your institution</Link>
+              <Link className={btnSecondary} to="/register?type=institution">Student registration</Link>
               <Link className={btnSecondary} to="/check-in">Student check-in</Link></>}
         </div>
-        {!user && <p className="mt-4 text-sm text-ink-secondary">Institution or company? <Link className="font-semibold text-brand hover:text-brand-hover" to="/setup">Set up your organisation</Link> · <Link className="font-semibold text-brand hover:text-brand-hover" to="/login">Staff sign in</Link></p>}
+        {!user && <p className="mt-4 text-sm text-ink-secondary">Company or parastatal? <Link className="font-semibold text-brand hover:text-brand-hover" to="/setup?type=company">Register your organisation</Link> · <Link className="font-semibold text-brand hover:text-brand-hover" to="/login">Staff sign in</Link></p>}
       </section>
       <section className="grid gap-4 md:grid-cols-2">
         <Card title="For institutions" subtitle="Polytechnics, universities, schools and training centres">
@@ -47,10 +48,12 @@ export function Home() {
             <li>• Live board, flag review, attendance percentage and CSV reports</li>
           </ul>
           <div className="mt-5 flex flex-wrap gap-2">
-            <Link className={btnPrimary} to="/register?type=institution"><UserPlus className="h-4 w-4" /> Student registration</Link>
+            <Link className={btnPrimary} to="/setup?type=institution"><GraduationCap className="h-4 w-4" /> Institution sign-up</Link>
+            <Link className={btnSecondary} to="/register?type=institution"><UserPlus className="h-4 w-4" /> Student registration</Link>
             <Link className={btnSecondary} to="/check-in"><ScanLine className="h-4 w-4" /> Student check-in</Link>
             <Link className={btnSecondary} to="/member/id"><IdCard className="h-4 w-4" /> Digital ID</Link>
           </div>
+          <p className="mt-3 text-xs text-ink-secondary">Institutions sign up by searching their name or entering their NBTE/NUC profile code, then verify their .edu.ng institution email.</p>
         </Card>
         <Card title="For companies & parastatals" subtitle="Private sector, government agencies, churches and establishments">
           <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-md bg-canvas"><Building2 className="h-6 w-6 text-ink-secondary" /></span>
@@ -61,7 +64,8 @@ export function Home() {
             <li>• Monthly payroll-ready summary with CSV export</li>
           </ul>
           <div className="mt-5 flex flex-wrap gap-2">
-            <Link className={btnPrimary} to="/register?type=company"><UserPlus className="h-4 w-4" /> Staff registration</Link>
+            <Link className={btnPrimary} to="/setup?type=company"><Building2 className="h-4 w-4" /> Register your organisation</Link>
+            <Link className={btnSecondary} to="/register?type=company"><UserPlus className="h-4 w-4" /> Staff registration</Link>
             <Link className={btnSecondary} to="/check-in?type=staff"><ScanLine className="h-4 w-4" /> Staff check in / out</Link>
             <Link className={btnSecondary} to="/member/id"><IdCard className="h-4 w-4" /> Staff ID</Link>
           </div>
@@ -84,7 +88,8 @@ export function Home() {
 
 export function Setup() {
   const { setup } = useAuth(); const navigate = useNavigate();
-  const [type, setType] = useState<'institution' | 'company'>('institution');
+  const [params] = useSearchParams();
+  const [type, setType] = useState<'institution' | 'company'>(params.get('type') === 'company' ? 'company' : 'institution');
   const [form, setForm] = useState({ name: '', adminName: '', email: '', password: '', latitude: '', longitude: '' });
   const [error, setError] = useState<unknown>(null); const [busy, setBusy] = useState(false);
   // Institution profile-code flow: enter code -> institution name shows.
@@ -124,8 +129,11 @@ export function Setup() {
   };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (type === 'institution' && !institution) { setError(new Error('Enter your institution profile code and verify it first — your institution name will show before you proceed.')); return; }
+    if (type === 'institution' && !institution) { setError(new Error('Search by institution name or enter your profile code and verify it first — your institution name will show before you proceed.')); return; }
     if (type === 'institution' && alreadyRegistered) { setError(new Error('This institution already has an Attendix account. Sign in as its admin.')); return; }
+    if (type === 'institution' && !/^[^\s@]+@([a-z0-9-]+\.)+edu\.ng$/i.test(form.email.trim())) {
+      setError(new Error('Institution sign-up requires your institution email address ending in .edu.ng (for example admin@yourinstitution.edu.ng).')); return;
+    }
     setBusy(true); setError(null);
     try {
       const r = await setup({
@@ -139,6 +147,11 @@ export function Setup() {
         } : {}),
         admin: { name: form.adminName, email: form.email, password: form.password },
       });
+      if (r.emailVerification?.required) {
+        toast.success('Institution account created. Verify your .edu.ng email to continue.');
+        navigate(`/verify-email?email=${encodeURIComponent(r.emailVerification.email)}&delivery=${encodeURIComponent(r.emailVerification.delivery)}`);
+        return;
+      }
       toast.success(`Organisation created. Invite code: ${r.organisation.invite_code ?? ''}`);
       navigate('/app');
     } catch (err) { setError(err); } finally { setBusy(false); }
@@ -160,24 +173,11 @@ export function Setup() {
           <ErrorBox error={error} />
           {type === 'institution' ? <>
             <div>
-              <p className="text-sm font-black">1. Institution profile code</p>
-              <p className="mt-1 text-xs text-ink-secondary">Polytechnics and technical institutions: your NBTE register profile code (e.g. Federal Polytechnic, Ukana is 100253). Universities: search by name below and select your university — its code will fill in. One institution, one Attendix account; duplicates are not created.</p>
-              <div className="mt-3 flex gap-2">
-                <select className="rounded-xl border border-line px-2 text-sm font-bold" value={regulator}
-                  onChange={(e) => { setRegulator(e.target.value as 'NBTE' | 'NUC'); setInstitution(null); }}>
-                  <option value="NBTE">NBTE</option><option value="NUC">NUC</option>
-                </select>
-                <input className={inputCls} value={profileCode} placeholder={regulator === 'NBTE' ? 'NBTE profile code e.g. 100253' : 'University code (or search by name below)'}
-                  onChange={(e) => { setProfileCode(e.target.value); setInstitution(null); setAlreadyRegistered(false); }} />
-                <button type="button" className={btnPrimary} disabled={verifying || !instIndex.length} onClick={verifyByCode}>{verifying ? 'Checking…' : 'Verify'}</button>
-              </div>
-              {institution && <p className="mt-3 flex items-center gap-2 rounded-xl bg-brand-soft px-4 py-3 text-sm font-bold text-brand-hover">
-                <CheckCircle2 className="h-5 w-5 shrink-0" />
-                <span>{institution.n}<br /><span className="font-normal text-ink-secondary">{institution.t} · {institution.o}{institution.s ? ` · ${institution.s}` : ''} · {institution.regulator} profile code {profileCodeOf(institution)}{institution.c ? ` · ${institution.c} approved programmes` : ''}</span></span>
-              </p>}
+              <p className="text-sm font-black">1. Find your institution — search by name or profile code</p>
+              <p className="mt-1 text-xs text-ink-secondary">Search by institution name, or enter your NBTE/NUC profile code (e.g. Federal Polytechnic, Ukana is NBTE 100253). Selecting your institution fills in its profile code. One institution, one Attendix account; duplicates are not created.</p>
               <div className="mt-3">
-                <Field label="Don't know the code? Search by institution name">
-                  <input className={inputCls} value={searchQuery} placeholder="Search institution name…"
+                <Field label="Search by institution name">
+                  <input className={inputCls} value={searchQuery} placeholder="Type your institution name… e.g. Federal Polytechnic Ukana"
                     onChange={(e) => setSearchQuery(e.target.value)} />
                 </Field>
                 {searchQuery.trim().length >= 2 && <div className="mt-2 max-h-56 space-y-1 overflow-y-auto">
@@ -186,9 +186,23 @@ export function Setup() {
                       className="block w-full rounded-xl border border-line px-3 py-2 text-left text-sm hover:border-brand hover:bg-brand-soft">
                       <strong>{inst.n}</strong><br />
                       <span className="text-ink-secondary">{inst.t} · {inst.o}{inst.s ? ` · ${inst.s}` : ''} · {inst.regulator} code {profileCodeOf(inst)}</span>
-                    </button>)) : <Empty text="No institution matches that search. Check the spelling." />}
+                    </button>)) : <Empty text="No institution matches that search. Check the spelling, or enter the profile code below." />}
                 </div>}
               </div>
+              <p className="mt-4 text-xs font-bold text-ink-secondary">OR ENTER PROFILE CODE</p>
+              <div className="mt-2 flex gap-2">
+                <select className="rounded-xl border border-line px-2 text-sm font-bold" value={regulator}
+                  onChange={(e) => { setRegulator(e.target.value as 'NBTE' | 'NUC'); setInstitution(null); }}>
+                  <option value="NBTE">NBTE</option><option value="NUC">NUC</option>
+                </select>
+                <input className={inputCls} value={profileCode} placeholder={regulator === 'NBTE' ? 'NBTE profile code e.g. 100253' : 'NUC university code'}
+                  onChange={(e) => { setProfileCode(e.target.value); setInstitution(null); setAlreadyRegistered(false); }} />
+                <button type="button" className={btnPrimary} disabled={verifying || !instIndex.length} onClick={verifyByCode}>{verifying ? 'Checking…' : 'Verify'}</button>
+              </div>
+              {institution && <p className="mt-3 flex items-center gap-2 rounded-xl bg-brand-soft px-4 py-3 text-sm font-bold text-brand-hover">
+                <CheckCircle2 className="h-5 w-5 shrink-0" />
+                <span>{institution.n}<br /><span className="font-normal text-ink-secondary">{institution.t} · {institution.o}{institution.s ? ` · ${institution.s}` : ''} · {institution.regulator} profile code {profileCodeOf(institution)}{institution.c ? ` · ${institution.c} approved programmes` : ''}</span></span>
+              </p>}
             </div>
             <p className="text-sm font-black">2. Admin account</p>
           </> : (
@@ -196,7 +210,12 @@ export function Setup() {
           )}
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Admin full name"><input required className={inputCls} value={form.adminName} onChange={(e) => set('adminName', e.target.value)} /></Field>
-            <Field label="Admin email"><input required type="email" className={inputCls} value={form.email} onChange={(e) => set('email', e.target.value)} /></Field>
+            <Field label={type === 'institution' ? 'Institution email (.edu.ng)' : 'Admin email'}>
+              <input required type="email" className={inputCls} value={form.email}
+                placeholder={type === 'institution' ? 'admin@yourinstitution.edu.ng' : 'admin@company.com'}
+                onChange={(e) => set('email', e.target.value)} />
+              {type === 'institution' && <span className="mt-1 block text-xs text-ink-secondary">Must end in .edu.ng. A 6-digit verification code will be sent to this email; sign-in opens after verification.</span>}
+            </Field>
           </div>
           <Field label="Admin password"><input required type="password" minLength={8} className={inputCls} value={form.password} onChange={(e) => set('password', e.target.value)} /></Field>
           <div className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
@@ -205,10 +224,80 @@ export function Setup() {
             <button type="button" className={btnSecondary} onClick={useMyLocation}><MapPin className="h-4 w-4" /> Use my location</button>
           </div>
           <p className="text-xs text-ink-secondary">Default geofence radius: <strong>300 metres</strong> (plus GPS accuracy tolerance).</p>
-          <button className={`${btnPrimary} w-full`} disabled={busy || (type === 'institution' && (!institution || alreadyRegistered))}>{busy ? 'Creating…' : type === 'institution' ? 'Create institution account and continue' : 'Create organisation and continue'}</button>
+          <button className={`${btnPrimary} w-full`} disabled={busy || (type === 'institution' && (!institution || alreadyRegistered))}>{busy ? 'Creating…' : type === 'institution' ? 'Create institution account and send verification code' : 'Create organisation and continue'}</button>
           {alreadyRegistered && <p className="text-center text-sm text-ink-secondary">Already set up? <Link className="font-bold text-brand-hover" to="/login">Staff sign in</Link></p>}
         </form>
       </Card>
+    </div>
+  );
+}
+
+export function VerifyEmail() {
+  const [params] = useSearchParams(); const navigate = useNavigate();
+  const [email, setEmail] = useState(params.get('email') ?? '');
+  const [code, setCode] = useState('');
+  const [delivery, setDelivery] = useState(params.get('delivery') ?? '');
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false); const [cooldown, setCooldown] = useState(0);
+  const linkToken = params.get('token') ?? '';
+  const [linkState, setLinkState] = useState<'idle' | 'working' | 'done' | 'failed'>(linkToken ? 'working' : 'idle');
+  useEffect(() => {
+    if (!linkToken || !email) return;
+    let cancelled = false;
+    api.verifyEmail(email.trim().toLowerCase(), '', linkToken)
+      .then(() => { if (!cancelled) { setLinkState('done'); toast.success('Institution email verified. Sign in to continue.'); } })
+      .catch((err) => { if (!cancelled) { setLinkState('failed'); setError(err); } });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkToken]);
+  useEffect(() => {
+    if (!cooldown) return;
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault(); setBusy(true); setError(null);
+    try {
+      await api.verifyEmail(email.trim().toLowerCase(), code.trim());
+      toast.success('Institution email verified. Sign in to continue.');
+      navigate('/login');
+    } catch (err) { setError(err); } finally { setBusy(false); }
+  };
+  const resend = async () => {
+    setBusy(true); setError(null);
+    try {
+      const r = await api.resendVerification(email.trim().toLowerCase());
+      setDelivery(r.delivery); setCooldown(60);
+      if (r.delivery === 'sent') toast.success('New verification code sent to your institution email.');
+      else if (r.delivery === 'not_required') toast.success('This email does not need verification. Sign in.');
+    } catch (err) { setError(err); } finally { setBusy(false); }
+  };
+  return (
+    <div className="mx-auto max-w-md space-y-5">
+      <div><h1 className="text-3xl font-black">Verify institution email</h1>
+        <p className="mt-1 text-ink-secondary">Enter the 6-digit code sent to your .edu.ng institution email, or open the verification link in that email. Both expire in 30 minutes. Once verified, sign in as admin.</p></div>
+      <Card><form onSubmit={submit} className="space-y-4">
+        <ErrorBox error={error} />
+        {linkState === 'working' && <p className="rounded-md border border-line bg-canvas px-4 py-3 text-sm text-ink-secondary">Verifying from your email link…</p>}
+        {linkState === 'done' && <p className="rounded-md border border-line bg-brand-soft px-4 py-3 text-sm font-bold text-brand-hover">Institution email verified. <Link className="underline" to="/login">Sign in as admin</Link></p>}
+        {linkState === 'failed' && <p className="rounded-md border border-line bg-canvas px-4 py-3 text-sm text-ink-secondary">That verification link did not work (expired or already used). Enter the 6-digit code from the email, or resend a new code and link below.</p>}
+        {delivery === 'not_configured' && <p className="rounded-md border border-line bg-canvas px-4 py-3 text-sm text-ink-secondary">
+          Email sending is not configured on this deployment yet, so no code could be delivered. Your account is created and pending verification — once email sending is configured, use Resend code below.
+        </p>}
+        {delivery === 'failed' && <p className="rounded-md border border-line bg-canvas px-4 py-3 text-sm text-ink-secondary">
+          The verification email could not be delivered. Check the address, then resend the code.
+        </p>}
+        <Field label="Institution email (.edu.ng)"><input required type="email" className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+        <Field label="6-digit verification code">
+          <input required inputMode="numeric" autoComplete="one-time-code" maxLength={6} className={`${inputCls} text-center text-2xl font-bold tracking-[0.4em]`}
+            value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000" />
+        </Field>
+        <button className={`${btnPrimary} w-full`} disabled={busy || code.length !== 6}>{busy ? 'Verifying…' : 'Verify email'}</button>
+        <button type="button" className={`${btnSecondary} w-full`} disabled={busy || cooldown > 0 || !email} onClick={resend}>
+          {cooldown > 0 ? `Resend code in ${cooldown}s` : 'Resend code'}
+        </button>
+        <p className="text-center text-sm text-ink-secondary">Already verified? <Link className="font-bold text-brand-hover" to="/login">Staff sign in</Link></p>
+      </form></Card>
     </div>
   );
 }
@@ -217,10 +306,14 @@ export function Login() {
   const { login } = useAuth(); const navigate = useNavigate();
   const [email, setEmail] = useState(''); const [password, setPassword] = useState('');
   const [error, setError] = useState<unknown>(null); const [busy, setBusy] = useState(false);
+  const [unverifiedEmail, setUnverifiedEmail] = useState('');
   const submit = async (e: FormEvent) => {
-    e.preventDefault(); setBusy(true); setError(null);
+    e.preventDefault(); setBusy(true); setError(null); setUnverifiedEmail('');
     try { await login(email, password); navigate('/app'); }
-    catch (err) { setError(err); } finally { setBusy(false); }
+    catch (err) {
+      setError(err);
+      if (err instanceof ApiError && err.data?.code === 'email_not_verified') setUnverifiedEmail(err.data.email ?? email);
+    } finally { setBusy(false); }
   };
   return (
     <div className="mx-auto max-w-md space-y-5">
@@ -230,6 +323,9 @@ export function Login() {
         <Field label="Email"><input required type="email" className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
         <Field label="Password"><input required type="password" className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
         <button className={`${btnPrimary} w-full`} disabled={busy}><LogIn className="h-4 w-4" />{busy ? 'Signing in…' : 'Sign in'}</button>
+        {unverifiedEmail && <p className="text-center text-sm text-ink-secondary">
+          <Link className="font-bold text-brand-hover" to={`/verify-email?email=${encodeURIComponent(unverifiedEmail)}`}>Enter verification code or resend it</Link>
+        </p>}
         <p className="text-center text-sm text-ink-secondary">New organisation? <Link className="font-bold text-brand-hover" to="/setup">Set it up</Link></p>
       </form></Card>
     </div>

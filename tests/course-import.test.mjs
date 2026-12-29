@@ -44,12 +44,12 @@ test('validation: normalisation, invalid fields, duplicates in file and existing
     { rowNumber: 4, course_code: 'COM 112', course_title: '' },
     { rowNumber: 5, course_code: 'COM 113', course_title: 'X', credit_units: '99' },
     { rowNumber: 6, course_code: 'COM 114', course_title: 'Y', level: 'ND3', semester: 'Third' },
-    { rowNumber: 7, course_code: 'MTH 111', course_title: 'Maths', lecturer_email: 'ghost@example.com' },
+    { rowNumber: 7, course_code: 'MTH 111', course_title: 'Maths', lecturer_email: 'ghost@example.edu.ng' },
     { rowNumber: 8, course_code: 'GNS 101', course_title: 'English' },
   ];
   const out = validateCourseRows(rows, {
     existingCodes: new Set(['GNS 101']),
-    lecturerEmails: new Set(['lecturer@example.com']),
+    lecturerEmails: new Set(['lecturer@example.edu.ng']),
     defaultDepartment: 'Computer Science',
   });
   assert.equal(out[0].status, 'ready');
@@ -84,7 +84,7 @@ function makeDb() {
   return { sqlite, prepare: (sql) => wrap(sql),
     batch: async (stmts) => { for (const s of stmts) sqlite.prepare(s._sql).run(...s._params); } };
 }
-const req = (path, method = 'GET', body, cookie) => new Request(`https://attendix.example.com${path}`, {
+const req = (path, method = 'GET', body, cookie) => new Request(`https://attendix.example.edu.ng${path}`, {
   method, headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
   body: body ? JSON.stringify(body) : undefined,
 });
@@ -95,7 +95,7 @@ test('bulk endpoint: create, skip duplicates, fail invalid, honour department co
   const e = { DB: db, SESSION_SECRET: 'test-secret' };
   let res = await handleApi(req('/api/organisations', 'POST', {
     name: 'Federal Polytechnic Ukana', type: 'institution',
-    admin: { name: 'Admin', email: 'admin@example.com', password: 'secret-pass' },
+    admin: { name: 'Admin', email: 'admin@example.edu.ng', password: 'secret-pass' },
   }), e);
   const cookie = cookieOf(res);
   res = await handleApi(req('/api/departments', 'POST', { name: 'Computer Science' }, cookie), e);
@@ -104,7 +104,7 @@ test('bulk endpoint: create, skip duplicates, fail invalid, honour department co
   await handleApi(req('/api/courses', 'POST', { courseName: 'COM 321 Web Development' }, cookie), e);
 
   const rows = [
-    { rowNumber: 2, course_code: 'COM 111', course_title: 'Introduction to Computing', credit_units: '3', level: 'ND1', semester: 'First', programme: 'ND Computer Science', session_year: '2026/2027', lecturer_email: 'admin@example.com' },
+    { rowNumber: 2, course_code: 'COM 111', course_title: 'Introduction to Computing', credit_units: '3', level: 'ND1', semester: 'First', programme: 'ND Computer Science', session_year: '2026/2027', lecturer_email: 'admin@example.edu.ng' },
     { rowNumber: 3, course_code: 'COM 321', course_title: 'Web Development' },
     { rowNumber: 4, course_code: 'COM 111', course_title: 'Duplicate in file' },
     { rowNumber: 5, course_code: '', course_title: 'No code' },
@@ -142,7 +142,7 @@ test('bulk endpoint: department scoping, role and organisation guards', async ()
   const e = { DB: db, SESSION_SECRET: 'test-secret' };
   let res = await handleApi(req('/api/organisations', 'POST', {
     name: 'Example Parastatal', type: 'company',
-    admin: { name: 'HR', email: 'hr@example.com', password: 'secret-pass' },
+    admin: { name: 'HR', email: 'hr@example.edu.ng', password: 'secret-pass' },
   }), e);
   const companyCookie = cookieOf(res);
   res = await handleApi(req('/api/courses/bulk', 'POST',
@@ -151,7 +151,7 @@ test('bulk endpoint: department scoping, role and organisation guards', async ()
 
   res = await handleApi(req('/api/organisations', 'POST', {
     name: 'Another Polytechnic', type: 'institution',
-    admin: { name: 'Admin', email: 'a@example.com', password: 'secret-pass' },
+    admin: { name: 'Admin', email: 'a@example.edu.ng', password: 'secret-pass' },
   }), e);
   const cookie = cookieOf(res);
   // No department selected and row has none -> clear error.

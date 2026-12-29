@@ -1657,6 +1657,10 @@ export function Reports() {
 const AUDIT_LABELS: Record<string, string> = {
   'organisation.created': 'Organisation created',
   'organisation.profile_linked': 'Institution profile linked',
+  'organisation.email_verification_sent': 'Institution email verification code sent',
+  'organisation.email_verified': 'Institution email verified',
+  'organisation.email_verification_failed': 'Institution email verification failed',
+  'auth.login_blocked_unverified': 'Sign-in blocked — email not verified',
   'auth.login': 'Staff signed in',
   'auth.login_failed': 'Failed sign-in attempt',
   'auth.logout': 'Staff signed out',

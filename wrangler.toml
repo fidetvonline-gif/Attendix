@@ -16,6 +16,10 @@ migrations_dir = "migrations"
 # Secrets are set with `wrangler pages secret put`, never committed:
 #   SESSION_SECRET   (required, long random string)
 #   GEMINI_API_KEY   (optional, Artificial Intelligence narrative layer)
+# Email verification (institution .edu.ng sign-up) needs ONE provider:
+#   EMAIL send_email binding (Cloudflare Email Service, onboarded domain)
+#   or RESEND_API_KEY secret + EMAIL_FROM variable (verified domain).
+# Optional: APP_URL (base URL for verification links; defaults to origin)
 # Optional plain variable:
 #   RP_ID            (WebAuthn relying-party domain; defaults to request host)
 [vars]

@@ -17,7 +17,7 @@ function makeDb() {
   });
   return { prepare: (sql) => wrap(sql), batch: async (stmts) => { for (const s of stmts) sqlite.prepare(s._sql).run(...s._params); } };
 }
-const req = (path, method = 'GET', body, cookie) => new Request(`https://attendix.example.com${path}`, {
+const req = (path, method = 'GET', body, cookie) => new Request(`https://attendix.example.edu.ng${path}`, {
   method, headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
   body: body ? JSON.stringify(body) : undefined,
 });
@@ -27,16 +27,16 @@ test('audit log records organisation, login, course, registration, session lifec
   const e = { DB: makeDb(), SESSION_SECRET: 'test-secret' };
   let res = await handleApi(req('/api/organisations', 'POST', {
     name: 'Federal Polytechnic Ukana', type: 'institution',
-    admin: { name: 'Admin Person', email: 'admin@example.com', password: 'secret-pass' },
+    admin: { name: 'Admin Person', email: 'admin@example.edu.ng', password: 'secret-pass' },
   }), e);
   assert.equal(res.status, 201);
   const adminCookie = cookieOf(res);
   const invite = (await res.json()).organisation.invite_code;
 
   // Failed then successful login.
-  res = await handleApi(req('/api/auth/login', 'POST', { email: 'admin@example.com', password: 'wrong-pass' }), e);
+  res = await handleApi(req('/api/auth/login', 'POST', { email: 'admin@example.edu.ng', password: 'wrong-pass' }), e);
   assert.equal(res.status, 401);
-  res = await handleApi(req('/api/auth/login', 'POST', { email: 'admin@example.com', password: 'secret-pass' }), e);
+  res = await handleApi(req('/api/auth/login', 'POST', { email: 'admin@example.edu.ng', password: 'secret-pass' }), e);
   assert.equal(res.status, 200);
 
   // Department + course create/update.
@@ -108,7 +108,7 @@ test('audit log records staff/member/team changes and deletions', async () => {
   const e = { DB: makeDb(), SESSION_SECRET: 'test-secret' };
   let res = await handleApi(req('/api/organisations', 'POST', {
     name: 'Example Parastatal', type: 'company',
-    admin: { name: 'HR Admin', email: 'hr@example.com', password: 'secret-pass' },
+    admin: { name: 'HR Admin', email: 'hr@example.edu.ng', password: 'secret-pass' },
   }), e);
   const cookie = cookieOf(res); await res.json();
 
@@ -117,7 +117,7 @@ test('audit log records staff/member/team changes and deletions', async () => {
   res = await handleApi(req(`/api/teams/${teamId}`, 'PATCH', { shiftStart: '08:30' }, cookie), e);
   assert.equal(res.status, 200);
   res = await handleApi(req('/api/users', 'POST',
-    { name: 'Manager One', email: 'manager@example.com', password: 'secret-pass', role: 'manager' }, cookie), e);
+    { name: 'Manager One', email: 'manager@example.edu.ng', password: 'secret-pass', role: 'manager' }, cookie), e);
   const userId = (await res.json()).id;
   res = await handleApi(req('/api/members', 'POST', { name: 'Staff One', externalId: 'STF-001', teamId }, cookie), e);
   const memberId = (await res.json()).id;

@@ -110,7 +110,7 @@ function makeDb() {
     batch: async (stmts) => { for (const s of stmts) sqlite.prepare(s._sql).run(...s._params); },
   };
 }
-const req = (path, method = 'GET', body, cookie) => new Request(`https://attendix.example.com${path}`, {
+const req = (path, method = 'GET', body, cookie) => new Request(`https://attendix.example.edu.ng${path}`, {
   method,
   headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
   body: body ? JSON.stringify(body) : undefined,
@@ -121,7 +121,7 @@ test('insights API: no duplicate rows on repeat GET, dismissal respected', async
   const env = { DB: db, SESSION_SECRET: 'test-secret' };
   let res = await handleApi(req('/api/organisations', 'POST', {
     name: 'Test Polytechnic', type: 'institution',
-    admin: { name: 'Admin', email: 'admin@example.com', password: 'secret-pass' },
+    admin: { name: 'Admin', email: 'admin@example.edu.ng', password: 'secret-pass' },
   }), env);
   const cookie = res.headers.get('set-cookie')?.split(';')[0];
   const orgId = (await res.json()).organisation.id;

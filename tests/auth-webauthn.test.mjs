@@ -43,8 +43,8 @@ test('CBOR decoder: map with int keys and byte strings', () => {
 });
 
 test('WebAuthn assertion verification (synthetic ES256 authenticator)', async () => {
-  const rpId = 'attendix.example.com';
-  const origin = 'https://attendix.example.com';
+  const rpId = 'attendix.example.edu.ng';
+  const origin = 'https://attendix.example.edu.ng';
   const challenge = b64url(crypto.getRandomValues(new Uint8Array(32)));
   const keyPair = await crypto.subtle.generateKey(
     { name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);

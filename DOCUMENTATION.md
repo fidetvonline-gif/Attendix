@@ -14,6 +14,22 @@ universities select by name from the NUC list and use its stable list id),
 the institution name shows for confirmation, and duplicates are refused
 server-side (unique profile code + regulator, migration 0004). Existing
 institution accounts link their profile code once from the dashboard.
+- Institution sign-up is visible on the homepage ("Register your
+  institution" / "Institution sign-up"). Institutions find themselves by
+  searching their name OR entering their NBTE/NUC profile code, and must
+  register with an institution email ending in `.edu.ng`. A 6-digit code
+  AND a single-use verification link (both expire in 30 minutes, hashed
+  storage, 5 attempts, 60-second resend cooldown) are sent to that email;
+  either completes verification, and sign-in is blocked until verified
+  (migration `0006_email_verification.sql`; existing organisations are
+  grandfathered verified). Company sign-up has no .edu.ng rule.
+  Email delivery needs one provider configured (never faked):
+  Cloudflare Email Service `EMAIL` send_email binding with an onboarded
+  sending domain (Workers Free delivers only to verified destination
+  addresses; arbitrary recipients need Workers Paid), or Resend via
+  `RESEND_API_KEY` + `EMAIL_FROM` secrets with a verified sending domain.
+  Until one is configured, sign-up reports `delivery: not_configured`.
+
 Student registers once — search school name, click the institution (invite
 code remains a secondary entry); if the institution has no Attendix account
 yet, registration says so clearly. Institutions come from the

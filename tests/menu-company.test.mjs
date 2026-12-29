@@ -18,7 +18,7 @@ function makeDb() {
   });
   return { prepare: (sql) => wrap(sql), batch: async (stmts) => { for (const s of stmts) sqlite.prepare(s._sql).run(...s._params); } };
 }
-const req = (path, method = 'GET', body, cookie) => new Request(`https://attendix.example.com${path}`, {
+const req = (path, method = 'GET', body, cookie) => new Request(`https://attendix.example.edu.ng${path}`, {
   method, headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
   body: body ? JSON.stringify(body) : undefined,
 });
@@ -28,7 +28,7 @@ async function company() {
   const e = { DB: makeDb(), SESSION_SECRET: 'test-secret' };
   let res = await handleApi(req('/api/organisations', 'POST', {
     name: 'Example Ministry', type: 'company',
-    admin: { name: 'Admin', email: 'admin@example.com', password: 'secret-pass' },
+    admin: { name: 'Admin', email: 'admin@example.edu.ng', password: 'secret-pass' },
   }), e);
   assert.equal(res.status, 201);
   const admin = cookieOf(res);
@@ -120,9 +120,9 @@ test('settings: change password, organisation update, department edit', async ()
   res = await handleApi(req('/api/auth/change-password', 'POST',
     { currentPassword: 'secret-pass', newPassword: 'new-secret-1' }, admin), e);
   assert.equal(res.status, 200);
-  res = await handleApi(req('/api/auth/login', 'POST', { email: 'admin@example.com', password: 'secret-pass' }), e);
+  res = await handleApi(req('/api/auth/login', 'POST', { email: 'admin@example.edu.ng', password: 'secret-pass' }), e);
   assert.equal(res.status, 401);
-  res = await handleApi(req('/api/auth/login', 'POST', { email: 'admin@example.com', password: 'new-secret-1' }), e);
+  res = await handleApi(req('/api/auth/login', 'POST', { email: 'admin@example.edu.ng', password: 'new-secret-1' }), e);
   assert.equal(res.status, 200);
 
   res = await handleApi(req('/api/organisation', 'PATCH', { name: 'Renamed Ministry', radiusM: 250 }, admin), e);

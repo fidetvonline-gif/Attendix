@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, ExternalLink, Fingerprint, LogOut, Menu, X }
 import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { Loading } from '@/components/common';
-import { CheckIn, Help, Home, Login, MemberId, Register, Setup } from './pages/Public';
+import { CheckIn, Help, Home, Login, MemberId, Register, Setup, VerifyEmail } from './pages/Public';
 const Methodology = lazy(() => import('./pages/Methodology').then((m) => ({ default: m.Methodology })));
 import { AnalysisPage, Audit, CompanyBoard, Courses, Dashboard, History, InsightsPage, Members, Reports, SessionLive, Sessions, Settings, staffNav, Structure, Teams } from './pages/Staff';
 
@@ -271,6 +271,7 @@ function AppContent() {
           <Route path="/" element={<Home />} />
           <Route path="/setup" element={<Setup />} />
           <Route path="/login" element={<Login />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
           <Route path="/register" element={<Register />} />
           <Route path="/check-in" element={<CheckIn />} />
           <Route path="/clock-in" element={<Navigate to="/check-in?type=staff" replace />} />

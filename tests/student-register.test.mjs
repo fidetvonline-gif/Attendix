@@ -16,7 +16,7 @@ function makeDb(migrations = ['0001_init.sql', '0002_invite_code.sql', '0003_nbt
   });
   return { prepare: (sql) => wrap(sql), batch: async (stmts) => { for (const s of stmts) sqlite.prepare(s._sql).run(...s._params); } };
 }
-const req = (path, method = 'GET', body, cookie) => new Request(`https://attendix.example.com${path}`, {
+const req = (path, method = 'GET', body, cookie) => new Request(`https://attendix.example.edu.ng${path}`, {
   method, headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
   body: body ? JSON.stringify(body) : undefined,
 });
@@ -29,7 +29,7 @@ before(async () => {
   const res = await handleApi(req('/api/organisations', 'POST', {
     name: 'Federal Polytechnic, Ukana', type: 'institution',
     profileCode: '100253', profileRegulator: 'NBTE', institutionName: 'Federal Polytechnic, Ukana',
-    admin: { name: 'Admin', email: 'admin@example.com', password: 'secret-pass' },
+    admin: { name: 'Admin', email: 'admin@example.edu.ng', password: 'secret-pass' },
   }), e);
   assert.equal(res.status, 201);
   adminCookie = cookieOf(res);
@@ -152,7 +152,7 @@ test('graceful before migration 0005: registration and course add still work', a
   const e2 = { DB: makeDb(['0001_init.sql', '0002_invite_code.sql', '0003_nbte_registration.sql', '0004_institution_profile.sql']), SESSION_SECRET: 'test-secret' };
   let res = await handleApi(req('/api/organisations', 'POST', {
     name: 'Example Polytechnic', type: 'institution',
-    admin: { name: 'Admin', email: 'a@example.com', password: 'secret-pass' },
+    admin: { name: 'Admin', email: 'a@example.edu.ng', password: 'secret-pass' },
   }), e2);
   const cookie = cookieOf(res); const code = (await res.json()).organisation.invite_code;
   res = await handleApi(req(`/api/public/organisations/${code}/register`, 'POST', {

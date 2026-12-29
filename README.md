@@ -29,6 +29,22 @@ Public/member screens (no staff account needed, organisation invite code):
   organisation per profile code + regulator is enforced server-side
   (migration 0004 unique index) — duplicates are refused. Existing
   institution accounts link their profile code once from the dashboard.
+- Institution sign-up is visible on the homepage ("Register your
+  institution" / "Institution sign-up"). Institutions find themselves by
+  searching their name OR entering their NBTE/NUC profile code, and must
+  register with an institution email ending in `.edu.ng`. A 6-digit code
+  AND a single-use verification link (both expire in 30 minutes, hashed
+  storage, 5 attempts, 60-second resend cooldown) are sent to that email;
+  either completes verification, and sign-in is blocked until verified
+  (migration `0006_email_verification.sql`; existing organisations are
+  grandfathered verified). Company sign-up has no .edu.ng rule.
+  Email delivery needs one provider configured (never faked):
+  Cloudflare Email Service `EMAIL` send_email binding with an onboarded
+  sending domain (Workers Free delivers only to verified destination
+  addresses; arbitrary recipients need Workers Paid), or Resend via
+  `RESEND_API_KEY` + `EMAIL_FROM` secrets with a verified sending domain.
+  Until one is configured, sign-up reports `delivery: not_configured`.
+
 - Student/staff self-registration, passkey enrolment, registration PDF.
   Student flow: search school name → click your institution (all 3,668 NBTE-register
   institutions plus NUC-approved universities, labelled by regulator) →
