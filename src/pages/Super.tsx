@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { Card, Empty, ErrorBox, Field, Loading, Stat, btnDanger, btnPrimary, btnSecondary, inputCls, useAsync } from '@/components/common';
+import { Avatar, OrgLogo, ProfilePictureUpload } from '@/components/profile-picture';
 
 const SUPER_NAV = [
   { to: '/super', label: 'Platform overview', icon: LayoutDashboard, end: true },
@@ -55,9 +56,12 @@ export function SuperShell({ children }: { children: ReactNode }) {
       </nav>
       <div className="border-t border-line p-4">
         {user && (
-          <div className="mb-3 min-w-0 px-1">
-            <p className="truncate text-sm font-bold text-ink">{user.name}</p>
-            <p className="truncate text-xs text-ink-secondary">Super Admin{user.email ? ` · ${user.email}` : ''}</p>
+          <div className="mb-3 flex min-w-0 items-center gap-2.5 px-1">
+            <Avatar name={user.name} src={user.avatar} size={40} />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold text-ink">{user.name}</p>
+              <p className="truncate text-xs text-ink-secondary">Super Admin{user.email ? ` · ${user.email}` : ''}</p>
+            </div>
           </div>
         )}
         <Link to="/" className="mb-1 flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-semibold text-ink-secondary hover:bg-canvas hover:text-ink">
@@ -221,7 +225,7 @@ export function SuperOrganisations() {
                 const st = orgStatus(o);
                 return (
                   <tr key={o.id} className="border-b border-line last:border-0">
-                    <td className="px-4 py-3"><p className="font-bold text-ink">{o.name}</p>
+                    <td className="px-4 py-3"><p className="flex items-center gap-2.5 font-bold text-ink"><OrgLogo name={o.name} src={o.logo} size={36} />{o.name}</p>
                       <p className="text-xs text-ink-secondary">{o.institution_email || o.invite_code}</p></td>
                     <td className="px-4 py-3 capitalize">{o.type}</td>
                     <td className="px-4 py-3">{o.profile_code ? `${o.profile_regulator} ${o.profile_code}` : '—'}</td>
@@ -375,7 +379,7 @@ export function SuperUsers() {
               {data.users.map((u: any) => (
                 <Fragment key={u.id}>
                   <tr className="border-b border-line last:border-0">
-                    <td className="px-4 py-3 font-bold text-ink">{u.name}</td>
+                    <td className="px-4 py-3 font-bold text-ink"><span className="flex items-center gap-2.5"><Avatar name={u.name} src={u.avatar} size={36} />{u.name}</span></td>
                     <td className="px-4 py-3">{u.email}</td>
                     <td className="px-4 py-3 capitalize">{u.role}</td>
                     <td className="px-4 py-3">{u.organisation_name} <span className="text-ink-secondary">({u.organisation_type})</span></td>
@@ -416,6 +420,10 @@ export function SuperUsers() {
                             onChange={(e) => setEditing({ ...editing, role: e.target.value })}>
                             <option value="admin">Admin</option><option value="lecturer">Lecturer</option><option value="manager">Manager</option>
                           </select></Field>
+                          <div className="sm:col-span-3">
+                            <ProfilePictureUpload name={u.name} src={u.avatar} label="Staff profile picture"
+                              onSave={async (image) => { await api.setProfilePicture('user', image, u.id); reload(); }} />
+                          </div>
                           <div className="flex gap-2 sm:col-span-3">
                             <button className={btnPrimary}>Save staff account</button>
                             <button type="button" className={btnSecondary} onClick={() => setEditing(null)}>Cancel</button>
@@ -513,7 +521,7 @@ export function SuperHealth() {
 }
 
 export function SuperSettings() {
-  const { user } = useAuth();
+  const { user, refresh } = useAuth();
   const [pw, setPw] = useState({ current: '', next: '', confirm: '' });
   const [busy, setBusy] = useState(false);
   const changePw = async (e: FormEvent) => {
@@ -532,6 +540,10 @@ export function SuperSettings() {
       <PageHead title="Super Admin settings" sub="Your platform account. Organisation settings are edited inside Manage organisation mode." />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Your account">
+          <div className="mb-5">
+            <ProfilePictureUpload name={user?.name} src={user?.avatar} label="Super Admin profile picture"
+              onSave={async (image) => { await api.setProfilePicture('self', image); await refresh(); }} />
+          </div>
           <dl className="space-y-2 text-sm">
             <div className="flex justify-between gap-3 border-b border-line pb-2"><dt className="text-ink-secondary">Name</dt><dd className="font-bold">{user?.name}</dd></div>
             <div className="flex justify-between gap-3 border-b border-line pb-2"><dt className="text-ink-secondary">Email</dt><dd className="font-bold">{user?.email}</dd></div>

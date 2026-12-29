@@ -22,6 +22,7 @@ import {
   VERIFICATION_TTL_MINUTES, VERIFICATION_MAX_ATTEMPTS,
   VERIFICATION_RESEND_COOLDOWN_SECONDS,
 } from './lib/email.js';
+import { validateProfileImage } from './lib/profile-image.js';
 
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), {
@@ -334,7 +335,8 @@ export async function handleApi(request, env) {
           const token = await signSession(
             { sub: superAdmin.id, organisationId: null, role: 'super_admin', name: superAdmin.name },
             env.SESSION_SECRET);
-          return json({ user: { id: superAdmin.id, name: superAdmin.name, email: superAdmin.email, role: 'super_admin' },
+          return json({ user: { id: superAdmin.id, name: superAdmin.name, email: superAdmin.email, role: 'super_admin',
+              avatar: superAdmin.avatar ?? null },
             organisation: null }, 200, { 'set-cookie': sessionCookie(token) });
         }
       }
@@ -368,6 +370,7 @@ export async function handleApi(request, env) {
       const token = await signSession(
         { sub: user.id, organisationId: user.organisation_id, role: user.role, name: user.name }, env.SESSION_SECRET);
       return json({ user: { id: user.id, name: user.name, email: user.email, role: user.role,
+          avatar: user.avatar ?? null,
           mustChangePassword: Boolean(user.must_change_password) }, organisation: org },
         200, { 'set-cookie': sessionCookie(token) });
     }
@@ -378,20 +381,24 @@ export async function handleApi(request, env) {
     if (path === 'auth/me' && method === 'GET') {
       const denied = requireRole(); if (denied) return denied;
       if (auth.role === 'super_admin') {
-        const row = await db.prepare('SELECT id,name,email FROM super_admins WHERE id=?')
-          .bind(auth.sub).first().catch(() => null);
+        const row = await db.prepare('SELECT id,name,email,avatar FROM super_admins WHERE id=?')
+          .bind(auth.sub).first()
+          .catch(() => db.prepare('SELECT id,name,email FROM super_admins WHERE id=?')
+            .bind(auth.sub).first().catch(() => null));
         if (!row) return fail(401, 'Sign in required');
         // Manage mode: organisation is the selected organisation.
         const managedOrg = auth.organisationId ? await orgById(db, auth.organisationId) : null;
         return json({ user: { id: row.id, name: row.name, email: row.email, role: 'super_admin',
-            managing: Boolean(managedOrg) },
+            avatar: row.avatar ?? null, managing: Boolean(managedOrg) },
           organisation: managedOrg });
       }
       const org = await orgById(db, auth.organisationId);
-      const self = await db.prepare('SELECT email,must_change_password FROM users WHERE id=?')
+      const self = await db.prepare('SELECT email,must_change_password,avatar FROM users WHERE id=?')
         .bind(auth.sub).first()
-        .catch(() => db.prepare('SELECT email FROM users WHERE id=?').bind(auth.sub).first().catch(() => null));
+        .catch(() => db.prepare('SELECT email,must_change_password FROM users WHERE id=?').bind(auth.sub).first()
+          .catch(() => db.prepare('SELECT email FROM users WHERE id=?').bind(auth.sub).first().catch(() => null)));
       return json({ user: { id: auth.sub, name: auth.name, email: self?.email ?? null, role: auth.role,
+          avatar: self?.avatar ?? null,
           mustChangePassword: Boolean(self?.must_change_password) }, organisation: org });
     }
 
@@ -422,6 +429,80 @@ export async function handleApi(request, env) {
           .bind(newHash, user.id).run());
       await audit('auth.password_changed', 'user', user.id, { name: user.name, role: user.role });
       return json({ ok: true });
+    }
+
+    // ---------- profile pictures + organisation logo ----------
+    // Free storage: browser resizes to <=256x256 / ~60 KB, image stored as
+    // a data URL in D1 (migration 0009). Server validates type/magic/size.
+    // Targets: self (own account incl. Super Admin), organisation logo
+    // (admin / Super Admin managing), user (admin in org, Super Admin
+    // anywhere), member photo (staff in org). image:null removes.
+    if (path === 'profile-picture' && method === 'POST') {
+      const denied = requireRole(); if (denied) return denied;
+      const checked = validateProfileImage(body.image ?? null);
+      if (!checked.ok) return fail(400, checked.error);
+      const target = String(body.target ?? 'self');
+      const image = checked.image;
+      const save = async (sql, ...params) => {
+        try { await db.prepare(sql).bind(image, ...params).run(); return true; }
+        catch (err) {
+          if (/no such column|has no column/i.test(err.message ?? '')) return false;
+          throw err;
+        }
+      };
+      const notMigrated = () => fail(503, 'Profile pictures are not available yet — database migration 0009 must be applied first.');
+      const done = async (entityType, entityId, name, organisationId) => {
+        await audit(image ? 'profile_picture.updated' : 'profile_picture.removed',
+          entityType, entityId,
+          { name: name ?? null, target, ...(image ? { bytes: checked.bytes, mime: checked.mime } : {}) },
+          organisationId !== undefined ? { organisationId } : {});
+        return json({ ok: true, image });
+      };
+      if (target === 'self') {
+        if (auth.role === 'super_admin') {
+          const row = await db.prepare('SELECT id,name FROM super_admins WHERE id=?')
+            .bind(auth.sub).first().catch(() => null);
+          if (!row) return fail(401, 'Sign in required');
+          if (!(await save('UPDATE super_admins SET avatar=? WHERE id=?', row.id))) return notMigrated();
+          return done('super_admin', row.id, row.name, null);
+        }
+        const row = await db.prepare('SELECT id,name FROM users WHERE id=? AND organisation_id=?')
+          .bind(auth.sub, auth.organisationId).first();
+        if (!row) return fail(401, 'Sign in required');
+        if (!(await save('UPDATE users SET avatar=? WHERE id=? AND organisation_id=?', row.id, auth.organisationId))) return notMigrated();
+        return done('user', row.id, row.name);
+      }
+      if (target === 'organisation') {
+        const deniedAdmin = requireRole('admin'); if (deniedAdmin) return deniedAdmin;
+        const org = await orgById(db, auth.organisationId);
+        if (!org) return fail(404, 'Organisation not found');
+        if (!(await save('UPDATE organisations SET logo=? WHERE id=?', org.id))) return notMigrated();
+        return done('organisation', org.id, org.name);
+      }
+      if (target === 'user') {
+        if (!body.id) return fail(400, 'Staff account id required');
+        let row;
+        if (auth.role === 'super_admin' && !superManaging) {
+          row = await db.prepare('SELECT id,name,organisation_id FROM users WHERE id=?')
+            .bind(body.id).first();
+        } else {
+          const deniedAdmin = requireRole('admin'); if (deniedAdmin) return deniedAdmin;
+          row = await db.prepare('SELECT id,name,organisation_id FROM users WHERE id=? AND organisation_id=?')
+            .bind(body.id, auth.organisationId).first();
+        }
+        if (!row) return fail(404, 'Staff account not found');
+        if (!(await save('UPDATE users SET avatar=? WHERE id=?', row.id))) return notMigrated();
+        return done('user', row.id, row.name, row.organisation_id);
+      }
+      if (target === 'member') {
+        const deniedStaff = requireRole('admin', 'lecturer', 'manager'); if (deniedStaff) return deniedStaff;
+        if (!body.id) return fail(400, 'Member id required');
+        const member = await memberInOrg(db, body.id, auth.organisationId);
+        if (!member) return fail(404, 'Member not found');
+        if (!(await save('UPDATE members SET photo=? WHERE id=? AND organisation_id=?', member.id, auth.organisationId))) return notMigrated();
+        return done('member', member.id, member.name);
+      }
+      return fail(400, 'Unknown picture target. Use self, organisation, user or member.');
     }
     if (path === 'organisation' && method === 'PATCH') {
       const denied = requireRole('admin'); if (denied) return denied;
@@ -733,13 +814,17 @@ export async function handleApi(request, env) {
       let results;
       try {
         ({ results } = await db.prepare(
+          'SELECT id,name,external_id,department_id,department_name,programme,year_of_study,session_year,semester,status,created_at,institution_name,institution_type,institution_regulator,photo,credential_id IS NOT NULL AS passkey_enrolled FROM members WHERE organisation_id=? ORDER BY name')
+          .bind(auth.organisationId).all());
+      } catch { try { // migration 0009 not applied yet
+        ({ results } = await db.prepare(
           'SELECT id,name,external_id,department_id,department_name,programme,year_of_study,session_year,semester,status,created_at,institution_name,institution_type,institution_regulator,credential_id IS NOT NULL AS passkey_enrolled FROM members WHERE organisation_id=? ORDER BY name')
           .bind(auth.organisationId).all());
       } catch { // migration 0003 not applied yet
         ({ results } = await db.prepare(
           'SELECT id,name,external_id,department_id,department_name,programme,year_of_study,session_year,semester,status,created_at,credential_id IS NOT NULL AS passkey_enrolled FROM members WHERE organisation_id=? ORDER BY name')
           .bind(auth.organisationId).all());
-      }
+      } }
       return json({ members: results });
     }
     if (segments[0] === 'members' && segments[2] === 'enrollments' && method === 'POST') {
@@ -1196,10 +1281,12 @@ export async function handleApi(request, env) {
       if (!externalId) return fail(400, 'externalId required');
       let member;
       try {
+        member = await db.prepare('SELECT id,name,external_id,department_name,programme,year_of_study,session_year,semester,status,institution_name,institution_type,institution_regulator,photo,credential_id IS NOT NULL AS passkey_enrolled FROM members WHERE organisation_id=? AND external_id=?').bind(org.id, externalId).first();
+      } catch { try {
         member = await db.prepare('SELECT id,name,external_id,department_name,programme,year_of_study,session_year,semester,status,institution_name,institution_type,institution_regulator,credential_id IS NOT NULL AS passkey_enrolled FROM members WHERE organisation_id=? AND external_id=?').bind(org.id, externalId).first();
       } catch {
         member = await db.prepare('SELECT id,name,external_id,department_name,programme,year_of_study,session_year,semester,status,credential_id IS NOT NULL AS passkey_enrolled FROM members WHERE organisation_id=? AND external_id=?').bind(org.id, externalId).first();
-      }
+      } }
       if (!member) return fail(404, 'No member with that matric/staff ID in this organisation');
       const coursePayload = await memberCoursePayload(db, member);
       const enrollments = coursePayload.enrollments.map((e) => ({ id: e.course_id, ...e }));
@@ -1281,7 +1368,12 @@ export async function handleApi(request, env) {
     // ---------- Phase 2: staff accounts ----------
     if (path === 'users' && method === 'GET') {
       const denied = requireRole('admin'); if (denied) return denied;
-      const { results } = await db.prepare('SELECT id,name,email,role,created_at FROM users WHERE organisation_id=? ORDER BY name').bind(auth.organisationId).all();
+      let results;
+      try {
+        ({ results } = await db.prepare('SELECT id,name,email,role,created_at,avatar FROM users WHERE organisation_id=? ORDER BY name').bind(auth.organisationId).all());
+      } catch {
+        ({ results } = await db.prepare('SELECT id,name,email,role,created_at FROM users WHERE organisation_id=? ORDER BY name').bind(auth.organisationId).all());
+      }
       return json({ users: results });
     }
     if (path === 'users' && method === 'POST') {
@@ -1348,9 +1440,16 @@ export async function handleApi(request, env) {
         one("SELECT COUNT(DISTINCT member_id) n FROM attendance WHERE organisation_id=? AND date(timestamp)=date('now') AND kind='clock_in' AND status IN ('present','verified','manual')", orgId),
         one("SELECT COUNT(DISTINCT member_id) n FROM attendance WHERE organisation_id=? AND date(timestamp)=date('now') AND kind='clock_in' AND status='late'", orgId),
       ]);
-      const { results: recent } = await db.prepare(
-        `SELECT a.id,a.kind,a.status,a.timestamp,a.risk_score,m.name AS member_name,m.external_id
-         FROM attendance a JOIN members m ON m.id=a.member_id WHERE a.organisation_id=? ORDER BY a.timestamp DESC LIMIT 12`).bind(orgId).all();
+      let recent;
+      try {
+        ({ results: recent } = await db.prepare(
+          `SELECT a.id,a.kind,a.status,a.timestamp,a.risk_score,m.name AS member_name,m.external_id,m.photo AS member_photo
+           FROM attendance a JOIN members m ON m.id=a.member_id WHERE a.organisation_id=? ORDER BY a.timestamp DESC LIMIT 12`).bind(orgId).all());
+      } catch {
+        ({ results: recent } = await db.prepare(
+          `SELECT a.id,a.kind,a.status,a.timestamp,a.risk_score,m.name AS member_name,m.external_id
+           FROM attendance a JOIN members m ON m.id=a.member_id WHERE a.organisation_id=? ORDER BY a.timestamp DESC LIMIT 12`).bind(orgId).all());
+      }
       return json({ stats: { members, courses, teams, departments, activeSessions, flagged, todayAttendance, presentToday, lateToday, absentToday: Math.max(members - presentToday - lateToday, 0) }, recent });
     }
     if (path === 'sessions' && method === 'GET') {
@@ -1373,12 +1472,22 @@ export async function handleApi(request, env) {
          FROM sessions s LEFT JOIN courses c ON c.id=s.course_id WHERE s.id=? AND s.organisation_id=?`,
         segments[1], auth.organisationId);
       if (!session) return fail(404, 'Session not found');
-      const { results: enrolled } = await db.prepare(
-        'SELECT m.id,m.name,m.external_id,m.department_name FROM enrollments e JOIN members m ON m.id=e.member_id WHERE e.course_id=? ORDER BY m.name')
-        .bind(session.course_id).all();
-      const { results: attendance } = await db.prepare(
-        `SELECT a.*,m.name AS member_name,m.external_id FROM attendance a JOIN members m ON m.id=a.member_id
-         WHERE a.session_id=? ORDER BY a.timestamp`).bind(session.id).all();
+      let enrolled, attendance;
+      try {
+        ({ results: enrolled } = await db.prepare(
+          'SELECT m.id,m.name,m.external_id,m.department_name,m.photo FROM enrollments e JOIN members m ON m.id=e.member_id WHERE e.course_id=? ORDER BY m.name')
+          .bind(session.course_id).all());
+        ({ results: attendance } = await db.prepare(
+          `SELECT a.*,m.name AS member_name,m.external_id,m.photo AS member_photo FROM attendance a JOIN members m ON m.id=a.member_id
+           WHERE a.session_id=? ORDER BY a.timestamp`).bind(session.id).all());
+      } catch { // migration 0009 not applied yet
+        ({ results: enrolled } = await db.prepare(
+          'SELECT m.id,m.name,m.external_id,m.department_name FROM enrollments e JOIN members m ON m.id=e.member_id WHERE e.course_id=? ORDER BY m.name')
+          .bind(session.course_id).all());
+        ({ results: attendance } = await db.prepare(
+          `SELECT a.*,m.name AS member_name,m.external_id FROM attendance a JOIN members m ON m.id=a.member_id
+           WHERE a.session_id=? ORDER BY a.timestamp`).bind(session.id).all());
+      }
       return json({ session, enrolled, attendance });
     }
     if (path === 'attendance' && method === 'GET') {
@@ -1401,7 +1510,13 @@ export async function handleApi(request, env) {
       if (to) { sql += ' AND date(a.timestamp)<=date(?)'; params.push(to); }
       if (search) { sql += ' AND (m.name LIKE ? OR m.external_id LIKE ?)'; params.push(`%${search}%`, `%${search}%`); }
       sql += ' ORDER BY a.timestamp DESC LIMIT 1000';
-      const { results } = await allWithCourseCode(db, sql, ...params);
+      let results;
+      try {
+        ({ results } = await allWithCourseCode(db,
+          sql.replace('m.name AS member_name', 'm.name AS member_name,m.photo AS member_photo'), ...params));
+      } catch { // migration 0009 not applied yet
+        ({ results } = await allWithCourseCode(db, sql, ...params));
+      }
       return json({ attendance: results });
     }
     if (path === 'enrollments' && method === 'GET') {
@@ -1898,10 +2013,14 @@ export async function handleApi(request, env) {
             (SELECT COUNT(*) FROM attendance a WHERE a.organisation_id=o.id) AS attendance_count
           FROM organisations o ORDER BY o.created_at DESC`;
         try {
-          ({ results } = await db.prepare(base(ORG_PROFILE_COLUMNS)).all());
+          ({ results } = await db.prepare(base(ORG_LOGO_COLUMNS)).all());
         } catch {
+         try {
+          ({ results } = await db.prepare(base(ORG_PROFILE_COLUMNS)).all());
+         } catch {
           ({ results } = await db.prepare(base(ORG_PROFILE_COLUMNS_NO_SUSPEND)).all());
           results = results.map((r) => ({ ...r, suspended: 0, suspended_at: null, suspension_reason: null }));
+         }
         }
         const filtered = results.filter((o) =>
           (!type || o.type === type) &&
@@ -1918,8 +2037,10 @@ export async function handleApi(request, env) {
         const org = await orgById(db, segments[2]);
         if (!org) return fail(404, 'Organisation not found');
         const [usersQ, counts, recentAudit] = await Promise.all([
-          db.prepare('SELECT id,name,email,role,created_at FROM users WHERE organisation_id=? ORDER BY created_at')
-            .bind(org.id).all(),
+          db.prepare('SELECT id,name,email,role,created_at,avatar FROM users WHERE organisation_id=? ORDER BY created_at')
+            .bind(org.id).all()
+            .catch(() => db.prepare('SELECT id,name,email,role,created_at FROM users WHERE organisation_id=? ORDER BY created_at')
+              .bind(org.id).all()),
           Promise.all([
             count('SELECT COUNT(*) n FROM members WHERE organisation_id=?', org.id),
             count('SELECT COUNT(*) n FROM courses WHERE organisation_id=?', org.id),
@@ -2097,11 +2218,20 @@ export async function handleApi(request, env) {
 
       if (path === 'super/users' && method === 'GET') {
         const q = (url.searchParams.get('q') || '').trim().toLowerCase();
-        const { results } = await db.prepare(
-          `SELECT u.id,u.name,u.email,u.role,u.created_at,u.organisation_id,
-                  o.name AS organisation_name,o.type AS organisation_type
-           FROM users u JOIN organisations o ON o.id=u.organisation_id
-           ORDER BY u.created_at DESC LIMIT 500`).all();
+        let results;
+        try {
+          ({ results } = await db.prepare(
+            `SELECT u.id,u.name,u.email,u.role,u.created_at,u.organisation_id,u.avatar,
+                    o.name AS organisation_name,o.type AS organisation_type
+             FROM users u JOIN organisations o ON o.id=u.organisation_id
+             ORDER BY u.created_at DESC LIMIT 500`).all());
+        } catch {
+          ({ results } = await db.prepare(
+            `SELECT u.id,u.name,u.email,u.role,u.created_at,u.organisation_id,
+                    o.name AS organisation_name,o.type AS organisation_type
+             FROM users u JOIN organisations o ON o.id=u.organisation_id
+             ORDER BY u.created_at DESC LIMIT 500`).all());
+        }
         const filtered = q ? results.filter((u) =>
           [u.name, u.email, u.role, u.organisation_name]
             .some((v) => String(v ?? '').toLowerCase().includes(q))) : results;
@@ -2284,11 +2414,16 @@ function makeInviteCode(name) {
 }
 const ORG_COLUMNS = 'id,name,type,radius_m,invite_code,latitude,longitude';
 const ORG_PROFILE_COLUMNS = `${ORG_COLUMNS},profile_code,profile_regulator,institution_type,institution_state,institution_ownership,email_verified,institution_email,suspended,suspended_at,suspension_reason`;
+const ORG_LOGO_COLUMNS = `${ORG_PROFILE_COLUMNS},logo`;
 const ORG_PROFILE_COLUMNS_NO_SUSPEND = `${ORG_COLUMNS},profile_code,profile_regulator,institution_type,institution_state,institution_ownership,email_verified,institution_email`;
 async function orgSelect(db, where, ...params) {
   try {
-    return await db.prepare(`SELECT ${ORG_PROFILE_COLUMNS} FROM organisations WHERE ${where}`).bind(...params).first();
+    // Migration 0009: organisation logo.
+    return await db.prepare(`SELECT ${ORG_LOGO_COLUMNS} FROM organisations WHERE ${where}`).bind(...params).first();
   } catch {
+   try {
+    return await db.prepare(`SELECT ${ORG_PROFILE_COLUMNS} FROM organisations WHERE ${where}`).bind(...params).first();
+   } catch {
     try {
       // Migration 0007 not applied yet: suspension fields absent.
       return await db.prepare(`SELECT ${ORG_PROFILE_COLUMNS_NO_SUSPEND} FROM organisations WHERE ${where}`).bind(...params).first();
@@ -2301,6 +2436,7 @@ async function orgSelect(db, where, ...params) {
         return db.prepare(`SELECT ${ORG_COLUMNS} FROM organisations WHERE ${where}`).bind(...params).first();
       }
     }
+   }
   }
 }
 async function orgByInvite(db, code) {
@@ -2315,9 +2451,13 @@ async function orgByProfile(db, regulator, code) {
   const where = 'profile_regulator=? AND lower(profile_code)=?';
   const params = [regulator, String(code).trim().toLowerCase()];
   try {
-    return await db.prepare(`SELECT ${ORG_PROFILE_COLUMNS} FROM organisations WHERE ${where}`)
+    return await db.prepare(`SELECT ${ORG_LOGO_COLUMNS} FROM organisations WHERE ${where}`)
       .bind(...params).first() ?? null;
   } catch {
+   try {
+    return await db.prepare(`SELECT ${ORG_PROFILE_COLUMNS} FROM organisations WHERE ${where}`)
+      .bind(...params).first() ?? null;
+   } catch {
     try {
       return await db.prepare(`SELECT ${ORG_PROFILE_COLUMNS_NO_SUSPEND} FROM organisations WHERE ${where}`)
         .bind(...params).first() ?? null;
@@ -2329,6 +2469,7 @@ async function orgByProfile(db, regulator, code) {
         return 'unmigrated';
       }
     }
+   }
   }
 }
 /** Validate institution profile fields from a setup/link request body. */

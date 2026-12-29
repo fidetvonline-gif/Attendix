@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, ExternalLink, Fingerprint, LogOut, Menu, Shi
 import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { Loading } from '@/components/common';
+import { Avatar, OrgLogo } from '@/components/profile-picture';
 import { CheckIn, Help, Home, Login, MemberId, Register, Setup, VerifyEmail } from './pages/Public';
 const Methodology = lazy(() => import('./pages/Methodology').then((m) => ({ default: m.Methodology })));
 import { AnalysisPage, Audit, CompanyBoard, Courses, Dashboard, History, InsightsPage, Members, Reports, SessionLive, Sessions, Settings, staffNav, Structure, Teams } from './pages/Staff';
@@ -63,7 +64,8 @@ function Header() {
         </button>
         {user ? (
           <div className="flex items-center gap-2">
-            <Link to={user.role === 'super_admin' && !organisation ? '/super' : '/app'} className="hidden rounded-md bg-brand-soft px-3 py-2 text-sm font-bold text-brand sm:block">
+            <Link to={user.role === 'super_admin' && !organisation ? '/super' : '/app'} className="hidden items-center gap-2 rounded-md bg-brand-soft px-3 py-1.5 text-sm font-bold text-brand sm:inline-flex">
+              <Avatar name={user.name} src={user.avatar} size={28} />
               {user.role === 'super_admin' && !organisation ? 'Super Admin · Platform'
                 : user.role === 'super_admin' ? `Super Admin managing ${organisation?.name}`
                 : `${organisation?.name} · ${institution ? 'Institution' : 'Company'}`}
@@ -145,13 +147,21 @@ function StaffShell({ children }: { children: ReactNode }) {
             </span>
           )}
         </Link>
+        {compact && organisation && (
+          <div className="mt-3 flex justify-center" title={organisation.name}>
+            <OrgLogo name={organisation.name} src={organisation.logo} size={36} />
+          </div>
+        )}
         {!compact && (
-          <div className="mt-4 rounded-md border border-line bg-canvas px-3 py-2.5">
-            <p className="truncate text-sm font-bold text-ink">{organisation?.name ?? 'Organisation'}</p>
-            <p className="text-xs font-semibold text-ink-secondary">
-              {institution ? 'Institution' : 'Company / parastatal'}
-              {organisation?.invite_code ? ` · Code ${organisation.invite_code}` : ''}
-            </p>
+          <div className="mt-4 flex items-center gap-2.5 rounded-md border border-line bg-canvas px-3 py-2.5">
+            <OrgLogo name={organisation?.name} src={organisation?.logo} size={36} />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold text-ink">{organisation?.name ?? 'Organisation'}</p>
+              <p className="text-xs font-semibold text-ink-secondary">
+                {institution ? 'Institution' : 'Company / parastatal'}
+                {organisation?.invite_code ? ` · Code ${organisation.invite_code}` : ''}
+              </p>
+            </div>
           </div>
         )}
       </div>
@@ -176,14 +186,21 @@ function StaffShell({ children }: { children: ReactNode }) {
       </nav>
 
       <div className="border-t border-line p-4">
-        {!compact && user && (
-          <div className="mb-3 min-w-0 px-1">
-            <p className="truncate text-sm font-bold text-ink">{user.name}</p>
-            <p className="truncate text-xs text-ink-secondary">
-              <span className="capitalize">{user.role.replace(/_/g, ' ')}</span>{user.email ? ` · ${user.email}` : ''}
-            </p>
+        {user && (compact ? (
+          <div className="mb-3 flex justify-center" title={user.name}>
+            <Avatar name={user.name} src={user.avatar} size={36} />
           </div>
-        )}
+        ) : (
+          <div className="mb-3 flex min-w-0 items-center gap-2.5 px-1">
+            <Avatar name={user.name} src={user.avatar} size={40} />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold text-ink">{user.name}</p>
+              <p className="truncate text-xs text-ink-secondary">
+                <span className="capitalize">{user.role.replace(/_/g, ' ')}</span>{user.email ? ` · ${user.email}` : ''}
+              </p>
+            </div>
+          </div>
+        ))}
         <Link to="/" title={compact ? 'View public site' : undefined}
           className={`mb-1 flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-semibold text-ink-secondary hover:bg-canvas hover:text-ink ${compact ? 'justify-center' : ''}`}>
           <ExternalLink className="h-5 w-5 shrink-0" />
@@ -218,7 +235,9 @@ function StaffShell({ children }: { children: ReactNode }) {
             aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)}>
             <Menu className="h-5 w-5" />
           </button>
-          <span className="rounded-md bg-brand p-1.5 text-brand-text"><Fingerprint className="h-5 w-5" /></span>
+          {organisation?.logo
+            ? <OrgLogo name={organisation.name} src={organisation.logo} size={32} />
+            : <span className="rounded-md bg-brand p-1.5 text-brand-text"><Fingerprint className="h-5 w-5" /></span>}
           <span className="min-w-0 leading-tight">
             <span className="block truncate text-sm font-black">{organisation?.name ?? 'Attendix'}</span>
             <span className="block text-xs font-semibold text-ink-secondary">{institution ? 'Institution dashboard' : 'Company dashboard'}</span>

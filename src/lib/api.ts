@@ -33,6 +33,8 @@ export const api = {
   logout: () => post<{ ok: boolean }>('/auth/logout'),
   changePassword: (currentPassword: string, newPassword: string) => post<{ ok: boolean }>('/auth/change-password', { currentPassword, newPassword }),
   updateOrganisation: (body: unknown) => patch<{ organisation: Organisation }>('/organisation', body),
+  setProfilePicture: (target: 'self' | 'organisation' | 'user' | 'member', image: string | null, id?: string) =>
+    post<{ ok: boolean; image: string | null }>('/profile-picture', { target, image, id }),
   updateDepartment: (id: string, body: unknown) => patch(`/departments/${id}`, body),
   bulkImportMembers: (body: unknown) => post<{ created: number; skipped: number; failed: number; total: number; results: { row: number; externalId: string | null; status: string; reason?: string }[] }>('/members/bulk', body),
   setMemberTeams: (id: string, teamIds: string[]) => post<any>(`/members/${id}/teams`, { teamIds }),

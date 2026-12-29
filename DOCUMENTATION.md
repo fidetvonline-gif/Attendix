@@ -291,3 +291,21 @@ Digital ID, Methodology, Help; Staff sign in + Set up your organisation).
 - Every Super Admin action is audit-logged with the Super Admin as actor;
   organisation deletion writes a platform audit entry that survives the
   cascade delete.
+
+## Profile pictures + organisation logo
+
+- Upload a profile picture for the Super Admin account (Super Admin
+  settings), staff users (own Settings; admins/Super Admin can set staff
+  pictures), students/employees (register add/edit), and an organisation
+  logo (Settings, admin only). Pictures show in sidebars/header, register,
+  digital ID card, live boards, history and Super Admin lists, with
+  initials fallback when none is set. Remove returns to initials.
+- Free storage only: the browser resizes to at most 256×256 and compresses
+  under ~60 KB (JPEG/PNG/WebP, drag & drop or phone camera), stored as a
+  data URL in D1 — no R2 or paid service. The server re-validates type,
+  magic bytes and size (`worker/lib/profile-image.js`); migration
+  `0009_profile_pictures.sql` adds `users.avatar`, `super_admins.avatar`,
+  `members.photo`, `organisations.logo` (graceful 503 before migration).
+- `POST /api/profile-picture` targets `self`, `organisation`, `user`,
+  `member`; cross-organisation access is refused and every update/removal
+  is audit-logged (`profile_picture.updated` / `.removed`, no image data).

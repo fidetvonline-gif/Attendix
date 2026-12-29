@@ -18,6 +18,7 @@ import { useAuth } from '@/lib/auth';
 import { fmtDateTime, getLocation } from '@/lib/device';
 import { btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, Field, inputCls, kindLabel, Loading, Reasons, Stat, StatusBadge, useAsync, usePolling } from '@/components/common';
 import type { AttendanceRecord, Course, Member, SessionRecord, Team } from '@/lib/types';
+import { Avatar, OrgLogo, ProfilePictureUpload } from '@/components/profile-picture';
 
 const isInstitution = () => useAuth().organisation?.type === 'institution';
 const memberWord = (institution: boolean) => institution ? 'Students' : 'Employees';
@@ -97,7 +98,8 @@ export function Dashboard() {
   return <div className="space-y-5">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><p className="text-xs font-black uppercase tracking-widest text-ink-secondary">{institution ? 'Institution interface' : 'Company / parastatal interface'}</p>
-      <h1 className="text-3xl font-black">{organisation?.name}</h1>
+      <h1 className="flex items-center gap-3 text-3xl font-black">
+        <OrgLogo name={organisation?.name} src={organisation?.logo} size={44} />{organisation?.name}</h1>
       <p className="text-ink-secondary">Welcome, {user?.name} ({user?.role?.replace(/_/g, ' ')}). Invite code: <strong className="font-mono text-ink">{organisation?.invite_code ?? '—'}</strong>
       {institution && organisation?.profile_code && <> · {organisation.profile_regulator} profile code: <strong className="font-mono text-ink">{organisation.profile_code}</strong></>}</p></div>
       <div className="flex gap-2">
@@ -121,7 +123,7 @@ export function Dashboard() {
       <Card title="Recent attendance" action={<Link className="text-sm font-bold text-brand-hover" to="/app/history">View history</Link>}>
         {data?.recent?.length ? <div className="space-y-2">{data.recent.map((a) => (
           <div key={a.id} className="flex items-center justify-between gap-2 rounded-xl border border-line px-3 py-2">
-            <span className="text-sm"><strong>{a.member_name}</strong> <span className="text-ink-secondary">{a.external_id}</span><br /><span className="text-xs text-ink-secondary capitalize">{kindLabel(a.kind)} · {fmtDateTime(a.timestamp)}</span></span>
+            <span className="flex items-center gap-2.5 text-sm"><Avatar name={a.member_name} src={a.member_photo} size={36} /><span><strong>{a.member_name}</strong> <span className="text-ink-secondary">{a.external_id}</span><br /><span className="text-xs text-ink-secondary capitalize">{kindLabel(a.kind)} · {fmtDateTime(a.timestamp)}</span></span></span>
             <StatusBadge status={a.status} />
           </div>))}</div> : <Empty text={institution ? 'No attendance yet. Start a session to begin.' : 'No attendance yet. Employees check in from the Check-in page.'} />}
       </Card>
@@ -481,7 +483,7 @@ export function Structure() {
           <div className="space-y-2">{users.map((u) => (
             <div key={u.id} className="rounded-xl border border-line px-3 py-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm"><strong>{u.name}</strong><br /><span className="text-ink-secondary">{u.email} · {u.role}</span></span>
+                <span className="flex items-center gap-2.5 text-sm"><Avatar name={u.name} src={u.avatar} size={40} /><span><strong>{u.name}</strong><br /><span className="text-ink-secondary">{u.email} · {u.role}</span></span></span>
                 <span className="flex flex-wrap gap-1.5">
                   <button className={btnSecondary} onClick={() => setEditingStaff(editingStaff?.id === u.id ? null : { ...u })}><Pencil className="h-4 w-4" /> Edit</button>
                   <button className={btnSecondary} onClick={async () => {
@@ -509,6 +511,10 @@ export function Structure() {
                     onChange={(e) => setEditingStaff({ ...editingStaff, role: e.target.value })}>
                     <option value="admin">Admin</option><option value="lecturer">Lecturer</option><option value="manager">Manager</option>
                   </select></Field>
+                  <div className="sm:col-span-3">
+                    <ProfilePictureUpload name={u.name} src={u.avatar} label="Staff profile picture"
+                      onSave={async (image) => { await api.setProfilePicture('user', image, u.id); await load(); }} />
+                  </div>
                   <div className="flex gap-2 sm:col-span-3">
                     <button className={btnPrimary}>Save staff account</button>
                     <button type="button" className={btnSecondary} onClick={() => setEditingStaff(null)}>Cancel</button>
@@ -908,8 +914,13 @@ function StudentIdModal({ member, organisation, enrollments, teams = [], onClose
         <section id="attendix-student-id" className="overflow-hidden rounded-lg bg-brand-hover p-6 text-brand-text">
           <div className="flex flex-wrap items-center justify-between gap-5">
             <div className="min-w-0">
-              <p className="text-xs font-black uppercase tracking-[0.25em] text-brand-text">Attendix · {organisation?.name}</p>
-              <h2 className="mt-2 text-3xl font-black">{member.name}</h2>
+              <p className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.25em] text-brand-text">
+                {organisation?.logo && <OrgLogo name={organisation.name} src={organisation.logo} size={28} />}
+                Attendix · {organisation?.name}</p>
+              <div className="mt-3 flex items-center gap-3">
+                <Avatar name={member.name} src={member.photo} size={64} className="border-surface/40" />
+                <h2 className="text-3xl font-black">{member.name}</h2>
+              </div>
               <p className="mt-1 font-mono text-brand-text">{member.external_id}</p>
               <p className="mt-2 text-sm text-brand-text/80">{[member.department_name, member.programme, member.year_of_study, member.session_year, member.semester ? `${member.semester} semester` : ''].filter(Boolean).join(' · ')}</p>
               {member.institution_name && <p className="mt-1 text-sm text-brand-text/80">{member.institution_name}</p>}
@@ -1166,11 +1177,13 @@ export function Members() {
   const [form, setForm] = useState(emptyForm);
   const [courseIds, setCourseIds] = useState<string[]>([]); const [teamIds, setTeamIds] = useState<string[]>([]);
   const [editing, setEditing] = useState<Member | null>(null);
+  const [formPhoto, setFormPhoto] = useState<string | null>(null);
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
   const enrollmentsOf = (id: string) => (data?.enrollments ?? []).filter((e: any) => e.member_id === id);
   const startEdit = (m: Member) => {
     setEditing(m);
     setForm({ name: m.name, externalId: m.external_id, departmentName: m.department_name ?? '', programme: m.programme ?? '', yearOfStudy: m.year_of_study ?? '', sessionYear: m.session_year ?? '', semester: m.semester ?? '', institutionName: m.institution_name ?? '' });
+    setFormPhoto(m.photo ?? null);
     setCourseIds(enrollmentsOf(m.id).map((e: any) => e.course_id));
     setTeamIds(data?.teamMembers.filter((t: any) => t.member_id === m.id).map((t: any) => t.team_id) ?? []);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1178,10 +1191,15 @@ export function Members() {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     try {
-      if (editing) await api.updateMember(editing.id, { ...form, teamIds });
-      else await api.createMember({ ...form, courseIds, teamIds });
+      if (editing) {
+        await api.updateMember(editing.id, { ...form, teamIds });
+        if (formPhoto !== (editing.photo ?? null)) await api.setProfilePicture('member', formPhoto, editing.id);
+      } else {
+        const created = await api.createMember({ ...form, courseIds, teamIds });
+        if (formPhoto) await api.setProfilePicture('member', formPhoto, created.id);
+      }
       toast.success(editing ? `${memberSingular(institution)} details updated` : `${memberSingular(institution)} added`);
-      setEditing(null); setCourseIds([]); setTeamIds([]); setForm(emptyForm);
+      setEditing(null); setCourseIds([]); setTeamIds([]); setForm(emptyForm); setFormPhoto(null);
       await reload();
     } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed'); }
   };
@@ -1249,9 +1267,13 @@ export function Members() {
             <label key={t.id} className={`cursor-pointer rounded-full border px-3 py-1.5 text-sm font-semibold ${teamIds.includes(t.id) ? 'border-brand bg-brand-soft' : 'border-line'}`}>
               <input className="mr-1" type="checkbox" checked={teamIds.includes(t.id)} onChange={(e) => setTeamIds((ids) => e.target.checked ? [...ids, t.id] : ids.filter((id) => id !== t.id))} />{t.name}
             </label>))}</div></div>}
+        <ProfilePictureUpload name={form.name || memberSingular(institution)} src={formPhoto}
+          label={`${memberSingular(institution)} profile picture`}
+          onSave={async (image) => { setFormPhoto(image); }} />
+        <p className="-mt-2 text-xs text-ink-secondary">Picture saves with the {editing ? 'Save changes' : `Add ${memberSingular(institution).toLowerCase()}`} button below and shows on the digital ID card.</p>
         {editing && institution && <p className="text-sm text-ink-secondary">Courses are managed with the <strong>Manage courses</strong> action on the student row — drop, drop all, or assign another course there.</p>}
         <div className="flex gap-2"><button className={btnPrimary}>{editing ? 'Save changes' : `Add ${memberSingular(institution).toLowerCase()}`}</button>
-        {editing && <button type="button" className={btnSecondary} onClick={() => { setEditing(null); setForm(emptyForm); }}>Cancel</button>}</div>
+        {editing && <button type="button" className={btnSecondary} onClick={() => { setEditing(null); setForm(emptyForm); setFormPhoto(null); }}>Cancel</button>}</div>
       </form>
     </Card>
     <BulkMemberUpload institution={institution} teams={data?.teams ?? []} reload={reload} />
@@ -1276,7 +1298,7 @@ export function Members() {
           const units = rows.reduce((n: number, e: any) => n + (Number(e.credit_units) || 0), 0);
           const carry = rows.filter((e: any) => e.status === 'carryover' || e.status === 'borrowed').length;
           return <tr key={m.id} className="border-b border-line align-top">
-          <td className="py-3 font-bold">{m.name}</td><td className="py-3 font-mono">{m.external_id}</td>
+          <td className="py-3 font-bold"><span className="flex items-center gap-2.5"><Avatar name={m.name} src={m.photo} size={36} />{m.name}</span></td><td className="py-3 font-mono">{m.external_id}</td>
           <td className="py-3">{m.department_name ?? '—'}{institution && (m.programme || m.institution_name) && <span className="block text-xs text-ink-secondary">{[m.programme, m.year_of_study, m.session_year, m.semester ? `${m.semester} semester` : '', m.institution_name].filter(Boolean).join(' · ')}</span>}</td>
           <td className="py-3">{institution
             ? rows.length ? <span>{rows.length} course{rows.length === 1 ? '' : 's'}{units ? ` · ${units} units` : ''}{carry ? <span className="ml-1"><StatusBadge status="carryover" /></span> : null}
@@ -1495,9 +1517,9 @@ export function SessionLive() {
         <Card title="Live sign-ins" subtitle="Flagged attempts need your decision">
           {attendance.length ? <div className="space-y-2">{[...attendance].reverse().map((a) => (
             <div key={a.id} className="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-line px-3 py-2">
-              <div><p className="text-sm"><strong>{a.member_name}</strong> <span className="text-ink-secondary">{a.external_id}</span></p>
+              <div className="flex items-start gap-2.5"><Avatar name={a.member_name} src={a.member_photo} size={36} /><div><p className="text-sm"><strong>{a.member_name}</strong> <span className="text-ink-secondary">{a.external_id}</span></p>
               <p className="text-xs text-ink-secondary">{fmtDateTime(a.timestamp)}{a.distance_m != null ? ` · ${Math.round(a.distance_m)} m` : ''} · risk {a.risk_score ?? 0}</p>
-              <Reasons reasons={a.reasons} />{a.override_reason && <p className="text-xs text-ink-secondary">Reason: {a.override_reason}</p>}</div>
+              <Reasons reasons={a.reasons} />{a.override_reason && <p className="text-xs text-ink-secondary">Reason: {a.override_reason}</p>}</div></div>
               <div className="flex items-center gap-2"><StatusBadge status={a.status} /><FlagActions record={a} onDone={load} /></div>
             </div>))}</div> : <Empty text="No sign-ins yet. Students scan the QR or enter the code." />}
         </Card>
@@ -1533,7 +1555,10 @@ export function SessionLive() {
           </form>
         </Card>
         <Card title={`Absent (${absent.length})`}>
-          {absent.length ? <p className="text-sm text-ink-secondary">{absent.map((m) => `${m.name} (${m.external_id})`).join(', ')}</p> : <Empty text="Every enrolled student has a sign-in attempt." />}
+          {absent.length ? <div className="flex flex-wrap gap-2">{absent.map((m) => (
+            <span key={m.id} className="inline-flex items-center gap-2 rounded-full border border-line px-2.5 py-1 text-sm text-ink-secondary">
+              <Avatar name={m.name} src={m.photo} size={24} />{m.name} ({m.external_id})</span>))}</div>
+            : <Empty text="Every enrolled student has a sign-in attempt." />}
         </Card>
       </div>
     </div>
@@ -1564,7 +1589,7 @@ export function CompanyBoard() {
   const list = (title: string, rows: Member[]) => <Card title={`${title} (${rows.length})`}>
     {rows.length ? <div className="space-y-2">{rows.map((m) => { const a = byMember.get(m.id); return (
       <div key={m.id} className="flex items-center justify-between rounded-xl border border-line px-3 py-2">
-        <span className="text-sm"><strong>{m.name}</strong> <span className="text-ink-secondary">{m.external_id}</span>{a && <><br /><span className="text-xs text-ink-secondary">{a.team_name ?? ''} · {fmtDateTime(a.timestamp)}</span></>}</span>
+        <span className="flex items-center gap-2.5 text-sm"><Avatar name={m.name} src={m.photo} size={36} /><span><strong>{m.name}</strong> <span className="text-ink-secondary">{m.external_id}</span>{a && <><br /><span className="text-xs text-ink-secondary">{a.team_name ?? ''} · {fmtDateTime(a.timestamp)}</span></>}</span></span>
         {a ? <StatusBadge status={a.status} /> : <StatusBadge status="absent" />}
       </div>); })}</div> : <Empty text="Nobody here right now." />}
   </Card>;
@@ -1625,7 +1650,7 @@ export function CompanyBoard() {
     <Card title="Flagged check-in events" subtitle="Review with evidence; accept or reject with a note">
       {flagged.length ? <div className="space-y-2">{flagged.map((a) => (
         <div key={a.id} className="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-late bg-late-bg px-3 py-2">
-          <div><p className="text-sm"><strong>{a.member_name}</strong> · {kindLabel(a.kind)} · {fmtDateTime(a.timestamp)}</p><Reasons reasons={a.reasons} /></div>
+          <div className="flex items-start gap-2.5"><Avatar name={a.member_name} src={a.member_photo} size={36} /><div><p className="text-sm"><strong>{a.member_name}</strong> · {kindLabel(a.kind)} · {fmtDateTime(a.timestamp)}</p><Reasons reasons={a.reasons} /></div></div>
           <FlagActions record={a} onDone={load} />
         </div>))}</div> : <Empty text="No flagged check-in events today." />}
     </Card>
@@ -1659,7 +1684,7 @@ export function History() {
       {loading ? <Loading /> : rows.length ? <div className="overflow-x-auto"><table className="w-full min-w-[860px] text-left text-sm">
         <thead><tr className="border-b text-xs uppercase text-ink-secondary"><th className="py-2">Member</th><th>When</th><th>{institution ? 'Course' : 'Team'}</th><th>Kind</th><th>Status</th><th>Distance</th><th>Risk</th><th></th></tr></thead>
         <tbody>{rows.map((a) => <tr key={a.id} className="border-b border-line align-top">
-          <td className="py-2.5"><strong>{a.member_name}</strong><br /><span className="font-mono text-xs text-ink-secondary">{a.external_id}</span><Reasons reasons={a.reasons} /></td>
+          <td className="py-2.5"><span className="flex items-start gap-2.5"><Avatar name={a.member_name} src={a.member_photo} size={36} /><span><strong>{a.member_name}</strong><br /><span className="font-mono text-xs text-ink-secondary">{a.external_id}</span><Reasons reasons={a.reasons} /></span></span></td>
           <td>{fmtDateTime(a.timestamp)}</td><td>{a.course_name ? courseDisplayLabel(a) : a.team_name ?? '—'}</td><td className="capitalize">{kindLabel(a.kind)}</td>
           <td><StatusBadge status={a.status} /></td><td>{a.distance_m == null ? '—' : `${Math.round(a.distance_m)} m`}</td><td>{a.risk_score ?? 0}</td>
           <td><FlagActions record={a} onDone={reload} /></td>
@@ -1743,6 +1768,8 @@ const AUDIT_LABELS: Record<string, string> = {
   'member.bulk_imported': 'Bulk member upload (CSV)',
   'auth.password_changed': 'Password changed',
   'organisation.updated': 'Organisation settings updated',
+  'profile_picture.updated': 'Profile picture updated',
+  'profile_picture.removed': 'Profile picture removed',
   'department.updated': 'Department / unit updated',
   'session.started': 'Session started',
   'session.ended': 'Session ended',
@@ -1890,6 +1917,11 @@ export function Settings() {
     )}
     <div className="grid gap-5 lg:grid-cols-2">
       <Card title="Your account">
+        <div className="mb-5">
+          <ProfilePictureUpload name={user?.name} src={user?.avatar}
+            label={managing ? 'Super Admin profile picture' : 'Your profile picture'}
+            onSave={async (image) => { await api.setProfilePicture('self', image); await refresh(); }} />
+        </div>
         <dl className="space-y-2 text-sm">
           <div className="flex justify-between gap-3 border-b border-line pb-2"><dt className="text-ink-secondary">Name</dt><dd className="font-bold">{user?.name}</dd></div>
           <div className="flex justify-between gap-3 border-b border-line pb-2"><dt className="text-ink-secondary">Role</dt><dd className="font-bold capitalize">{user?.role?.replace(/_/g, ' ')}</dd></div>
@@ -1911,7 +1943,12 @@ export function Settings() {
         </form>
       </Card>
       <Card title="Organisation" subtitle={isAdminRole(user) ? 'Admin only. Changes apply to new sessions and check-ins.' : 'Only admins can change organisation settings.'}>
-        {isAdminRole(user) ? <form onSubmit={saveOrg} className="space-y-3">
+        {isAdminRole(user) ? <><div className="mb-4">
+          <ProfilePictureUpload name={organisation?.name} src={organisation?.logo}
+            label="Organisation logo" shape="contain"
+            onSave={async (image) => { await api.setProfilePicture('organisation', image); await refresh(); }} />
+        </div>
+        <form onSubmit={saveOrg} className="space-y-3">
           <Field label="Organisation name"><input required className={inputCls} value={orgForm.name} onChange={(e) => setOrgForm({ ...orgForm, name: e.target.value })} /></Field>
           <Field label="Geofence radius (metres)"><input required type="number" min="50" max="5000" className={inputCls} value={orgForm.radiusM} onChange={(e) => setOrgForm({ ...orgForm, radiusM: e.target.value })} /></Field>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -1949,7 +1986,7 @@ export function Settings() {
             }}><MapPin className="h-4 w-4" /> Use my location</button>
             <button className={btnPrimary} disabled={busy}>{busy ? 'Saving…' : 'Save organisation settings'}</button>
           </div>
-        </form> : <Empty text="Ask your organisation admin to change the name, geofence or main location." />}
+        </form></> : <Empty text="Ask your organisation admin to change the name, geofence or main location." />}
       </Card>
     </div>
   </div>;

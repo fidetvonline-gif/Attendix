@@ -18,6 +18,7 @@ import { useAuth } from '@/lib/auth';
 import { createPasskey, deviceSignal, fmtDateTime, getLocation, getPasskeyAssertion, haversineMeters, passkeySupported } from '@/lib/device';
 import { btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, Field, inputCls, kindLabel, Loading, Reasons, StatusBadge } from '@/components/common';
 import type { Course, Member, Organisation, Team } from '@/lib/types';
+import { Avatar, OrgLogo } from '@/components/profile-picture';
 
 export function Home() {
   const { user, organisation } = useAuth();
@@ -941,8 +942,13 @@ export function MemberId() {
         <section className="overflow-hidden rounded-lg bg-brand-hover p-6 text-brand-text">
           <div className="flex flex-wrap items-center justify-between gap-5">
             <div>
-              <p className="text-xs font-black uppercase tracking-[0.25em] text-brand-text">Attendix · {org.name}</p>
-              <h2 className="mt-2 text-3xl font-black">{member.name}</h2>
+              <p className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.25em] text-brand-text">
+                {org.logo && <OrgLogo name={org.name} src={org.logo} size={28} />}
+                Attendix · {org.name}</p>
+              <div className="mt-3 flex items-center gap-3">
+                <Avatar name={member.name} src={member.photo} size={64} className="border-surface/40" />
+                <h2 className="text-3xl font-black">{member.name}</h2>
+              </div>
               <p className="mt-1 font-mono text-brand-text">{member.external_id}</p>
               <p className="mt-2 text-sm text-brand-text/80">{member.department_name ?? ''} {member.programme ?? ''} {member.year_of_study ?? ''}</p>
               <p className="mt-3 inline-flex items-center gap-1 rounded-full bg-surface/10 px-3 py-1 text-xs font-bold"><ShieldCheck className="h-4 w-4" />{member.passkey_enrolled ? 'Passkey enrolled' : 'Passkey not enrolled yet'}</p>
