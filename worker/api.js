@@ -187,9 +187,16 @@ export async function handleApi(request, env) {
     }
     if (path === 'members' && method === 'GET') {
       const denied = requireRole('admin', 'lecturer', 'manager'); if (denied) return denied;
-      const { results } = await db.prepare(
-        'SELECT id,name,external_id,department_id,department_name,programme,year_of_study,session_year,semester,status,created_at,credential_id IS NOT NULL AS passkey_enrolled FROM members WHERE organisation_id=? ORDER BY name')
-        .bind(auth.organisationId).all();
+      let results;
+      try {
+        ({ results } = await db.prepare(
+          'SELECT id,name,external_id,department_id,department_name,programme,year_of_study,session_year,semester,status,created_at,institution_name,institution_type,institution_regulator,credential_id IS NOT NULL AS passkey_enrolled FROM members WHERE organisation_id=? ORDER BY name')
+          .bind(auth.organisationId).all());
+      } catch { // migration 0003 not applied yet
+        ({ results } = await db.prepare(
+          'SELECT id,name,external_id,department_id,department_name,programme,year_of_study,session_year,semester,status,created_at,credential_id IS NOT NULL AS passkey_enrolled FROM members WHERE organisation_id=? ORDER BY name')
+          .bind(auth.organisationId).all());
+      }
       return json({ members: results });
     }
     if (segments[0] === 'members' && segments[2] === 'enrollments' && method === 'POST') {
@@ -431,24 +438,65 @@ export async function handleApi(request, env) {
       const existing = await db.prepare('SELECT id,name,external_id,credential_id IS NOT NULL AS passkey_enrolled FROM members WHERE organisation_id=? AND external_id=?').bind(org.id, externalId).first();
       if (existing) return json({ member: existing, organisation: org, alreadyRegistered: true });
       const id = randomId();
-      const statements = [
-        db.prepare(`INSERT INTO members (id,organisation_id,department_id,name,external_id,department_name,programme,year_of_study,session_year,semester,semester_year) VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
-          .bind(id, org.id, body.departmentId ?? null, name, externalId, body.departmentName ?? null, body.programme ?? null, body.yearOfStudy ?? null, body.sessionYear ?? null, body.semester ?? null, body.semesterYear ?? null),
-      ];
+      // NBTE/NUC flow fields (migration 0003). Insert with them when the
+      // columns exist; fall back gracefully until the migration is applied
+      // to the live D1 database so registration never breaks.
+      try {
+        await db.prepare(`INSERT INTO members (id,organisation_id,department_id,name,external_id,department_name,programme,year_of_study,session_year,semester,semester_year,institution_name,institution_type,institution_regulator,nbte_institution_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+          .bind(id, org.id, body.departmentId ?? null, name, externalId, body.departmentName ?? null, body.programme ?? null, body.yearOfStudy ?? null, body.sessionYear ?? null, body.semester ?? null, body.semesterYear ?? null,
+            body.institutionName ?? null, body.institutionType ?? null, body.institutionRegulator ?? null, body.nbteInstitutionId ?? null).run();
+      } catch {
+        await db.prepare(`INSERT INTO members (id,organisation_id,department_id,name,external_id,department_name,programme,year_of_study,session_year,semester,semester_year) VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
+          .bind(id, org.id, body.departmentId ?? null, name, externalId, body.departmentName ?? null, body.programme ?? null, body.yearOfStudy ?? null, body.sessionYear ?? null, body.semester ?? null, body.semesterYear ?? null).run();
+      }
+      const statements = [];
       // Only enrol into courses that belong to this organisation.
       for (const courseId of courseIds) {
         const course = await db.prepare('SELECT id FROM courses WHERE id=? AND organisation_id=?').bind(courseId, org.id).first();
         if (course) statements.push(db.prepare('INSERT OR IGNORE INTO enrollments (id,member_id,course_id) VALUES (?,?,?)').bind(randomId(), id, courseId));
       }
+      // NBTE/NUC curriculum courses: find or create the organisation course
+      // record (labelled with its source) so lecturer sessions and
+      // attendance work on real enrollments.
+      const curriculumCourses = Array.isArray(body.curriculumCourses) ? body.curriculumCourses.slice(0, 30) : [];
+      let curriculumEnrolled = 0;
+      for (const cc of curriculumCourses) {
+        const code = String(cc?.code ?? '').trim().slice(0, 20);
+        const title = String(cc?.title ?? '').trim().slice(0, 160);
+        if (!code || !title) continue;
+        const courseName = `${code} — ${title}`;
+        let course = null;
+        try {
+          course = await db.prepare('SELECT id FROM courses WHERE organisation_id=? AND course_code=? AND programme IS ? AND year_of_study IS ? AND semester IS ?')
+            .bind(org.id, code, body.programme ?? null, body.yearOfStudy ?? null, body.semester ?? null).first();
+        } catch { /* course_code column not migrated yet */ }
+        if (!course) {
+          course = await db.prepare('SELECT id FROM courses WHERE organisation_id=? AND course_name=?').bind(org.id, courseName).first();
+        }
+        if (!course) {
+          const courseId = randomId();
+          try {
+            await db.prepare(`INSERT INTO courses (id,organisation_id,course_name,department_name,programme,year_of_study,semester,session_year,course_code,credit_units,source) VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
+              .bind(courseId, org.id, courseName, body.departmentName ?? null, body.programme ?? null, body.yearOfStudy ?? null, body.semester ?? null, body.sessionYear ?? null,
+                code, Number.isFinite(cc.creditUnits) ? cc.creditUnits : null, String(cc.source ?? 'NBTE curriculum').slice(0, 60)).run();
+          } catch {
+            await db.prepare(`INSERT INTO courses (id,organisation_id,course_name,department_name,programme,year_of_study,semester,session_year) VALUES (?,?,?,?,?,?,?,?)`)
+              .bind(courseId, org.id, courseName, body.departmentName ?? null, body.programme ?? null, body.yearOfStudy ?? null, body.semester ?? null, body.sessionYear ?? null).run();
+          }
+          course = { id: courseId };
+        }
+        statements.push(db.prepare('INSERT OR IGNORE INTO enrollments (id,member_id,course_id) VALUES (?,?,?)').bind(randomId(), id, course.id));
+        curriculumEnrolled++;
+      }
       if (teamId) {
         const team = await db.prepare('SELECT id FROM teams WHERE id=? AND organisation_id=?').bind(teamId, org.id).first();
         if (team) statements.push(db.prepare('INSERT OR IGNORE INTO team_members (id,member_id,team_id) VALUES (?,?,?)').bind(randomId(), id, teamId));
       }
-      await db.batch(statements);
+      if (statements.length) await db.batch(statements);
       await audit('member.created', 'member', id,
-        { name, externalId, courseCount: courseIds.length, teamAssigned: !!teamId, source: 'public-self-registration' },
+        { name, externalId, courseCount: courseIds.length + curriculumEnrolled, curriculumCourseCount: curriculumEnrolled, institutionName: body.institutionName ?? null, programme: body.programme ?? null, teamAssigned: !!teamId, source: 'public-self-registration' },
         { organisationId: org.id, actorId: null });
-      return json({ member: { id, name, external_id: externalId, passkey_enrolled: 0 }, organisation: org }, 201);
+      return json({ member: { id, name, external_id: externalId, passkey_enrolled: 0 }, organisation: org, curriculumEnrolled }, 201);
     }
     if (segments[0] === 'public' && segments[1] === 'organisations' && segments[3] === 'member' && method === 'GET') {
       const org = await orgByInvite(db, decodeURIComponent(segments[2]));

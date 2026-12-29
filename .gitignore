@@ -12,3 +12,6 @@ coverage/
 # Generated import SQL can contain personal records — never commit it
 import.sql
 *-import.sql
+
+# NBTE harvest cache (resumable, not committed)
+.nbte-cache/

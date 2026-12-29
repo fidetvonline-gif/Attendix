@@ -1,0 +1,11 @@
+{
+  "source": "National Board for Technical Education (NBTE) public register",
+  "sourceUrl": "https://www.digitalnbte.nbte.gov.ng/Public/Institutions",
+  "harvestedAt": "2026-12-29",
+  "institutionsListedByNbte": 3668,
+  "institutionsHarvested": 3668,
+  "programmeScope": "polytechnic",
+  "institutionsWithProgrammesHarvested": 208,
+  "totalProgrammesHarvested": 5166,
+  "note": "Programmes harvested for polytechnics first; re-run scripts/harvest-nbte.mjs --programmes=all to extend coverage. Cached pages in .nbte-cache make re-runs resumable."
+}

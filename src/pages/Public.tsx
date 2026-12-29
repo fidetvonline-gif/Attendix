@@ -8,6 +8,11 @@ import {
   LogIn, MapPin, ScanLine, ShieldCheck, Sparkles, UserPlus,
 } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
+import {
+  loadInstitutionIndex, loadDepartments, loadCurriculum, searchInstitutions,
+  levelsForProgramme, sessionOptions, curriculumCourses,
+} from '@/lib/institutions';
+import type { InstitutionOption, ProgrammeOption } from '@/lib/institutions';
 import { useAuth } from '@/lib/auth';
 import { createPasskey, deviceSignal, fmtDateTime, getLocation, getPasskeyAssertion, haversineMeters, passkeySupported } from '@/lib/device';
 import { btnPrimary, btnSecondary, Card, Empty, ErrorBox, Field, inputCls, Loading, Reasons, StatusBadge } from '@/components/common';
@@ -176,11 +181,41 @@ export function Register() {
   const [form, setForm] = useState({ name: '', externalId: '', departmentName: '', programme: '', yearOfStudy: '', sessionYear: '', semester: '', teamId: '' });
   const [courseIds, setCourseIds] = useState<string[]>([]);
   const [done, setDone] = useState<Member | null>(null); const [submitting, setSubmitting] = useState(false);
+  // NBTE / NUC institution flow state
+  const [instIndex, setInstIndex] = useState<InstitutionOption[]>([]);
+  const [instMeta, setInstMeta] = useState<any>(null);
+  const [instQuery, setInstQuery] = useState('');
+  const [institution, setInstitution] = useState<InstitutionOption | null>(null);
+  const [departments, setDepartments] = useState<{ department: string; programmes: ProgrammeOption[] }[]>([]);
+  const [deptNote, setDeptNote] = useState('');
+  const [curriculum, setCurriculum] = useState<any>(null);
+  const [curriculumSelected, setCurriculumSelected] = useState<string[]>([]);
   useEffect(() => {
     if (!org) return;
-    if (org.type === 'institution') api.publicCourses(code).then((r) => setCourses(r.courses)).catch(() => setCourses([]));
-    else api.publicTeams(code).then((r) => setTeams(r.teams)).catch(() => setTeams([]));
+    if (org.type === 'institution') {
+      api.publicCourses(code).then((r) => setCourses(r.courses)).catch(() => setCourses([]));
+      loadInstitutionIndex().then(({ institutions, nbteMeta }) => { setInstIndex(institutions); setInstMeta(nbteMeta); }).catch(() => {});
+      loadCurriculum().then(setCurriculum).catch(() => {});
+    } else api.publicTeams(code).then((r) => setTeams(r.teams)).catch(() => setTeams([]));
   }, [org, code]);
+  const instResults = useMemo(() => searchInstitutions(instIndex, instQuery, 30), [instIndex, instQuery]);
+  const chooseInstitution = async (inst: InstitutionOption) => {
+    setInstitution(inst); setInstQuery(inst.n);
+    setForm((f) => ({ ...f, departmentName: '', programme: '', yearOfStudy: '' }));
+    setCurriculumSelected([]);
+    const { departments: depts, sourceNote } = await loadDepartments(inst);
+    setDepartments(depts); setDeptNote(sourceNote);
+  };
+  const deptProgrammes = departments.find((d) => d.department === form.departmentName)?.programmes ?? [];
+  const levelOptions = form.programme ? levelsForProgramme(form.programme, institution?.t ?? '') : [];
+  const curriculumResult = form.programme && form.yearOfStudy && form.semester
+    ? curriculumCourses(curriculum, form.programme, form.yearOfStudy, form.semester) : null;
+  useEffect(() => {
+    // Pre-select all curriculum courses for the chosen level/semester;
+    // the student confirms by unticking any they are not registering.
+    setCurriculumSelected(curriculumResult ? curriculumResult.courses.map((c: any) => c.code) : []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.programme, form.yearOfStudy, form.semester, curriculum]);
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
   const enrolPasskey = async (member: Member) => {
     if (!passkeySupported()) { toast.error('Passkeys are not supported in this browser. Registration is saved; enrol on your phone browser.'); return; }
@@ -196,7 +231,17 @@ export function Register() {
     e.preventDefault(); if (!org) return;
     setSubmitting(true); setError(null);
     try {
-      const r = await api.publicRegister(code, { ...form, courseIds, teamId: form.teamId || undefined });
+      const chosenCurriculum = curriculumResult
+        ? curriculumResult.courses.filter((c: any) => curriculumSelected.includes(c.code))
+          .map((c: any) => ({ code: c.code, title: c.title, creditUnits: c.creditUnits, source: 'NBTE curriculum' }))
+        : [];
+      const r = await api.publicRegister(code, {
+        ...form, courseIds, teamId: form.teamId || undefined,
+        institutionName: institution?.n, institutionType: institution?.t,
+        institutionRegulator: institution?.regulator,
+        nbteInstitutionId: institution?.regulator === 'NBTE' ? institution.id : undefined,
+        curriculumCourses: chosenCurriculum,
+      });
       setDone(r.member);
       localStorage.setItem('attendix-member', JSON.stringify({ inviteCode: code.toUpperCase(), externalId: form.externalId, memberId: r.member.id, name: form.name }));
       toast.success(r.alreadyRegistered ? 'You were already registered — profile loaded' : 'Registration complete');
@@ -231,22 +276,93 @@ export function Register() {
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Full name"><input required className={inputCls} value={form.name} onChange={(e) => set('name', e.target.value)} /></Field>
               <Field label={org.type === 'institution' ? 'Matric number' : 'Staff ID'}><input required className={inputCls} value={form.externalId} onChange={(e) => set('externalId', e.target.value)} /></Field>
-              <Field label={org.type === 'institution' ? 'Department' : 'Department / unit'}><input className={inputCls} value={form.departmentName} onChange={(e) => set('departmentName', e.target.value)} /></Field>
-              {org.type === 'institution' ? <>
-                <Field label="Programme"><input className={inputCls} value={form.programme} onChange={(e) => set('programme', e.target.value)} placeholder="HND / ND / BSc" /></Field>
-                <Field label="Level / year of study"><input className={inputCls} value={form.yearOfStudy} onChange={(e) => set('yearOfStudy', e.target.value)} placeholder="HND 2" /></Field>
-                <Field label="Session year"><input className={inputCls} value={form.sessionYear} onChange={(e) => set('sessionYear', e.target.value)} placeholder="2026/2027" /></Field>
-                <Field label="Semester"><select className={inputCls} value={form.semester} onChange={(e) => set('semester', e.target.value)}><option value="">Select</option><option>First</option><option>Second</option></select></Field>
-              </> : <Field label="Team / shift"><select className={inputCls} value={form.teamId} onChange={(e) => set('teamId', e.target.value)}><option value="">Select team (if assigned)</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}{t.shift_start ? ` · ${t.shift_start}-${t.shift_end ?? ''}` : ''}</option>)}</select></Field>}
+              {org.type !== 'institution' && <>
+                <Field label="Department / unit"><input className={inputCls} value={form.departmentName} onChange={(e) => set('departmentName', e.target.value)} /></Field>
+                <Field label="Team / shift"><select className={inputCls} value={form.teamId} onChange={(e) => set('teamId', e.target.value)}><option value="">Select team (if assigned)</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}{t.shift_start ? ` · ${t.shift_start}-${t.shift_end ?? ''}` : ''}</option>)}</select></Field>
+              </>}
             </div>
-            {org.type === 'institution' && <div>
-              <p className="mb-2 text-xs font-bold uppercase tracking-wide text-neutral-500">Registered courses</p>
-              {courses.length ? <div className="grid gap-2 sm:grid-cols-2">{courses.map((c) => (
-                <label key={c.id} className={`flex cursor-pointer gap-2 rounded-xl border p-3 text-sm ${courseIds.includes(c.id) ? 'border-emerald-700 bg-emerald-50' : 'border-neutral-200'}`}>
-                  <input type="checkbox" checked={courseIds.includes(c.id)} onChange={(e) => setCourseIds((ids) => e.target.checked ? [...ids, c.id] : ids.filter((id) => id !== c.id))} />
-                  <span><strong>{c.course_name}</strong><br /><span className="text-neutral-500">{c.department_name ?? ''} {c.year_of_study ?? ''}</span></span>
-                </label>))}</div> : <Empty text="No courses have been created yet. Ask your lecturer/admin to add courses, then register again to select them." />}
-            </div>}
+            {org.type === 'institution' && <>
+              <div>
+                <Field label="Find your institution">
+                  <input className={inputCls} value={instQuery} placeholder="Search polytechnics, universities, colleges… e.g. Federal Polytechnic Ukana"
+                    onChange={(e) => { setInstQuery(e.target.value); setInstitution(null); }} />
+                </Field>
+                <p className="mt-1 text-xs text-neutral-500">
+                  {instIndex.length ? `${instIndex.length.toLocaleString()} institutions — NBTE register (polytechnics & technical institutions) and NUC-approved universities${instMeta?.harvestedAt ? `, as at ${instMeta.harvestedAt}` : ''}.` : 'Loading institution database…'}
+                </p>
+                {!institution && instQuery.trim().length >= 2 && (
+                  <div className="mt-2 max-h-64 space-y-1 overflow-y-auto">
+                    {instResults.length ? instResults.map((inst) => (
+                      <button key={`${inst.regulator}-${inst.id}`} type="button" onClick={() => void chooseInstitution(inst)}
+                        className="block w-full rounded-xl border border-neutral-200 px-3 py-2 text-left text-sm hover:border-emerald-700 hover:bg-emerald-50">
+                        <strong>{inst.n}</strong><br />
+                        <span className="text-neutral-500">{inst.t} · {inst.o}{inst.s ? ` · ${inst.s}` : ''} · {inst.regulator}{inst.c ? ` · ${inst.c} approved programmes` : ''}</span>
+                      </button>)) : <Empty text="No institution matches that search. Check the spelling, or continue and type your department/programme manually." />}
+                  </div>
+                )}
+                {institution && <p className="mt-2 flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-900">
+                  <CheckCircle2 className="h-5 w-5" />{institution.n} · {institution.t} · {institution.regulator}
+                </p>}
+              </div>
+              {deptNote && <p className="text-xs text-neutral-500">{deptNote}</p>}
+              <div className="grid gap-4 sm:grid-cols-2">
+                {departments.length ? <>
+                  <Field label="Department">
+                    <select required className={inputCls} value={form.departmentName}
+                      onChange={(e) => setForm((f) => ({ ...f, departmentName: e.target.value, programme: '', yearOfStudy: '' }))}>
+                      <option value="">Select approved department</option>
+                      {departments.map((d) => <option key={d.department} value={d.department}>{d.department}</option>)}
+                    </select>
+                  </Field>
+                  <Field label="Programme">
+                    <select required className={inputCls} value={form.programme} disabled={!form.departmentName}
+                      onChange={(e) => setForm((f) => ({ ...f, programme: e.target.value, yearOfStudy: '' }))}>
+                      <option value="">Select approved programme</option>
+                      {deptProgrammes.map((p) => <option key={p.name} value={p.name}>{p.name}{p.accreditation ? ` — ${p.accreditation}` : ''}{p.status && p.status !== 'Active' ? ` (${p.status})` : ''}</option>)}
+                    </select>
+                  </Field>
+                </> : <>
+                  <Field label="Department"><input className={inputCls} value={form.departmentName} onChange={(e) => set('departmentName', e.target.value)} placeholder="e.g. Computer Science" /></Field>
+                  <Field label="Programme"><input className={inputCls} value={form.programme} onChange={(e) => set('programme', e.target.value)} placeholder="e.g. ND Computer Science / B.Sc. Computer Science" /></Field>
+                </>}
+                <Field label="Level">
+                  {levelOptions.length
+                    ? <select required className={inputCls} value={form.yearOfStudy} onChange={(e) => set('yearOfStudy', e.target.value)}>
+                        <option value="">Select level</option>
+                        {levelOptions.map((l) => <option key={l} value={l}>{l}</option>)}
+                      </select>
+                    : <input className={inputCls} value={form.yearOfStudy} onChange={(e) => set('yearOfStudy', e.target.value)} placeholder="ND1 / HND2 / 300 Level" />}
+                </Field>
+                <Field label="Session">
+                  <select required className={inputCls} value={form.sessionYear} onChange={(e) => set('sessionYear', e.target.value)}>
+                    <option value="">Select session</option>
+                    {sessionOptions().map((s) => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                </Field>
+                <Field label="Semester"><select required className={inputCls} value={form.semester} onChange={(e) => set('semester', e.target.value)}><option value="">Select</option><option>First</option><option>Second</option></select></Field>
+              </div>
+              <div>
+                <p className="mb-2 text-xs font-bold uppercase tracking-wide text-neutral-500">Registered courses</p>
+                {curriculumResult ? <>
+                  <p className="mb-2 text-xs text-neutral-500">NBTE curriculum courses for {form.programme}, {form.yearOfStudy}, {form.semester} semester — untick any you are not registering.</p>
+                  <div className="grid gap-2 sm:grid-cols-2">{curriculumResult.courses.map((c: any) => (
+                    <label key={c.code} className={`flex cursor-pointer gap-2 rounded-xl border p-3 text-sm ${curriculumSelected.includes(c.code) ? 'border-emerald-700 bg-emerald-50' : 'border-neutral-200'}`}>
+                      <input type="checkbox" checked={curriculumSelected.includes(c.code)}
+                        onChange={(e) => setCurriculumSelected((ids) => e.target.checked ? [...ids, c.code] : ids.filter((id) => id !== c.code))} />
+                      <span><strong>{c.code}</strong> — {c.title}{c.creditUnits ? <><br /><span className="text-neutral-500">{c.creditUnits} credit units · NBTE curriculum</span></> : null}</span>
+                    </label>))}</div>
+                </> : <>
+                  {form.programme && form.yearOfStudy && form.semester && (
+                    <p className="mb-2 text-xs text-neutral-500">Curriculum courses are not yet loaded for this programme — select from your institution courses below.</p>
+                  )}
+                  {courses.length ? <div className="grid gap-2 sm:grid-cols-2">{courses.map((c) => (
+                    <label key={c.id} className={`flex cursor-pointer gap-2 rounded-xl border p-3 text-sm ${courseIds.includes(c.id) ? 'border-emerald-700 bg-emerald-50' : 'border-neutral-200'}`}>
+                      <input type="checkbox" checked={courseIds.includes(c.id)} onChange={(e) => setCourseIds((ids) => e.target.checked ? [...ids, c.id] : ids.filter((id) => id !== c.id))} />
+                      <span><strong>{c.course_name}</strong><br /><span className="text-neutral-500">{c.department_name ?? ''} {c.year_of_study ?? ''}</span></span>
+                    </label>))}</div> : <Empty text="No institution courses have been created yet. You can complete registration now and your lecturer/admin can enrol you into courses." />}
+                </>}
+              </div>
+            </>}
             <button className={`${btnPrimary} w-full`} disabled={submitting}>{submitting ? 'Registering…' : 'Complete registration'}</button>
           </form>
         </Card>

@@ -22,9 +22,16 @@ Public/member screens (no staff account needed, organisation invite code):
 - Home with institution and company entry points
 - Organisation setup with type selection; staff sign-in with role-based,
   organisation-type-aware routing and guards
-- Student/staff self-registration (matric/staff ID, department/unit,
-  programme/level, course enrollment or team assignment), passkey enrolment,
-  registration PDF download
+- Student/staff self-registration, passkey enrolment, registration PDF.
+  Student flow: invite code → find your institution (all 3,668 NBTE-register
+  institutions plus NUC-approved universities, labelled by regulator) →
+  approved department → approved programme (accreditation status shown) →
+  level (ND1/ND2, HND1/HND2, or 100–500 Level for universities) → session →
+  semester → registered courses from the NBTE curriculum where sourced
+  (20 programmes), otherwise institution courses, honestly labelled.
+  Curriculum courses create/find real course records and enrollments.
+  Data: `public/data/nbte/` + `public/data/nuc/`, refresh with
+  `node scripts/harvest-nbte.mjs` (polite, cached, resumable)
 - Student check-in: camera QR scan or session ID + rotating 6-digit code,
   passkey assertion, live geolocation, verified/flagged/blocked result with
   distance, risk score and reasons

@@ -339,7 +339,8 @@ export function Members() {
       {filtered.length ? <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm">
         <thead><tr className="border-b text-xs uppercase text-neutral-400"><th className="py-2">Name</th><th>{institution ? 'Matric' : 'Staff ID'}</th><th>Department</th><th>{institution ? 'Courses' : 'Teams'}</th><th>Passkey</th><th></th></tr></thead>
         <tbody>{filtered.map((m) => <tr key={m.id} className="border-b border-neutral-100">
-          <td className="py-2.5 font-bold">{m.name}</td><td className="font-mono">{m.external_id}</td><td>{m.department_name ?? '—'}</td>
+          <td className="py-2.5 font-bold">{m.name}</td><td className="font-mono">{m.external_id}</td>
+          <td>{m.department_name ?? '—'}{institution && (m.programme || m.institution_name) && <span className="block text-xs text-neutral-500">{[m.programme, m.year_of_study, m.session_year, m.institution_name].filter(Boolean).join(' · ')}</span>}</td>
           <td>{institution ? data?.enrollments.filter((e) => e.member_id === m.id).map((e) => e.course_name).join(', ') || '—'
             : data?.teamMembers.filter((t) => t.member_id === m.id).map((t) => t.team_name).join(', ') || '—'}</td>
           <td>{m.passkey_enrolled ? <span className="font-bold text-emerald-700">Enrolled</span> : <span className="text-amber-700">Not yet</span>}</td>

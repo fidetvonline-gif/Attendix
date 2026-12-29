@@ -8,10 +8,25 @@ selected by organisation type at setup.
 
 ## 1. Institution interface
 
-Flow preserved from the original Attendix: student registers once (name,
-matric number, department, session year, semester, programme, level) and
-selects registered courses; one passkey enrolment covers all courses;
-registration PDF download; digital ID card with personal QR.
+Flow preserved from the original Attendix, upgraded with regulator data:
+student registers once — invite code, then find your institution from the
+NBTE public register (all 3,668 institutions; accredited programmes
+harvested for all 208 polytechnics, 5,166 programmes) or the NUC-approved
+universities list, labelled by regulator. Approved departments are derived
+by grouping the institution's accredited programmes; programme shows
+accreditation status. Level depends on the programme: ND1/ND2, HND1/HND2,
+100–500 Level for university degrees. Registered courses come from NBTE
+Curriculum and Course Specifications where sourced (20 programmes, 742
+courses in `public/data/nbte/curriculum.json`, source URL per programme);
+otherwise institution courses with honest labelling — courses are never
+invented. Curriculum selections find-or-create organisation course records
+(code, credit units, source labelled) and real enrollments. One passkey
+enrolment covers all courses; registration PDF; digital ID QR. Member
+records store institution name/type/regulator (migration 0003; API falls
+back gracefully until it is applied to live D1). Refresh NBTE data with
+`node scripts/harvest-nbte.mjs` (sequential, delayed, cached in
+`.nbte-cache/`, stops on 429; `--programmes=all` extends programme
+coverage beyond polytechnics).
 
 - Lecturer/admin: departments, staff accounts (admin/lecturer), courses
   CRUD with lecturer assignment, student management with course-enrollment

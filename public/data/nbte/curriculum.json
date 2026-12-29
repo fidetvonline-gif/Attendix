@@ -1,0 +1,4106 @@
+{
+  "source": "NBTE Curriculum and Course Specifications (digitalnbte.nbte.gov.ng/Public/Curriculum)",
+  "harvestedAt": "2026-12-29",
+  "programmes": {
+    "ND Computer Science": {
+      "sourceTitle": "ND Computer Science",
+      "sourceUrl": "https://www.digitalnbte.nbte.gov.ng/Public/DownloadCurriculum/p97481a542c60b0a0e855cc784b7ee254.pdf",
+      "courseCount": 38,
+      "levels": {
+        "ND1": {
+          "First": [
+            {
+              "code": "GNS 101",
+              "title": "Use of English I",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 111",
+              "title": "Citizenship Education I",
+              "creditUnits": 2
+            },
+            {
+              "code": "MSQ 111",
+              "title": "Mandatory Skills Qualification",
+              "creditUnits": 2
+            },
+            {
+              "code": "MTH 111",
+              "title": "Logic and Linear Algebra",
+              "creditUnits": 2
+            },
+            {
+              "code": "COM 111",
+              "title": "Introduction to Computing",
+              "creditUnits": 4
+            },
+            {
+              "code": "COM 112",
+              "title": "Introduction to Digital Electronics",
+              "creditUnits": 3
+            },
+            {
+              "code": "COM 113",
+              "title": "Introduction to Programming",
+              "creditUnits": 4
+            },
+            {
+              "code": "COM 114",
+              "title": "Computer Application Packages",
+              "creditUnits": 3
+            },
+            {
+              "code": "COM 115",
+              "title": "Fundamentals of Information and Cyber Security",
+              "creditUnits": 2
+            },
+            {
+              "code": "COM 116",
+              "title": "Introduction to Artificial Intelligence",
+              "creditUnits": 3
+            },
+            {
+              "code": "COM 117",
+              "title": "Web Technology I",
+              "creditUnits": 3
+            }
+          ],
+          "Second": [
+            {
+              "code": "GNS 102",
+              "title": "Communication in English I",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 121",
+              "title": "Citizenship Education II",
+              "creditUnits": 2
+            },
+            {
+              "code": "ENT 126",
+              "title": "Introduction to Entrepreneurship I",
+              "creditUnits": 3
+            },
+            {
+              "code": "COM 121",
+              "title": "Programming using C Language",
+              "creditUnits": 4
+            },
+            {
+              "code": "COM 122",
+              "title": "Introduction to Cloud Computing",
+              "creditUnits": 2
+            },
+            {
+              "code": "COM 123",
+              "title": "Programming Language using Java",
+              "creditUnits": 4
+            },
+            {
+              "code": "COM 124",
+              "title": "Data Structure and Algorithms",
+              "creditUnits": 3
+            },
+            {
+              "code": "COM 125",
+              "title": "Introduction to Systems Analysis and Design",
+              "creditUnits": 3
+            },
+            {
+              "code": "COM 126",
+              "title": "Computer System Maintenance and Upgrade",
+              "creditUnits": 3
+            },
+            {
+              "code": "COM 127",
+              "title": "Statistics for Computing",
+              "creditUnits": 2
+            }
+          ]
+        },
+        "ND2": {
+          "First": [
+            {
+              "code": "GNS 201",
+              "title": "Use of English II",
+              "creditUnits": 2
+            },
+            {
+              "code": "ENT 216",
+              "title": "Introduction to Entrepreneurship II",
+              "creditUnits": 3
+            },
+            {
+              "code": "AIT 211",
+              "title": "AI Applications and Prompt Engineering",
+              "creditUnits": 4
+            },
+            {
+              "code": "COM 211",
+              "title": "Programming Language using Python",
+              "creditUnits": 4
+            },
+            {
+              "code": "COM 212",
+              "title": "Introduction to Systems Programming",
+              "creditUnits": 2
+            },
+            {
+              "code": "COM 213",
+              "title": "Web Technology II",
+              "creditUnits": 3
+            },
+            {
+              "code": "COM 214",
+              "title": "File Organisation and Management",
+              "creditUnits": 2
+            },
+            {
+              "code": "COM 215",
+              "title": "Research Methods in Computer Science",
+              "creditUnits": 2
+            },
+            {
+              "code": "COM 216",
+              "title": "Seminar (Emerging Computing Technology)",
+              "creditUnits": 2
+            },
+            {
+              "code": "COM 217",
+              "title": "Students' Industrial Work Experience Scheme (SIWES)",
+              "creditUnits": 4
+            }
+          ],
+          "Second": [
+            {
+              "code": "GNS 202",
+              "title": "Communication in English II",
+              "creditUnits": 2
+            },
+            {
+              "code": "COM 221",
+              "title": "Basic Computer Networking",
+              "creditUnits": 3
+            },
+            {
+              "code": "COM 222",
+              "title": "Database Management Systems",
+              "creditUnits": 3
+            },
+            {
+              "code": "COM 223",
+              "title": "Basic Hardware Maintenance",
+              "creditUnits": 3
+            },
+            {
+              "code": "COM 224",
+              "title": "Management Information Systems",
+              "creditUnits": 3
+            },
+            {
+              "code": "COM 225",
+              "title": "Career Development, Professional Registration and Ethics in Computing",
+              "creditUnits": 2
+            },
+            {
+              "code": "COM 226",
+              "title": "Project",
+              "creditUnits": 4
+            }
+          ]
+        }
+      }
+    },
+    "ND Accountancy": {
+      "sourceTitle": "ND Accountancy",
+      "sourceUrl": "https://www.digitalnbte.nbte.gov.ng/Public/DownloadCurriculum/xb110e61684db4cf631ef5d9619ccb823.pdf",
+      "courseCount": 35,
+      "levels": {
+        "ND1": {
+          "First": [
+            {
+              "code": "OTM 101-102",
+              "title": "Technical English 1",
+              "creditUnits": 4
+            },
+            {
+              "code": "BFN 111",
+              "title": "Elements of Banking 1",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 111",
+              "title": "Citizenship Education",
+              "creditUnits": 2
+            },
+            {
+              "code": "BAM 112",
+              "title": "Business Mathematics 1",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 113",
+              "title": "Principles of Law",
+              "creditUnits": 2
+            },
+            {
+              "code": "BAM 211",
+              "title": "Principles of Management 1",
+              "creditUnits": 2
+            },
+            {
+              "code": "BFN 112",
+              "title": "Principles of Economics 1",
+              "creditUnits": 3
+            },
+            {
+              "code": "ACC 111",
+              "title": "Principles of Accounts 1",
+              "creditUnits": 4
+            },
+            {
+              "code": "OTM 113",
+              "title": "Information Communications Technology 1",
+              "creditUnits": 4
+            }
+          ],
+          "Second": [
+            {
+              "code": "GNS 121",
+              "title": "Citizenship Education",
+              "creditUnits": 2
+            },
+            {
+              "code": "OTM 201-202",
+              "title": "Technical English 2",
+              "creditUnits": 4
+            },
+            {
+              "code": "BAM 126",
+              "title": "Introduction to Entrepreneurship",
+              "creditUnits": 2
+            },
+            {
+              "code": "BAM 122",
+              "title": "Business Mathematics 2",
+              "creditUnits": 3
+            },
+            {
+              "code": "BFN 121",
+              "title": "Elements of Banking 2",
+              "creditUnits": 2
+            },
+            {
+              "code": "BAM 214",
+              "title": "Business Law",
+              "creditUnits": 2
+            },
+            {
+              "code": "BAM 221",
+              "title": "Principles of Management 2",
+              "creditUnits": 2
+            },
+            {
+              "code": "BFN 122",
+              "title": "Principles of Economics 2",
+              "creditUnits": 3
+            },
+            {
+              "code": "ACC 121",
+              "title": "Principles of Accounts 2",
+              "creditUnits": 4
+            },
+            {
+              "code": "OTM 214",
+              "title": "Information Communications Technology 2",
+              "creditUnits": 4
+            }
+          ]
+        },
+        "ND2": {
+          "First": [
+            {
+              "code": "ACC 214",
+              "title": "Taxation 1",
+              "creditUnits": 3
+            },
+            {
+              "code": "BFN 213",
+              "title": "Business Research Methods",
+              "creditUnits": 2
+            },
+            {
+              "code": "BAM 212",
+              "title": "Business Statistics 1",
+              "creditUnits": 3
+            },
+            {
+              "code": "ACC 213",
+              "title": "Auditing 1",
+              "creditUnits": 3
+            },
+            {
+              "code": "ACC 212",
+              "title": "Cost Accounting 1",
+              "creditUnits": 4
+            },
+            {
+              "code": "ACC 211",
+              "title": "Financial Accounting 1",
+              "creditUnits": 4
+            },
+            {
+              "code": "BAM 216",
+              "title": "Practice of Entrepreneurship",
+              "creditUnits": 2
+            },
+            {
+              "code": "BAM 424",
+              "title": "Company Law",
+              "creditUnits": 2
+            }
+          ],
+          "Second": [
+            {
+              "code": "BAM 222",
+              "title": "Business Statistics 2",
+              "creditUnits": 3
+            },
+            {
+              "code": "BFN 211",
+              "title": "Business Finance",
+              "creditUnits": 3
+            },
+            {
+              "code": "ACC 223",
+              "title": "Auditing 2",
+              "creditUnits": 3
+            },
+            {
+              "code": "ACC 222",
+              "title": "Cost Accounting 2",
+              "creditUnits": 4
+            },
+            {
+              "code": "ACC 224",
+              "title": "Taxation 2",
+              "creditUnits": 3
+            },
+            {
+              "code": "ACC 221",
+              "title": "Financial Accounting 2",
+              "creditUnits": 4
+            },
+            {
+              "code": "ACC 225",
+              "title": "Public Sector Accounting",
+              "creditUnits": 2
+            },
+            {
+              "code": "ACC 229",
+              "title": "Project",
+              "creditUnits": 2
+            }
+          ]
+        }
+      }
+    },
+    "ND Business Administration and Management": {
+      "sourceTitle": "ND Business Administration and Management",
+      "sourceUrl": "https://www.digitalnbte.nbte.gov.ng/Public/DownloadCurriculum/85a1578bd4eb7e4a5e2775e25bd841fac.pdf",
+      "courseCount": 36,
+      "levels": {
+        "ND1": {
+          "First": [
+            {
+              "code": "BAM 111",
+              "title": "Introduction to Business 1",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 112",
+              "title": "Business Mathematics 1",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 113",
+              "title": "Principles of Law",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 114",
+              "title": "Principles of Economics 1",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 121",
+              "title": "Principles of Accounts 1",
+              "creditUnits": 4
+            },
+            {
+              "code": "MKT 111",
+              "title": "Principles of Marketing",
+              "creditUnits": 3
+            },
+            {
+              "code": "PAD 111",
+              "title": "Elements of Public Administration",
+              "creditUnits": 3
+            },
+            {
+              "code": "PUS 111",
+              "title": "Principles of Purchasing",
+              "creditUnits": 3
+            },
+            {
+              "code": "GNS 1",
+              "title": "Citizenship Education",
+              "creditUnits": 2
+            }
+          ],
+          "Second": [
+            {
+              "code": "BAM 121",
+              "title": "Introduction to Business 2",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 122",
+              "title": "Business Mathematics 2",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 124",
+              "title": "Principles of Economics 2",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 126",
+              "title": "Introduction to Entrepreneurship",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 125",
+              "title": "Information Technology 1",
+              "creditUnits": 6
+            },
+            {
+              "code": "ACC 121",
+              "title": "Principles of Accounts 2",
+              "creditUnits": 4
+            },
+            {
+              "code": "BAM 123",
+              "title": "Introduction to Social Psychology",
+              "creditUnits": 3
+            },
+            {
+              "code": "GNS 102",
+              "title": "Communication in English",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 131",
+              "title": "Citizenship Education 2",
+              "creditUnits": 2
+            }
+          ]
+        },
+        "ND2": {
+          "First": [
+            {
+              "code": "BAM 211",
+              "title": "Principles of Management 1",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 212",
+              "title": "Business Statistics 1",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 213",
+              "title": "Office Management",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 214",
+              "title": "Business Law",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 216",
+              "title": "Practices of Entrepreneurship",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 215",
+              "title": "Information Technology 2",
+              "creditUnits": 6
+            },
+            {
+              "code": "BAM 217",
+              "title": "Research Method",
+              "creditUnits": 2
+            },
+            {
+              "code": "BAM 218",
+              "title": "Cost Accounting 1",
+              "creditUnits": 4
+            },
+            {
+              "code": "BAM 202",
+              "title": "Communication in English 1",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 214/220",
+              "title": "General Biology",
+              "creditUnits": 2
+            }
+          ],
+          "Second": [
+            {
+              "code": "BAM 221",
+              "title": "Principles of Management 2",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 222",
+              "title": "Business Statistics 2",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 223",
+              "title": "Elements of Production Management",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 224",
+              "title": "Elements of Human Capital Management",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 225",
+              "title": "Project",
+              "creditUnits": 5
+            },
+            {
+              "code": "ACC 212",
+              "title": "Cost Accounting 2",
+              "creditUnits": 4
+            },
+            {
+              "code": "GNS 202",
+              "title": "Communication in English 2",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 214/GNS 220",
+              "title": "Physics or Chemistry",
+              "creditUnits": 2
+            }
+          ]
+        }
+      }
+    },
+    "ND Mass Communication": {
+      "sourceTitle": "ND Mass Communication",
+      "sourceUrl": "https://www.digitalnbte.nbte.gov.ng/Public/DownloadCurriculum/O7b4d4f946c7f4a19ec22856fe4c3eba7.pdf",
+      "courseCount": 42,
+      "levels": {
+        "ND1": {
+          "First": [
+            {
+              "code": "GNS 111",
+              "title": "Citizenship Education",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 101",
+              "title": "Use of English",
+              "creditUnits": 2
+            },
+            {
+              "code": "MAC 111",
+              "title": "Media Writing and Style I",
+              "creditUnits": 3
+            },
+            {
+              "code": "MAC 112",
+              "title": "Foreign Languages",
+              "creditUnits": 2
+            },
+            {
+              "code": "MAC 113",
+              "title": "Computer Application for Media and Communication",
+              "creditUnits": 3
+            },
+            {
+              "code": "MAC 114",
+              "title": "Foundation of Media and Communication",
+              "creditUnits": 2
+            },
+            {
+              "code": "MAC 115",
+              "title": "Newswriting and Reporting I",
+              "creditUnits": 3
+            },
+            {
+              "code": "MAC 116",
+              "title": "Fundamentals of Broadcasting",
+              "creditUnits": 3
+            },
+            {
+              "code": "MAC 117",
+              "title": "Principles of Advertising",
+              "creditUnits": 3
+            },
+            {
+              "code": "MSQ",
+              "title": "Mandatory Skills Qualification",
+              "creditUnits": null
+            }
+          ],
+          "Second": [
+            {
+              "code": "GNS 102",
+              "title": "Communication in English I",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 121",
+              "title": "Citizenship Education",
+              "creditUnits": 2
+            },
+            {
+              "code": "MAC 121",
+              "title": "Media Writing and style II",
+              "creditUnits": 2
+            },
+            {
+              "code": "MAC 122",
+              "title": "Indigenous Communication System",
+              "creditUnits": 2
+            },
+            {
+              "code": "MAC 123",
+              "title": "Digital Communication",
+              "creditUnits": 3
+            },
+            {
+              "code": "MAC 124",
+              "title": "Graphics design for Media and Communication",
+              "creditUnits": 3
+            },
+            {
+              "code": "MAC 125",
+              "title": "Newswriting and Reporting II",
+              "creditUnits": 3
+            },
+            {
+              "code": "MAC 126",
+              "title": "Principles of Public Relations",
+              "creditUnits": 3
+            },
+            {
+              "code": "ENT 126",
+              "title": "Introduction to Entrepreneurship I",
+              "creditUnits": 3
+            },
+            {
+              "code": "MSQ",
+              "title": "Mandatory Skills Qualification",
+              "creditUnits": null
+            }
+          ]
+        },
+        "ND2": {
+          "First": [
+            {
+              "code": "GNS 201",
+              "title": "Use of English I",
+              "creditUnits": 2
+            },
+            {
+              "code": "MAC 211",
+              "title": "Introduction to Media and Communication Theories",
+              "creditUnits": 2
+            },
+            {
+              "code": "MAC 212",
+              "title": "Research Methods in Media and Communication",
+              "creditUnits": 2
+            },
+            {
+              "code": "MAC 213",
+              "title": "Editing and fact checking",
+              "creditUnits": 2
+            },
+            {
+              "code": "MAC 214",
+              "title": "Feature Writing",
+              "creditUnits": 2
+            },
+            {
+              "code": "MAC 215",
+              "title": "Media Communication and Society",
+              "creditUnits": 2
+            },
+            {
+              "code": "MAC 216",
+              "title": "Media and Communication Ethics",
+              "creditUnits": 2
+            },
+            {
+              "code": "MAC 217",
+              "title": "Photography in Media and Communication",
+              "creditUnits": 2
+            },
+            {
+              "code": "MAC 218",
+              "title": "Broadcast Production I",
+              "creditUnits": 3
+            },
+            {
+              "code": "MAC 219",
+              "title": "Foundations of Film Production",
+              "creditUnits": 3
+            },
+            {
+              "code": "ENT 216",
+              "title": "Introduction to Entrepreneurship II",
+              "creditUnits": 3
+            },
+            {
+              "code": "MAC 100",
+              "title": "SIWES",
+              "creditUnits": 2
+            }
+          ],
+          "Second": [
+            {
+              "code": "GNS 202",
+              "title": "Communication in English II",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 222",
+              "title": "Economics",
+              "creditUnits": 2
+            },
+            {
+              "code": "MAC 221",
+              "title": "Foundation of Child Rights Reporting and Advocacy",
+              "creditUnits": 2
+            },
+            {
+              "code": "MAC 222",
+              "title": "Speech Communication",
+              "creditUnits": 2
+            },
+            {
+              "code": "MAC 223",
+              "title": "Newspaper and Magazine Production",
+              "creditUnits": 3
+            },
+            {
+              "code": "MAC 224",
+              "title": "Broadcast Production II",
+              "creditUnits": 2
+            },
+            {
+              "code": "MAC 225",
+              "title": "Media and Communication Laws",
+              "creditUnits": 2
+            },
+            {
+              "code": "MAC 226",
+              "title": "Investigative and Interpretative Reporting",
+              "creditUnits": 3
+            },
+            {
+              "code": "MAC 227",
+              "title": "Media, Democracy and Governance",
+              "creditUnits": 2
+            },
+            {
+              "code": "MAC 228",
+              "title": "Project",
+              "creditUnits": 4
+            }
+          ]
+        }
+      },
+      "note": "MSQ rows have no course number and CU shown as '-' in source; creditUnits null."
+    },
+    "ND Science Laboratory Technology (SLT)": {
+      "sourceTitle": "ND Science Laboratory Technology (SLT)",
+      "sourceUrl": "https://www.digitalnbte.nbte.gov.ng/Public/DownloadCurriculum/Ha1178bea7c0c26b46fdadb2b2656a7cf.pdf",
+      "courseCount": 53,
+      "levels": {
+        "ND1": {
+          "First": [
+            {
+              "code": "STB 111",
+              "title": "Fungi, Plant and Animal Taxonomy",
+              "creditUnits": 2
+            },
+            {
+              "code": "STB 112",
+              "title": "Morphology and Physiology of Living Things",
+              "creditUnits": 2
+            },
+            {
+              "code": "STB 113",
+              "title": "Practical ( STB 111 and STB )",
+              "creditUnits": 2
+            },
+            {
+              "code": "STC 111",
+              "title": "General Principles of Chemistry",
+              "creditUnits": 2
+            },
+            {
+              "code": "STC 112",
+              "title": "Inorganic Chemistry l",
+              "creditUnits": 2
+            },
+            {
+              "code": "STC 113",
+              "title": "Practical (STC 111 & 112)",
+              "creditUnits": 2
+            },
+            {
+              "code": "STP 111",
+              "title": "Mechanics",
+              "creditUnits": 2
+            },
+            {
+              "code": "STP 112",
+              "title": "Heat Energy",
+              "creditUnits": 2
+            },
+            {
+              "code": "STP 114",
+              "title": "Practical (STP 111& 112",
+              "creditUnits": 2
+            },
+            {
+              "code": "GLT 111",
+              "title": "General Laboratory Techniques 1",
+              "creditUnits": 2
+            },
+            {
+              "code": "MTH 113",
+              "title": "Algebra for Science",
+              "creditUnits": 1
+            },
+            {
+              "code": "GNS 101",
+              "title": "Use of English I",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 111",
+              "title": "Citizenship Education l",
+              "creditUnits": 2
+            }
+          ],
+          "Second": [
+            {
+              "code": "STB 121",
+              "title": "Cell Biology",
+              "creditUnits": 3
+            },
+            {
+              "code": "STB 123",
+              "title": "Practical (STB 121)",
+              "creditUnits": 2
+            },
+            {
+              "code": "STC 121",
+              "title": "Organic Chemistry I",
+              "creditUnits": 2
+            },
+            {
+              "code": "STC 122",
+              "title": "Physical Chemistry",
+              "creditUnits": 2
+            },
+            {
+              "code": "STC 123",
+              "title": "Analytical Chemistry",
+              "creditUnits": 2
+            },
+            {
+              "code": "STC 124",
+              "title": "Practical (STC 121&122)",
+              "creditUnits": 2
+            },
+            {
+              "code": "STP 121",
+              "title": "Electrical Magnetism",
+              "creditUnits": 2
+            },
+            {
+              "code": "STP 122",
+              "title": "Optics and Waves",
+              "creditUnits": 2
+            },
+            {
+              "code": "STP 123",
+              "title": "Practical STP 121 & 122",
+              "creditUnits": 2
+            },
+            {
+              "code": "GLT 121",
+              "title": "General Laboratory Techniques II",
+              "creditUnits": 1
+            },
+            {
+              "code": "COM 123",
+              "title": "Computer Packages I",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 126",
+              "title": "Introduction to Entrepreneurship",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 102",
+              "title": "Communication in English l",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 121",
+              "title": "Citizenship Education ll",
+              "creditUnits": 2
+            }
+          ]
+        },
+        "ND2": {
+          "First": [
+            {
+              "code": "STM 211",
+              "title": "Introductory Microbiology",
+              "creditUnits": 2
+            },
+            {
+              "code": "STB 211",
+              "title": "Pest and Pests Control",
+              "creditUnits": 2
+            },
+            {
+              "code": "STB 212",
+              "title": "Pathology",
+              "creditUnits": 1
+            },
+            {
+              "code": "STB 213",
+              "title": "Practical for STM 211, STB 211 & STB 212",
+              "creditUnits": 2
+            },
+            {
+              "code": "STC 211",
+              "title": "Inorganic Chemistry II",
+              "creditUnits": 1
+            },
+            {
+              "code": "STC 212",
+              "title": "Analytical Chemistry and Quality Control",
+              "creditUnits": 2
+            },
+            {
+              "code": "STC 213",
+              "title": "Practical for STC 211, & STC 212",
+              "creditUnits": 2
+            },
+            {
+              "code": "STP 211",
+              "title": "Introductory Electronics",
+              "creditUnits": 2
+            },
+            {
+              "code": "STP 212",
+              "title": "Thermodynamics & Electromagnetism",
+              "creditUnits": 1
+            },
+            {
+              "code": "STP 213",
+              "title": "Practical for STP 211 & STP 212",
+              "creditUnits": 2
+            },
+            {
+              "code": "COM 215",
+              "title": "Computer Package ll",
+              "creditUnits": 1
+            },
+            {
+              "code": "MTH 213",
+              "title": "Use of English II",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 201",
+              "title": "Use of English II",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 228",
+              "title": "Research Methods",
+              "creditUnits": 2
+            },
+            {
+              "code": "EED 216",
+              "title": "Practice of Entrepreneurship",
+              "creditUnits": 1
+            }
+          ],
+          "Second": [
+            {
+              "code": "STB 221",
+              "title": "Genetics",
+              "creditUnits": 3
+            },
+            {
+              "code": "STB 222",
+              "title": "Ecology",
+              "creditUnits": 2
+            },
+            {
+              "code": "STB 223",
+              "title": "Practical for STB 221 & STB 222",
+              "creditUnits": 2
+            },
+            {
+              "code": "STC 221",
+              "title": "Organic Chemistry II",
+              "creditUnits": 2
+            },
+            {
+              "code": "STC 222",
+              "title": "Introductory Biochemistry",
+              "creditUnits": 2
+            },
+            {
+              "code": "STC 223",
+              "title": "Practical for STC 221 & STC 222",
+              "creditUnits": 2
+            },
+            {
+              "code": "STP 221",
+              "title": "Maintenance and Repairs of Scientific and Electronic Equipment",
+              "creditUnits": 2
+            },
+            {
+              "code": "STP 222",
+              "title": "Practical for STP 222",
+              "creditUnits": 1
+            },
+            {
+              "code": "GLT 222",
+              "title": "General Laboratory Techniques III",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 202",
+              "title": "Communication in English II",
+              "creditUnits": 2
+            },
+            {
+              "code": "SLT 221",
+              "title": "Project",
+              "creditUnits": 4
+            }
+          ]
+        }
+      },
+      "note": "Source table lists STC 113 twice in ND1 First (Practical and Electronic Logic for Science); deduped by code per semester, so 13 of 14 rows kept. ND2 Second heading reads 'SEMESTER FOUR' in source."
+    },
+    "ND Electrical/Electronic Engineering Technology": {
+      "sourceTitle": "ND Electrical/Electronic Engineering Technology",
+      "sourceUrl": "https://www.digitalnbte.nbte.gov.ng/Public/DownloadCurriculum/G23da608605e246911d3c41ee7aae5702.pdf",
+      "courseCount": 42,
+      "levels": {
+        "ND1": {
+          "First": [
+            {
+              "code": "GNS 101",
+              "title": "Use of English I",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 111",
+              "title": "Citizen Education I",
+              "creditUnits": 2
+            },
+            {
+              "code": "MTH 112",
+              "title": "Algebra and Elementary Trigonometry",
+              "creditUnits": 2
+            },
+            {
+              "code": "MEC 111",
+              "title": "Technical Drawing",
+              "creditUnits": 3
+            },
+            {
+              "code": "MEC 113",
+              "title": "Basic Workshop Technology and Practice",
+              "creditUnits": 3
+            },
+            {
+              "code": "EEC 111",
+              "title": "Electrical Drawings",
+              "creditUnits": 3
+            },
+            {
+              "code": "EEC 112",
+              "title": "Introduction to Digital Electronics",
+              "creditUnits": 3
+            },
+            {
+              "code": "EEC 113",
+              "title": "Technical Documentation and Report Writing",
+              "creditUnits": 3
+            },
+            {
+              "code": "EEC 114",
+              "title": "Electrical Engineering Science I",
+              "creditUnits": 3
+            },
+            {
+              "code": "EEC 115",
+              "title": "Industrial Health and Safety",
+              "creditUnits": 2
+            },
+            {
+              "code": "MSQ",
+              "title": "Mandatory Skills Qualification",
+              "creditUnits": 0
+            }
+          ],
+          "Second": [
+            {
+              "code": "GNS 102",
+              "title": "Communication in English I",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 121",
+              "title": "Citizenship Education II",
+              "creditUnits": 2
+            },
+            {
+              "code": "ENT 126",
+              "title": "Introduction to Entrepreneurship I",
+              "creditUnits": 3
+            },
+            {
+              "code": "MTH 211",
+              "title": "Calculus",
+              "creditUnits": 2
+            },
+            {
+              "code": "EEC 121",
+              "title": "Electrical Power I",
+              "creditUnits": 2
+            },
+            {
+              "code": "EEC 122",
+              "title": "Electrical Machine I",
+              "creditUnits": 2
+            },
+            {
+              "code": "EEC 123",
+              "title": "Electronics I",
+              "creditUnits": 2
+            },
+            {
+              "code": "EEC 124",
+              "title": "Electrical Engineering Science II",
+              "creditUnits": 3
+            },
+            {
+              "code": "EEC 125",
+              "title": "Electrical and Electronics measurement and Instrumentation",
+              "creditUnits": 2
+            },
+            {
+              "code": "EEC 126",
+              "title": "Telecommunications I",
+              "creditUnits": 2
+            },
+            {
+              "code": "EEC 127",
+              "title": "Electrical Installation of Buildings",
+              "creditUnits": 2
+            },
+            {
+              "code": "MSQ",
+              "title": "Mandatory Skills Qualification",
+              "creditUnits": 0
+            }
+          ]
+        },
+        "ND2": {
+          "First": [
+            {
+              "code": "GNS 211",
+              "title": "Use of English II",
+              "creditUnits": 2
+            },
+            {
+              "code": "ENT 216",
+              "title": "Introduction to Entrepreneurship II",
+              "creditUnits": 3
+            },
+            {
+              "code": "MTH 202",
+              "title": "Logic and Linear Algebra",
+              "creditUnits": 2
+            },
+            {
+              "code": "EEC 211",
+              "title": "Electrical Power II",
+              "creditUnits": 2
+            },
+            {
+              "code": "EEC 212",
+              "title": "Electrical Machines II",
+              "creditUnits": 2
+            },
+            {
+              "code": "EEC 213",
+              "title": "Electronics II",
+              "creditUnits": 3
+            },
+            {
+              "code": "EEC 214",
+              "title": "Electrical Circuit Theory I",
+              "creditUnits": 2
+            },
+            {
+              "code": "EEC 215",
+              "title": "Use of Electrical and Electronics Instruments",
+              "creditUnits": 2
+            },
+            {
+              "code": "EEC 216",
+              "title": "Telecommunications II",
+              "creditUnits": 2
+            },
+            {
+              "code": "EEC 217",
+              "title": "Computer Hardware and Software I",
+              "creditUnits": 2
+            },
+            {
+              "code": "EEC 218",
+              "title": "Research Methods in Electrical Engineering",
+              "creditUnits": 2
+            }
+          ],
+          "Second": [
+            {
+              "code": "GNS 202",
+              "title": "Communication in English II",
+              "creditUnits": 2
+            },
+            {
+              "code": "MTH 221",
+              "title": "Trigonometry and Analytical Geometry",
+              "creditUnits": 2
+            },
+            {
+              "code": "EEC 221",
+              "title": "Electrical Power III",
+              "creditUnits": 2
+            },
+            {
+              "code": "EEC 222",
+              "title": "Computer Hardware and Software II",
+              "creditUnits": 2
+            },
+            {
+              "code": "EEC 223",
+              "title": "Electronics III",
+              "creditUnits": 3
+            },
+            {
+              "code": "EEC 224",
+              "title": "Electrical Circuit Theory II",
+              "creditUnits": 2
+            },
+            {
+              "code": "EEC 225",
+              "title": "Introduction to Industrial Automation",
+              "creditUnits": 3
+            },
+            {
+              "code": "EEC 226",
+              "title": "Project",
+              "creditUnits": 4
+            }
+          ]
+        }
+      }
+    },
+    "ND Civil Engineering Technology": {
+      "sourceTitle": "ND Civil Engineering Technology",
+      "sourceUrl": "https://www.digitalnbte.nbte.gov.ng/Public/DownloadCurriculum/dc1a8792640afae56fdcbf77e17e6464a.pdf",
+      "courseCount": 42,
+      "levels": {
+        "ND1": {
+          "First": [
+            {
+              "code": "SUG 101",
+              "title": "Basic Principles in Surveying I",
+              "creditUnits": 2
+            },
+            {
+              "code": "MEC 101",
+              "title": "Technical Drawing",
+              "creditUnits": 2
+            },
+            {
+              "code": "CEC 101",
+              "title": "Structural Mechanics",
+              "creditUnits": 2
+            },
+            {
+              "code": "CEC 103",
+              "title": "Workshop Technology I",
+              "creditUnits": 1
+            },
+            {
+              "code": "CEC 105",
+              "title": "Civil Engineering Construction I",
+              "creditUnits": 3
+            },
+            {
+              "code": "MTH 112",
+              "title": "Algebra and Elementary Trigonometry",
+              "creditUnits": 2
+            },
+            {
+              "code": "CEC 107",
+              "title": "Introduction to Fluid Mechanics",
+              "creditUnits": 2
+            },
+            {
+              "code": "STA 111",
+              "title": "Introduction to Statistics",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 101",
+              "title": "Use of English I",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 111",
+              "title": "Citizenship Education I",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 221",
+              "title": "Physical and Health Education",
+              "creditUnits": 1
+            }
+          ],
+          "Second": [
+            {
+              "code": "SUG 102",
+              "title": "Basic Principles in Surveying II",
+              "creditUnits": 3
+            },
+            {
+              "code": "MEC 102",
+              "title": "Descriptive Geometry",
+              "creditUnits": 2
+            },
+            {
+              "code": "CEC 102",
+              "title": "Introductory Hydrology",
+              "creditUnits": 2
+            },
+            {
+              "code": "CEC 104",
+              "title": "Science and Properties of Materials",
+              "creditUnits": 3
+            },
+            {
+              "code": "CEC 106",
+              "title": "Strength of Materials",
+              "creditUnits": 3
+            },
+            {
+              "code": "CEC 108",
+              "title": "Engineering Geology and Basic Soil Mechanics",
+              "creditUnits": 3
+            },
+            {
+              "code": "CEC 110",
+              "title": "Civil Engineering Construction II",
+              "creditUnits": 3
+            },
+            {
+              "code": "MTH 211",
+              "title": "Calculus",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 201",
+              "title": "Use of English II",
+              "creditUnits": 2
+            },
+            {
+              "code": "SDV 210",
+              "title": "Entrepreneurship Development I",
+              "creditUnits": 2
+            }
+          ]
+        },
+        "ND2": {
+          "First": [
+            {
+              "code": "SUG 208",
+              "title": "Engineering Survey I",
+              "creditUnits": 3
+            },
+            {
+              "code": "CEC 201",
+              "title": "Hydraulics and Hydrology",
+              "creditUnits": 3
+            },
+            {
+              "code": "CEC 203",
+              "title": "Workshop Technology II",
+              "creditUnits": 1
+            },
+            {
+              "code": "CEC 205",
+              "title": "Theory of Structures I",
+              "creditUnits": 3
+            },
+            {
+              "code": "CEC 207",
+              "title": "Hydrogeology",
+              "creditUnits": 1
+            },
+            {
+              "code": "CEC 209",
+              "title": "Civil Engineering Drawing I",
+              "creditUnits": 2
+            },
+            {
+              "code": "CEC 211",
+              "title": "Civil Engineering Construction III",
+              "creditUnits": 3
+            },
+            {
+              "code": "MTH 122",
+              "title": "Trigonometry and Analytical Geometry",
+              "creditUnits": 2
+            },
+            {
+              "code": "SDV 211",
+              "title": "Entrepreneurship development II",
+              "creditUnits": 2
+            },
+            {
+              "code": "ICT 201",
+              "title": "Introduction to Computing",
+              "creditUnits": 3
+            }
+          ],
+          "Second": [
+            {
+              "code": "CEC 202",
+              "title": "Water Supply and Sanitary Engineering",
+              "creditUnits": 3
+            },
+            {
+              "code": "CEC 204",
+              "title": "Introduction to Highway Engineering",
+              "creditUnits": 2
+            },
+            {
+              "code": "CEC 206",
+              "title": "Introduction to Structural Design",
+              "creditUnits": 2
+            },
+            {
+              "code": "CEC 208",
+              "title": "Soil Science and Irrigation Engineering",
+              "creditUnits": 2
+            },
+            {
+              "code": "CEC 210",
+              "title": "Civil Engineering Drawing II",
+              "creditUnits": 2
+            },
+            {
+              "code": "CEC 212",
+              "title": "Soil Mechanics I",
+              "creditUnits": 3
+            },
+            {
+              "code": "CEC 214",
+              "title": "Engineering Measurement & Evaluation",
+              "creditUnits": 2
+            },
+            {
+              "code": "GIT 201",
+              "title": "Elements of Geo-informatics",
+              "creditUnits": 2
+            },
+            {
+              "code": "ICT 102",
+              "title": "Introduction to Programming Using Q-Basic",
+              "creditUnits": 3
+            },
+            {
+              "code": "CEC 216",
+              "title": "Technical Report writing",
+              "creditUnits": 1
+            },
+            {
+              "code": "CEC 242",
+              "title": "Construction Management",
+              "creditUnits": 2
+            }
+          ]
+        }
+      }
+    },
+    "ND Architectural Technology": {
+      "sourceTitle": "ND Architectural Technology",
+      "sourceUrl": "https://www.digitalnbte.nbte.gov.ng/Public/DownloadCurriculum/R95616e8e6d68e9177bddd871e46a1ad3.pdf",
+      "courseCount": 41,
+      "levels": {
+        "ND1": {
+          "First": [
+            {
+              "code": "ARC 111",
+              "title": "Basic Design",
+              "creditUnits": 3
+            },
+            {
+              "code": "ARC 112",
+              "title": "Freehand Sketching",
+              "creditUnits": 2
+            },
+            {
+              "code": "ARC 113",
+              "title": "Building Construction I",
+              "creditUnits": 3
+            },
+            {
+              "code": "ARC 114",
+              "title": "Nigerian Traditional Architecture",
+              "creditUnits": 2
+            },
+            {
+              "code": "ARC 115",
+              "title": "Mathematics for Architecture Students",
+              "creditUnits": 2
+            },
+            {
+              "code": "ARC 116",
+              "title": "Building Science",
+              "creditUnits": 2
+            },
+            {
+              "code": "ARC 117",
+              "title": "Surveying for Architecture Students",
+              "creditUnits": 3
+            },
+            {
+              "code": "BLD 105",
+              "title": "Workshop Practice I",
+              "creditUnits": 4
+            },
+            {
+              "code": "ICT 101",
+              "title": "Computer Application I",
+              "creditUnits": 4
+            },
+            {
+              "code": "GNS 101",
+              "title": "Use of English I",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 111",
+              "title": "Citizenship Education",
+              "creditUnits": 2
+            }
+          ],
+          "Second": [
+            {
+              "code": "ARC 121",
+              "title": "Architectural Design I",
+              "creditUnits": 4
+            },
+            {
+              "code": "ARC 122",
+              "title": "Technical Drawing",
+              "creditUnits": 2
+            },
+            {
+              "code": "ARC 123",
+              "title": "Building Construction II",
+              "creditUnits": 3
+            },
+            {
+              "code": "ARC 124",
+              "title": "Architectural Graphics I",
+              "creditUnits": 3
+            },
+            {
+              "code": "ARC 125",
+              "title": "Properties of Materials",
+              "creditUnits": 2
+            },
+            {
+              "code": "ARC 126",
+              "title": "Introduction to Computer Aided Design",
+              "creditUnits": 3
+            },
+            {
+              "code": "ARC 127",
+              "title": "History of Architecture",
+              "creditUnits": 2
+            },
+            {
+              "code": "BLD 106",
+              "title": "Workshop Practice II",
+              "creditUnits": 4
+            },
+            {
+              "code": "GNS 102",
+              "title": "Communication Skills I",
+              "creditUnits": 2
+            },
+            {
+              "code": "EED 126",
+              "title": "Introduction to Entrepreneurship",
+              "creditUnits": 2
+            }
+          ]
+        },
+        "ND2": {
+          "First": [
+            {
+              "code": "ARC 211",
+              "title": "Architectural Design II",
+              "creditUnits": 4
+            },
+            {
+              "code": "ARC 212",
+              "title": "Photography and Model-making",
+              "creditUnits": 2
+            },
+            {
+              "code": "ARC 213",
+              "title": "Building Construction III",
+              "creditUnits": 3
+            },
+            {
+              "code": "ARC 214",
+              "title": "Architectural Graphics II",
+              "creditUnits": 3
+            },
+            {
+              "code": "ARC 215",
+              "title": "Strength of Materials",
+              "creditUnits": 3
+            },
+            {
+              "code": "ARC 216",
+              "title": "Computer Aided Design: 2-Dimensional Drawing",
+              "creditUnits": 3
+            },
+            {
+              "code": "ARC 217",
+              "title": "Building Services",
+              "creditUnits": 3
+            },
+            {
+              "code": "ARC 218",
+              "title": "Technical Report Writing",
+              "creditUnits": 1
+            },
+            {
+              "code": "BLD 205",
+              "title": "Workshop Practice III",
+              "creditUnits": 3
+            },
+            {
+              "code": "EED 216",
+              "title": "Practice of Entrepreneurship",
+              "creditUnits": 2
+            },
+            {
+              "code": "SWS 221",
+              "title": "SIWES",
+              "creditUnits": 3
+            }
+          ],
+          "Second": [
+            {
+              "code": "ARC 221",
+              "title": "Architectural Design Project & Report",
+              "creditUnits": 6
+            },
+            {
+              "code": "ARC 222",
+              "title": "Site Management",
+              "creditUnits": 2
+            },
+            {
+              "code": "ARC 223",
+              "title": "Building Construction IV",
+              "creditUnits": 3
+            },
+            {
+              "code": "ARC 224",
+              "title": "Architectural Graphics III",
+              "creditUnits": 3
+            },
+            {
+              "code": "ARC 225",
+              "title": "Measurement and Specifications",
+              "creditUnits": 2
+            },
+            {
+              "code": "ARC 226",
+              "title": "Computer Aided Design: 3-Dimensional Drawing",
+              "creditUnits": 3
+            },
+            {
+              "code": "ARC 227",
+              "title": "Maintenance Technology",
+              "creditUnits": 2
+            },
+            {
+              "code": "ARC 228",
+              "title": "Basics of Climatology",
+              "creditUnits": 2
+            },
+            {
+              "code": "BLD 206",
+              "title": "Workshop Practice IV",
+              "creditUnits": 3
+            }
+          ]
+        }
+      }
+    },
+    "ND Public Administration": {
+      "sourceTitle": "ND Public Administration",
+      "sourceUrl": "https://www.digitalnbte.nbte.gov.ng/Public/DownloadCurriculum/S04fedc9daeec4fb896bcef478abbc8bb.pdf",
+      "courseCount": 40,
+      "levels": {
+        "ND1": {
+          "First": [
+            {
+              "code": "PAD 111",
+              "title": "Elements of Public Administration",
+              "creditUnits": 2
+            },
+            {
+              "code": "PAD 112",
+              "title": "Theories of Administration and Management",
+              "creditUnits": 3
+            },
+            {
+              "code": "PAD 113",
+              "title": "Elements of Government",
+              "creditUnits": 3
+            },
+            {
+              "code": "PAD 114",
+              "title": "Introduction to Community Development",
+              "creditUnits": 3
+            },
+            {
+              "code": "GNS 211",
+              "title": "Introduction to Sociology",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 222",
+              "title": "Principles of Economics",
+              "creditUnits": 3
+            },
+            {
+              "code": "GNS 411",
+              "title": "Introduction to Psychology",
+              "creditUnits": 2
+            },
+            {
+              "code": "CEM 111",
+              "title": "Elements of Cooperatives",
+              "creditUnits": 2
+            },
+            {
+              "code": "ACC 111",
+              "title": "Principles of Accounts",
+              "creditUnits": 3
+            },
+            {
+              "code": "GNS 101",
+              "title": "Use of English I",
+              "creditUnits": 2
+            }
+          ],
+          "Second": [
+            {
+              "code": "PAD 121",
+              "title": "Nigerian Government and Politics I",
+              "creditUnits": 3
+            },
+            {
+              "code": "PAD 122",
+              "title": "Ecology of Administration",
+              "creditUnits": 2
+            },
+            {
+              "code": "PAD 123",
+              "title": "Administrative Behavior",
+              "creditUnits": 3
+            },
+            {
+              "code": "PAD 124",
+              "title": "International Organization & Institutions",
+              "creditUnits": 2
+            },
+            {
+              "code": "PAD 125",
+              "title": "Non-Governmental Organization",
+              "creditUnits": 2
+            },
+            {
+              "code": "CST 125",
+              "title": "Statistics",
+              "creditUnits": 2
+            },
+            {
+              "code": "CEM 114",
+              "title": "General Principles of Law",
+              "creditUnits": 3
+            },
+            {
+              "code": "LGS 101",
+              "title": "Local Government Administration I",
+              "creditUnits": 3
+            },
+            {
+              "code": "GNS 102",
+              "title": "Communication in English I",
+              "creditUnits": 2
+            },
+            {
+              "code": "COM 111",
+              "title": "Introduction to Computer",
+              "creditUnits": 2
+            },
+            {
+              "code": "ENT 126",
+              "title": "Introduction to Entrepreneurship I",
+              "creditUnits": 3
+            }
+          ]
+        },
+        "ND2": {
+          "First": [
+            {
+              "code": "PAD 211",
+              "title": "Introduction to Public Finance",
+              "creditUnits": 2
+            },
+            {
+              "code": "PAD 212",
+              "title": "Nigerian Government and Politics II",
+              "creditUnits": 2
+            },
+            {
+              "code": "PAD 213",
+              "title": "Principles of Human Resources Management",
+              "creditUnits": 3
+            },
+            {
+              "code": "PAD 214",
+              "title": "Introduction to Public Enterprises Management",
+              "creditUnits": 2
+            },
+            {
+              "code": "PAD 215",
+              "title": "Research Methods",
+              "creditUnits": 2
+            },
+            {
+              "code": "PAD 216",
+              "title": "Democratic Governance",
+              "creditUnits": 2
+            },
+            {
+              "code": "LGS 102",
+              "title": "Local Government Administration II",
+              "creditUnits": 2
+            },
+            {
+              "code": "COM 123",
+              "title": "Computer Packages",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 201",
+              "title": "Use of English II",
+              "creditUnits": 2
+            },
+            {
+              "code": "ENT 216",
+              "title": "Introduction to Entrepreneurship II",
+              "creditUnits": 3
+            }
+          ],
+          "Second": [
+            {
+              "code": "PAD 221",
+              "title": "Inter- Governmental Relations",
+              "creditUnits": 2
+            },
+            {
+              "code": "PAD 222",
+              "title": "Project",
+              "creditUnits": 4
+            },
+            {
+              "code": "PAD 223",
+              "title": "Social and Economic Development",
+              "creditUnits": 3
+            },
+            {
+              "code": "PAD 224",
+              "title": "E-Governance",
+              "creditUnits": 3
+            },
+            {
+              "code": "PAD 225",
+              "title": "Public Service Rules and regulations",
+              "creditUnits": 2
+            },
+            {
+              "code": "BAM 427",
+              "title": "Nigerian Labour Law",
+              "creditUnits": 2
+            },
+            {
+              "code": "ACC 213",
+              "title": "Auditing",
+              "creditUnits": 2
+            },
+            {
+              "code": "ACC 214",
+              "title": "Taxation",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 202",
+              "title": "Communication in English II",
+              "creditUnits": 2
+            }
+          ]
+        }
+      }
+    },
+    "ND Statistics": {
+      "sourceTitle": "ND Statistics",
+      "sourceUrl": "https://www.digitalnbte.nbte.gov.ng/Public/DownloadCurriculum/E01fd20309131198a040e3eb74ea0b171.pdf",
+      "courseCount": 28,
+      "levels": {
+        "ND1": {
+          "First": [
+            {
+              "code": "STA 111",
+              "title": "Descriptive Statistics I",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 112",
+              "title": "Elementary Probability Theory",
+              "creditUnits": null
+            },
+            {
+              "code": "MTH 111",
+              "title": "Logic and Linear Algebra",
+              "creditUnits": null
+            },
+            {
+              "code": "MTH 112",
+              "title": "Functions and Geometry",
+              "creditUnits": null
+            },
+            {
+              "code": "COM 101",
+              "title": "Introduction to Computing",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 113",
+              "title": "Technical English I",
+              "creditUnits": null
+            },
+            {
+              "code": "GNS 111",
+              "title": "Citizenship Education I",
+              "creditUnits": null
+            }
+          ],
+          "Second": [
+            {
+              "code": "STA 121",
+              "title": "Descriptive Statistics II",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 122",
+              "title": "Statistical Theory I",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 123",
+              "title": "Demography I",
+              "creditUnits": null
+            },
+            {
+              "code": "MTH 121",
+              "title": "Calculus I",
+              "creditUnits": null
+            },
+            {
+              "code": "COM 123",
+              "title": "Computer Packages I",
+              "creditUnits": null
+            },
+            {
+              "code": "GNS 121",
+              "title": "Citizenship Education II",
+              "creditUnits": null
+            }
+          ]
+        },
+        "ND2": {
+          "First": [
+            {
+              "code": "STA 211",
+              "title": "Statistical Theory II",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 212",
+              "title": "Elements of Sampling Theory",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 213",
+              "title": "Economic and Social Statistics I",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 214",
+              "title": "Industrial Statistics I",
+              "creditUnits": null
+            },
+            {
+              "code": "MTH 212",
+              "title": "Calculus II",
+              "creditUnits": null
+            },
+            {
+              "code": "MTH 213",
+              "title": "Linear Algebra",
+              "creditUnits": null
+            },
+            {
+              "code": "COM 215",
+              "title": "Computer Packages II",
+              "creditUnits": null
+            }
+          ],
+          "Second": [
+            {
+              "code": "STA 221",
+              "title": "Design and Analysis of Experiments I",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 222",
+              "title": "Sampling Techniques I",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 223",
+              "title": "Applied General Statistics I",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 224",
+              "title": "Biostatistics I",
+              "creditUnits": null
+            },
+            {
+              "code": "MTH 222",
+              "title": "Mathematical Methods I",
+              "creditUnits": null
+            },
+            {
+              "code": "COM 224",
+              "title": "Management Information Systems",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 225",
+              "title": "Small Business Management I",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 226",
+              "title": "Project",
+              "creditUnits": null
+            }
+          ]
+        }
+      },
+      "note": "Curriculum table gives L/P/Total contact hours only, no CU column; creditUnits null rather than invented."
+    },
+    "ND Library and Information Science": {
+      "sourceTitle": "ND Library and Information Science",
+      "sourceUrl": "https://www.digitalnbte.nbte.gov.ng/Public/DownloadCurriculum/e55251a332ba130bbc9163a6420133ebe.pdf",
+      "courseCount": 36,
+      "levels": {
+        "ND1": {
+          "First": [
+            {
+              "code": "LIS 111",
+              "title": "Foundation of Library and Information Science",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 112",
+              "title": "Cataloguing I",
+              "creditUnits": 3
+            },
+            {
+              "code": "LIS 113",
+              "title": "Basic Reference Tools and Services I",
+              "creditUnits": 3
+            },
+            {
+              "code": "LIS 114",
+              "title": "History of Libraries I",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 115",
+              "title": "Book Production Processes",
+              "creditUnits": 3
+            },
+            {
+              "code": "LIS 116",
+              "title": "Classification I",
+              "creditUnits": 3
+            },
+            {
+              "code": "LIS 117",
+              "title": "Sociology of Library and Information Science",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 118",
+              "title": "Basic Computer and Operating Systems",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 119",
+              "title": "Introduction to Information and Communication Technologies (ICT)",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 101",
+              "title": "Use of English I",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 111",
+              "title": "Citizenship Education I",
+              "creditUnits": 2
+            }
+          ],
+          "Second": [
+            {
+              "code": "LIS 121",
+              "title": "Cataloguing II",
+              "creditUnits": 3
+            },
+            {
+              "code": "LIS 122",
+              "title": "Basic Reference Tools and Services II",
+              "creditUnits": 3
+            },
+            {
+              "code": "LIS 123",
+              "title": "History of Libraries II",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 124",
+              "title": "Classification II",
+              "creditUnits": 3
+            },
+            {
+              "code": "LIS 125",
+              "title": "Compilation of Bibliography, Indexes and Abstracts",
+              "creditUnits": 3
+            },
+            {
+              "code": "GNS 102",
+              "title": "Communication in English I",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 121",
+              "title": "Citizenship Education II",
+              "creditUnits": 2
+            },
+            {
+              "code": "EED 213",
+              "title": "Entrepreneurship Development",
+              "creditUnits": 2
+            }
+          ]
+        },
+        "ND2": {
+          "First": [
+            {
+              "code": "LIS 211",
+              "title": "Introduction to Library Management",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 212",
+              "title": "Cataloguing and Classification I",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 213",
+              "title": "Research Methods",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 214",
+              "title": "Multimedia Resources",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 215",
+              "title": "Types of Libraries and Information Centres I",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 216",
+              "title": "Preservation and security of Library and Information Resources",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 217",
+              "title": "Fundamentals of Information Resources Development",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 218",
+              "title": "Introduction to Library Automation",
+              "creditUnits": 3
+            },
+            {
+              "code": "LIS 219",
+              "title": "Library Application Software",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 201",
+              "title": "Use of English II",
+              "creditUnits": 2
+            }
+          ],
+          "Second": [
+            {
+              "code": "LIS 221",
+              "title": "Cataloguing and Classification II",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 222",
+              "title": "Project",
+              "creditUnits": 4
+            },
+            {
+              "code": "LIS 223",
+              "title": "Introduction to Archives & Records management",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 224",
+              "title": "Library and information services to persons with special needs",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 225",
+              "title": "Introduction to Internet and Virtual Library",
+              "creditUnits": 3
+            },
+            {
+              "code": "LIS 226",
+              "title": "Introduction to web Design",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 202",
+              "title": "Communication in English II",
+              "creditUnits": 2
+            }
+          ]
+        }
+      }
+    },
+    "ND Procurement and Supply Chain Management": {
+      "sourceTitle": "HND Procurement and Supply Chain Management",
+      "sourceUrl": "https://www.digitalnbte.nbte.gov.ng/Public/DownloadCurriculum/Ne031176f531adbc4b8d170d8b63b2f52.pdf",
+      "courseCount": 42,
+      "levels": {
+        "ND1": {
+          "First": [
+            {
+              "code": "PSM 111",
+              "title": "Principles of Procurement I",
+              "creditUnits": 4
+            },
+            {
+              "code": "PSM 112",
+              "title": "Stores Administration I",
+              "creditUnits": 4
+            },
+            {
+              "code": "PSM 113",
+              "title": "Principles of Transport and Distribution I",
+              "creditUnits": 2
+            },
+            {
+              "code": "PSM 114",
+              "title": "Legal Aspects of Procurement and Supply Chain Management",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 111",
+              "title": "Introduction to Business",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 114",
+              "title": "Principles of Economics I",
+              "creditUnits": 2
+            },
+            {
+              "code": "BAM 112",
+              "title": "Business Mathematics I",
+              "creditUnits": 2
+            },
+            {
+              "code": "ACC 114",
+              "title": "Principles of Accounting I",
+              "creditUnits": 2
+            },
+            {
+              "code": "COM 111",
+              "title": "Introduction to Computer",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 101",
+              "title": "Use of English I",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 111",
+              "title": "Citizenship Education I",
+              "creditUnits": 2
+            }
+          ],
+          "Second": [
+            {
+              "code": "PSM 121",
+              "title": "Principles of Procurement II",
+              "creditUnits": 3
+            },
+            {
+              "code": "PSM 122",
+              "title": "Stores Administration II",
+              "creditUnits": 3
+            },
+            {
+              "code": "PSM 123",
+              "title": "Principles of Transport and Distribution II",
+              "creditUnits": 3
+            },
+            {
+              "code": "PSM 124",
+              "title": "Introduction to eProcurement",
+              "creditUnits": 2
+            },
+            {
+              "code": "PSM 125",
+              "title": "Procurement Research Methods",
+              "creditUnits": 3
+            },
+            {
+              "code": "MKT 111",
+              "title": "Principles of Marketing I",
+              "creditUnits": 2
+            },
+            {
+              "code": "BAM 122",
+              "title": "Business Mathematics II",
+              "creditUnits": 2
+            },
+            {
+              "code": "ACC 121",
+              "title": "Principles of Accounting II",
+              "creditUnits": 2
+            },
+            {
+              "code": "ENT 126",
+              "title": "Intro. to Entrepreneurship I",
+              "creditUnits": 3
+            },
+            {
+              "code": "GNS 102",
+              "title": "Communication in English",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 121",
+              "title": "Citizenship Education II",
+              "creditUnits": 2
+            }
+          ]
+        },
+        "ND2": {
+          "First": [
+            {
+              "code": "PSM 211",
+              "title": "Practice of Procurement I",
+              "creditUnits": 3
+            },
+            {
+              "code": "PSM 212",
+              "title": "Stores Design and Materials Handling I",
+              "creditUnits": 3
+            },
+            {
+              "code": "PSM 213",
+              "title": "Principles to Materials Management",
+              "creditUnits": 3
+            },
+            {
+              "code": "PSM 214",
+              "title": "Introduction to Supply Chain Management",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 212",
+              "title": "Business Statistics I",
+              "creditUnits": 2
+            },
+            {
+              "code": "BAM 211",
+              "title": "Principles of Management I",
+              "creditUnits": 2
+            },
+            {
+              "code": "ENT 216",
+              "title": "Intro. to Entrepreneurship II",
+              "creditUnits": 3
+            },
+            {
+              "code": "ACC 212",
+              "title": "Cost Accounting` I",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 201",
+              "title": "Use of English",
+              "creditUnits": 2
+            },
+            {
+              "code": "COM 121",
+              "title": "Computer Applications",
+              "creditUnits": 4
+            }
+          ],
+          "Second": [
+            {
+              "code": "PSM 221",
+              "title": "Practice of Procurement II",
+              "creditUnits": 3
+            },
+            {
+              "code": "PSM 222",
+              "title": "Stores Design and Materials Handling II",
+              "creditUnits": 3
+            },
+            {
+              "code": "PSM 223",
+              "title": "Practice of Materials Management",
+              "creditUnits": 3
+            },
+            {
+              "code": "PSM 224",
+              "title": "Elements of Shipping",
+              "creditUnits": 2
+            },
+            {
+              "code": "PSM 225",
+              "title": "Introduction to Public Procurement",
+              "creditUnits": 2
+            },
+            {
+              "code": "PSM 226",
+              "title": "Project",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 221",
+              "title": "Principle of Management II",
+              "creditUnits": 2
+            },
+            {
+              "code": "BAM 222",
+              "title": "Business Statistics II",
+              "creditUnits": 2
+            },
+            {
+              "code": "ACC 222",
+              "title": "Cost Accounting II",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 202",
+              "title": "Communication in English II",
+              "creditUnits": 2
+            }
+          ]
+        }
+      },
+      "note": "ND-titled library PDF serves a wrong document (3-page McGraw-Hill data-communications quiz); ND curriculum table extracted from the combined ND+HND Procurement PDF downloaded under the HND title."
+    },
+    "ND Computer Engineering Technology": {
+      "sourceTitle": "ND Computer Engineering Technology",
+      "sourceUrl": "https://www.digitalnbte.nbte.gov.ng/Public/DownloadCurriculum/347cad93ff04311d91a1bc187366ec424.pdf",
+      "courseCount": 42,
+      "levels": {
+        "ND1": {
+          "First": [
+            {
+              "code": "GNS 101",
+              "title": "Use of English I",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 127",
+              "title": "Citizenship Education I",
+              "creditUnits": 2
+            },
+            {
+              "code": "MTH 112",
+              "title": "Algebra and Elementary Trigonometry",
+              "creditUnits": 2
+            },
+            {
+              "code": "MEC 101",
+              "title": "Technical Drawing",
+              "creditUnits": 3
+            },
+            {
+              "code": "MEC 113",
+              "title": "Basic Workshop Technology and Practice",
+              "creditUnits": 3
+            },
+            {
+              "code": "EEC 115",
+              "title": "Electrical Engineering Science I",
+              "creditUnits": 3
+            },
+            {
+              "code": "CTE 111",
+              "title": "Introduction to Computers & Information Technology",
+              "creditUnits": 3
+            },
+            {
+              "code": "CTE 112",
+              "title": "Electrical Workshop Practice and Technology",
+              "creditUnits": 3
+            },
+            {
+              "code": "CTE 113",
+              "title": "Computer Application Packages",
+              "creditUnits": 3
+            },
+            {
+              "code": "CTE 114",
+              "title": "Internet and Web Technologies",
+              "creditUnits": 2
+            },
+            {
+              "code": "CTE 115",
+              "title": "Data Structures",
+              "creditUnits": 2
+            }
+          ],
+          "Second": [
+            {
+              "code": "GNS 102",
+              "title": "Communication in English I",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 128",
+              "title": "Citizenship Education II",
+              "creditUnits": 2
+            },
+            {
+              "code": "MTH 211",
+              "title": "Calculus",
+              "creditUnits": 1
+            },
+            {
+              "code": "MEC 102",
+              "title": "Machines Tools Technology and Practice",
+              "creditUnits": 3
+            },
+            {
+              "code": "EED 126",
+              "title": "Introduction to Entrepreneurship",
+              "creditUnits": 3
+            },
+            {
+              "code": "EEC 124",
+              "title": "Electronics I",
+              "creditUnits": 3
+            },
+            {
+              "code": "EEC 125",
+              "title": "Electrical Engineering Science II",
+              "creditUnits": 3
+            },
+            {
+              "code": "CTE 121",
+              "title": "Digital Computer Fundamentals I",
+              "creditUnits": 3
+            },
+            {
+              "code": "CTE 122",
+              "title": "Electrical Measurement and Instrumentation I",
+              "creditUnits": 3
+            },
+            {
+              "code": "CTE 123",
+              "title": "Computer/Electronic Maintenance and Repairs",
+              "creditUnits": 3
+            },
+            {
+              "code": "CTE 124",
+              "title": "Technical Report Writing",
+              "creditUnits": 2
+            }
+          ]
+        },
+        "ND2": {
+          "First": [
+            {
+              "code": "GNS 201",
+              "title": "Use of English II",
+              "creditUnits": 2
+            },
+            {
+              "code": "MTH 202",
+              "title": "Logic and Linear Algebra",
+              "creditUnits": 2
+            },
+            {
+              "code": "EED 216",
+              "title": "Practice of Entrepreneurship",
+              "creditUnits": 2
+            },
+            {
+              "code": "EEC 234",
+              "title": "Electronics II",
+              "creditUnits": 3
+            },
+            {
+              "code": "EEC 239",
+              "title": "Electrical Circuit Theory I",
+              "creditUnits": 2
+            },
+            {
+              "code": "CTE 231",
+              "title": "Micro Computer Fundamentals",
+              "creditUnits": 3
+            },
+            {
+              "code": "CTE 232",
+              "title": "Computer Workshop Practice I",
+              "creditUnits": 3
+            },
+            {
+              "code": "CTE 233",
+              "title": "Digital Computer Fundamentals II",
+              "creditUnits": 3
+            },
+            {
+              "code": "CTE 234",
+              "title": "Computer Architecture I",
+              "creditUnits": 3
+            },
+            {
+              "code": "CTE 235",
+              "title": "Electrical Measurement and Instrumentation II",
+              "creditUnits": 3
+            },
+            {
+              "code": "CTE 236",
+              "title": "Introduction to Visual Basic Programming",
+              "creditUnits": 2
+            }
+          ],
+          "Second": [
+            {
+              "code": "GNS 202",
+              "title": "Communication in English II",
+              "creditUnits": 2
+            },
+            {
+              "code": "MTH 122",
+              "title": "Trigonometry and Analytical Geometry",
+              "creditUnits": 2
+            },
+            {
+              "code": "EEC 249",
+              "title": "Electrical Circuit Theory II",
+              "creditUnits": 2
+            },
+            {
+              "code": "CTE 241",
+              "title": "Introduction to Micro-processors and Assembly Language",
+              "creditUnits": 3
+            },
+            {
+              "code": "CTE 242",
+              "title": "Computer Workshop Practice II",
+              "creditUnits": 3
+            },
+            {
+              "code": "CTE 243",
+              "title": "Operating Systems I",
+              "creditUnits": 2
+            },
+            {
+              "code": "CTE 244",
+              "title": "Computer Networking",
+              "creditUnits": 3
+            },
+            {
+              "code": "CTE 245",
+              "title": "Telecommunication Engineering I",
+              "creditUnits": 3
+            },
+            {
+              "code": "CTE 246",
+              "title": "Project",
+              "creditUnits": 6
+            }
+          ]
+        }
+      }
+    },
+    "ND Mechanical Engineering Technology": {
+      "sourceTitle": "ND HND Mechanical Engineering Technology",
+      "sourceUrl": "https://www.digitalnbte.nbte.gov.ng/Public/DownloadCurriculum/E0ac36dbc8067b0b45d96021cf6c9e70e.pdf",
+      "courseCount": 37,
+      "levels": {
+        "ND1": {
+          "First": [
+            {
+              "code": "GNS 101",
+              "title": "Use of English I (Grammar)",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 111",
+              "title": "Citizenship Education",
+              "creditUnits": 2
+            },
+            {
+              "code": "MTH 112",
+              "title": "Algebra and Elementary Trigonometry",
+              "creditUnits": 2
+            },
+            {
+              "code": "EEC 115",
+              "title": "Electrical Engineering Science I",
+              "creditUnits": 2
+            },
+            {
+              "code": "MEC 111",
+              "title": "Technical Drawing",
+              "creditUnits": 3
+            },
+            {
+              "code": "MEC 112",
+              "title": "Engineering Mechanics I (Statics)",
+              "creditUnits": 3
+            },
+            {
+              "code": "MEC 113",
+              "title": "Basic Workshop Technology and Practice",
+              "creditUnits": 3
+            },
+            {
+              "code": "MEC 114",
+              "title": "Introduction to Computing",
+              "creditUnits": 2
+            }
+          ],
+          "Second": [
+            {
+              "code": "GNS 201",
+              "title": "Use of English II (Essay and Comprehension)",
+              "creditUnits": 2
+            },
+            {
+              "code": "ENT 126",
+              "title": "Introduction to Entrepreneurship I",
+              "creditUnits": 3
+            },
+            {
+              "code": "MTH 122",
+              "title": "Trigonometric and Analytical Geometry",
+              "creditUnits": 2
+            },
+            {
+              "code": "MEC 121",
+              "title": "Engineering Graphics",
+              "creditUnits": 2
+            },
+            {
+              "code": "MEC 122",
+              "title": "Thermodynamics I",
+              "creditUnits": 3
+            },
+            {
+              "code": "MEC 123",
+              "title": "Machine Tools Technology and Practice",
+              "creditUnits": 3
+            },
+            {
+              "code": "MEC 124",
+              "title": "Engineering Mechanics II (Dynamics)",
+              "creditUnits": 3
+            },
+            {
+              "code": "MEC 125",
+              "title": "Automotive Technology and Practice I",
+              "creditUnits": 3
+            },
+            {
+              "code": "MEC 126",
+              "title": "Welding Technology and Practice",
+              "creditUnits": 2
+            },
+            {
+              "code": "MEC 127",
+              "title": "SIWES",
+              "creditUnits": null
+            }
+          ]
+        },
+        "ND2": {
+          "First": [
+            {
+              "code": "MTH 202",
+              "title": "Logic and Linear Algebra",
+              "creditUnits": 2
+            },
+            {
+              "code": "EEC 125",
+              "title": "Electrical Engineering Science II",
+              "creditUnits": 2
+            },
+            {
+              "code": "ENT 216",
+              "title": "Introduction to Entrepreneurship II",
+              "creditUnits": 3
+            },
+            {
+              "code": "MEC 211",
+              "title": "Engineering Drawing I",
+              "creditUnits": 2
+            },
+            {
+              "code": "MEC 212",
+              "title": "Engineering Measurement",
+              "creditUnits": 2
+            },
+            {
+              "code": "MEC 213",
+              "title": "Thermodynamics II",
+              "creditUnits": 3
+            },
+            {
+              "code": "MEC 214",
+              "title": "Fluid Mechanics",
+              "creditUnits": 3
+            },
+            {
+              "code": "MEC 215",
+              "title": "Foundry Technology and Forging Operations",
+              "creditUnits": 3
+            },
+            {
+              "code": "MEC 216",
+              "title": "Introduction to CAD/CAM",
+              "creditUnits": 2
+            },
+            {
+              "code": "MEC 217",
+              "title": "Technical Report writing",
+              "creditUnits": 1
+            }
+          ],
+          "Second": [
+            {
+              "code": "MTH 211",
+              "title": "Calculus",
+              "creditUnits": 2
+            },
+            {
+              "code": "MEC 221",
+              "title": "Supervisory Management",
+              "creditUnits": 2
+            },
+            {
+              "code": "MEC 222",
+              "title": "Strength of Materials",
+              "creditUnits": 3
+            },
+            {
+              "code": "MEC 223",
+              "title": "Engineering Drawing II",
+              "creditUnits": 2
+            },
+            {
+              "code": "MEC 224",
+              "title": "Properties of Materials",
+              "creditUnits": 3
+            },
+            {
+              "code": "MEC 225",
+              "title": "Refrigeration and Air Conditioning",
+              "creditUnits": 3
+            },
+            {
+              "code": "MEC 226",
+              "title": "Plant Services and Maintenance",
+              "creditUnits": 3
+            },
+            {
+              "code": "MEC 227",
+              "title": "Automotive Technology and Practice II",
+              "creditUnits": 3
+            },
+            {
+              "code": "MEC 200",
+              "title": "Final Year Project",
+              "creditUnits": 4
+            }
+          ]
+        }
+      },
+      "note": "Library title 'ND HND Mechanical Engineering Technology' (combined document); ND curriculum table extracted."
+    },
+    "HND Computer Science": {
+      "sourceTitle": "NBTE Curriculum and Course Specifications — Higher National Diploma (HND) in Computer Science (April 2019)",
+      "sourceUrl": "https://www.eportal.igbajopolytechnic.edu.ng/pdf/hnd-computer-science-nbte-curriculum-54.pdf",
+      "courseCount": 29,
+      "levels": {
+        "HND1": {
+          "First": [
+            {
+              "code": "COM 311",
+              "title": "Operating System I",
+              "creditUnits": 3
+            },
+            {
+              "code": "COM 312",
+              "title": "Database Design I",
+              "creditUnits": 3
+            },
+            {
+              "code": "COM 313",
+              "title": "Computer Programming Using C++",
+              "creditUnits": 4
+            },
+            {
+              "code": "COM 314",
+              "title": "Computer Architecture",
+              "creditUnits": 3
+            },
+            {
+              "code": "COM 315",
+              "title": "Python Programming Language",
+              "creditUnits": 4
+            },
+            {
+              "code": "STA 314",
+              "title": "Operations Research I",
+              "creditUnits": 2
+            },
+            {
+              "code": "STA 311",
+              "title": "Statistics Theory",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 301",
+              "title": "Use of English III",
+              "creditUnits": 2
+            }
+          ],
+          "Second": [
+            {
+              "code": "COM 321",
+              "title": "Operating system II",
+              "creditUnits": 3
+            },
+            {
+              "code": "COM 322",
+              "title": "Database Design II",
+              "creditUnits": 3
+            },
+            {
+              "code": "COM 323",
+              "title": "Assembly Language",
+              "creditUnits": 2
+            },
+            {
+              "code": "COM 324",
+              "title": "Introduction to Software Engineering",
+              "creditUnits": 4
+            },
+            {
+              "code": "COM 325",
+              "title": "Introduction to Human-Computer Interface (HCI)",
+              "creditUnits": 3
+            },
+            {
+              "code": "COM 326",
+              "title": "Mobile Application Development",
+              "creditUnits": 3
+            },
+            {
+              "code": "COM 327",
+              "title": "Introduction to Artificial Intelligent",
+              "creditUnits": 4
+            },
+            {
+              "code": "GNS 302",
+              "title": "Communication in English III",
+              "creditUnits": 2
+            }
+          ]
+        },
+        "HND2": {
+          "First": [
+            {
+              "code": "COM 411",
+              "title": "Web Development (PHP)",
+              "creditUnits": 4
+            },
+            {
+              "code": "COM 412",
+              "title": "Project Management",
+              "creditUnits": 2
+            },
+            {
+              "code": "COM 413",
+              "title": "Compiler Construction",
+              "creditUnits": 3
+            },
+            {
+              "code": "COM 414",
+              "title": "Data Communication and Networks",
+              "creditUnits": 3
+            },
+            {
+              "code": "COM 415",
+              "title": "Multimedia",
+              "creditUnits": 3
+            },
+            {
+              "code": "GNS 401",
+              "title": "Communication in English IV",
+              "creditUnits": 2
+            },
+            {
+              "code": "EED 413",
+              "title": "Entrepreneurship Development",
+              "creditUnits": 2
+            }
+          ],
+          "Second": [
+            {
+              "code": "COM 422",
+              "title": "Computer Graphics and Animation",
+              "creditUnits": 3
+            },
+            {
+              "code": "COM 423",
+              "title": "Expert Systems and Machine Learning",
+              "creditUnits": 4
+            },
+            {
+              "code": "COM 424",
+              "title": "Ethical and Professional Practice in IT",
+              "creditUnits": 2
+            },
+            {
+              "code": "COM 425",
+              "title": "Seminar on Emerging Technologies",
+              "creditUnits": 2
+            },
+            {
+              "code": "COM 426",
+              "title": "Computer Security",
+              "creditUnits": 2
+            },
+            {
+              "code": "COM 429",
+              "title": "Project",
+              "creditUnits": 6
+            }
+          ]
+        }
+      },
+      "note": "Not in NBTE 159 list (programme unbundled 2024/2025). NBTE Curriculum and Course Specifications, HND Computer Science, April 2019, hosted by Igbajo Polytechnic; direct PDF download returned empty reply, tables transcribed from fetched document text."
+    },
+    "HND Business Administration and Management": {
+      "sourceTitle": "HND Business Administration and Management",
+      "sourceUrl": "https://www.digitalnbte.nbte.gov.ng/Public/DownloadCurriculum/u6204dd55f69d22b09879c13d76da47ee.pdf",
+      "courseCount": 18,
+      "levels": {
+        "HND1": {
+          "First": [
+            {
+              "code": "BAM 311",
+              "title": "Practice of Management",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 312",
+              "title": "Organisational Behaviour 1",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 313",
+              "title": "Quantitative Techniques",
+              "creditUnits": 3
+            }
+          ],
+          "Second": [
+            {
+              "code": "BAM 321",
+              "title": "Management Information System",
+              "creditUnits": 4
+            },
+            {
+              "code": "BAM 322",
+              "title": "Organisational Behaviour 2",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 323",
+              "title": "Management of Development",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 324",
+              "title": "Human Capital Management",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 325",
+              "title": "Production Management",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 327",
+              "title": "Research Methods",
+              "creditUnits": 4
+            }
+          ]
+        },
+        "HND2": {
+          "First": [
+            {
+              "code": "BAM 411",
+              "title": "Business Policy and Strategy 1",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 412",
+              "title": "Managerial Economics I",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 413",
+              "title": "Entrepreneurship Development",
+              "creditUnits": 4
+            },
+            {
+              "code": "BAM 414",
+              "title": "Industrial Relations",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 418",
+              "title": "Small Business Management",
+              "creditUnits": 4
+            }
+          ],
+          "Second": [
+            {
+              "code": "BAM 421",
+              "title": "Business Policy and Strategy 2",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 422",
+              "title": "Managerial Economics II",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 423",
+              "title": "International Business",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 424",
+              "title": "Company Law",
+              "creditUnits": 3
+            }
+          ]
+        }
+      },
+      "note": "PDF contains no curriculum structure table, only BAM course specification sheets (no GNS/EED rows); extracted from spec-sheet headers, creditUnits = Credit Hours value."
+    },
+    "HND Civil Engineering Technology": {
+      "sourceTitle": "HND Civil Engineering Technology",
+      "sourceUrl": "https://www.digitalnbte.nbte.gov.ng/Public/DownloadCurriculum/6d5287490087b7b206285d2c4d3f304a7.pdf",
+      "courseCount": 38,
+      "levels": {
+        "HND1": {
+          "First": [
+            {
+              "code": "SUG 306",
+              "title": "Engineering Survey II",
+              "creditUnits": 2
+            },
+            {
+              "code": "CEC 301",
+              "title": "Hydraulics",
+              "creditUnits": 2
+            },
+            {
+              "code": "CEC 303",
+              "title": "Concrete Technology",
+              "creditUnits": 2
+            },
+            {
+              "code": "CEC 305",
+              "title": "Theory of Structures II",
+              "creditUnits": 3
+            },
+            {
+              "code": "CEC 307",
+              "title": "Soil Mechanics II",
+              "creditUnits": 3
+            },
+            {
+              "code": "CEC 309",
+              "title": "Construction Technology",
+              "creditUnits": 2
+            },
+            {
+              "code": "CEC 311",
+              "title": "Civil Engineering Quantities & specifications",
+              "creditUnits": 2
+            },
+            {
+              "code": "MTH 311",
+              "title": "Advanced Algebra",
+              "creditUnits": 2
+            },
+            {
+              "code": "CEC 313",
+              "title": "Engineer in Society",
+              "creditUnits": 2
+            },
+            {
+              "code": "CEC 315",
+              "title": "Computer Aided Design Drafting in Civil Engineering",
+              "creditUnits": 2
+            }
+          ],
+          "Second": [
+            {
+              "code": "CEC 302",
+              "title": "Hydrology and Hydrogeology",
+              "creditUnits": 2
+            },
+            {
+              "code": "CEC 304",
+              "title": "Water and Waste Water Engineering I",
+              "creditUnits": 3
+            },
+            {
+              "code": "CEC 306",
+              "title": "Design of structural Elements",
+              "creditUnits": 3
+            },
+            {
+              "code": "CEC 308",
+              "title": "Foundation Engineering",
+              "creditUnits": 3
+            },
+            {
+              "code": "CEC 310",
+              "title": "Advanced Construction Technology",
+              "creditUnits": 2
+            },
+            {
+              "code": "CEC 312",
+              "title": "Computer Aided Design & Drafting",
+              "creditUnits": 1
+            },
+            {
+              "code": "CEC 314",
+              "title": "Transportation Engineering",
+              "creditUnits": 3
+            },
+            {
+              "code": "GNS 413",
+              "title": "Industrial Management",
+              "creditUnits": 2
+            },
+            {
+              "code": "GIT 203",
+              "title": "Database Creating and usage in Geo-Informatics",
+              "creditUnits": 2
+            }
+          ]
+        },
+        "HND2": {
+          "First": [
+            {
+              "code": "CEC 401",
+              "title": "Project and Research Methods",
+              "creditUnits": 2
+            },
+            {
+              "code": "CEC 403",
+              "title": "Statistical Methods in Engineering",
+              "creditUnits": 3
+            },
+            {
+              "code": "CEC 405",
+              "title": "Advanced Reinforced and Pre-stressed Concrete Design",
+              "creditUnits": 2
+            },
+            {
+              "code": "CEC 407",
+              "title": "Foundation Design",
+              "creditUnits": 3
+            },
+            {
+              "code": "CEC 409",
+              "title": "Design in structural Steel & Timber",
+              "creditUnits": 2
+            },
+            {
+              "code": "CEC 411",
+              "title": "Traffic Engineering",
+              "creditUnits": 2
+            },
+            {
+              "code": "CEC 413",
+              "title": "Highway Engineering",
+              "creditUnits": 3
+            },
+            {
+              "code": "CEC 417",
+              "title": "Environmental Engineering and Pollution Control",
+              "creditUnits": 3
+            },
+            {
+              "code": "CEC 421",
+              "title": "Hydraulics Structures",
+              "creditUnits": 3
+            }
+          ],
+          "Second": [
+            {
+              "code": "CEC 402",
+              "title": "Project",
+              "creditUnits": 4
+            },
+            {
+              "code": "CEC 428",
+              "title": "Engineering Management",
+              "creditUnits": 2
+            },
+            {
+              "code": "CEC 412",
+              "title": "Alternative Transportation System",
+              "creditUnits": 3
+            },
+            {
+              "code": "CEC 414",
+              "title": "Infrastructure Planning & Management",
+              "creditUnits": 2
+            },
+            {
+              "code": "CEC 424",
+              "title": "Irrigation and Drainage",
+              "creditUnits": 3
+            },
+            {
+              "code": "CEC 426",
+              "title": "Water and Waste Water Engineering II",
+              "creditUnits": 2
+            },
+            {
+              "code": "CEC 406",
+              "title": "Matrix and Energy Methods in Structures",
+              "creditUnits": 2
+            },
+            {
+              "code": "CEC 410",
+              "title": "Geotechnical Engineering",
+              "creditUnits": 2
+            },
+            {
+              "code": "CEC 422",
+              "title": "Water Resources Management",
+              "creditUnits": 2
+            },
+            {
+              "code": "CEC 416",
+              "title": "Transportation Planning",
+              "creditUnits": 2
+            }
+          ]
+        }
+      },
+      "note": "HND2 Second includes 4 elective courses listed in table (source note: student chooses one elective)."
+    },
+    "HND Library and Information Science": {
+      "sourceTitle": "HND Library and Information Science",
+      "sourceUrl": "https://www.digitalnbte.nbte.gov.ng/Public/DownloadCurriculum/830492fdefd44a0621cb745439f13a258.pdf",
+      "courseCount": 37,
+      "levels": {
+        "HND1": {
+          "First": [
+            {
+              "code": "LIS 311",
+              "title": "Introduction to Information Science",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 312",
+              "title": "Research Methods I",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 313",
+              "title": "Advanced Cataloguing and Classification I",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 314",
+              "title": "Libraries and Society: Public Relations",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 315",
+              "title": "Current Awareness Services",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 316",
+              "title": "Introduction to Computer Programming",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 317",
+              "title": "Electronic Information Sources and Services",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 318",
+              "title": "Publishing and Book Trade",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 301",
+              "title": "Use of English III",
+              "creditUnits": 2
+            }
+          ],
+          "Second": [
+            {
+              "code": "LIS 321",
+              "title": "Research Methods II",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 323",
+              "title": "Media and School Libraries",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 324",
+              "title": "Children Literature",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 401",
+              "title": "Communication in English III",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 325",
+              "title": "Science and Technology Information sources and Service",
+              "creditUnits": 3
+            },
+            {
+              "code": "LIS 326",
+              "title": "Indigenous Knowledge",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 327",
+              "title": "Public Libraries",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 302",
+              "title": "Communication in English III",
+              "creditUnits": 2
+            }
+          ]
+        },
+        "HND2": {
+          "First": [
+            {
+              "code": "LIS 410",
+              "title": "Library Advocacy and Marketing",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 411",
+              "title": "Business Information Services and Sources",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 412",
+              "title": "Academic libraries",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 413",
+              "title": "Social Science Information Sources and Services",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 414",
+              "title": "Humanities Information Sources and Services",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 415",
+              "title": "Achieves and Records Management",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 416",
+              "title": "Advanced Cataloguing and Classification II",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 417",
+              "title": "Book Editing and Indexing",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 418",
+              "title": "Information Resources Development",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 419",
+              "title": "Knowledge Management",
+              "creditUnits": 2
+            },
+            {
+              "code": "EDD 413",
+              "title": "Entrepreneurship Development",
+              "creditUnits": 2
+            }
+          ],
+          "Second": [
+            {
+              "code": "LIS 421",
+              "title": "Special Libraries",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 422",
+              "title": "National Libraries",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 423",
+              "title": "Indexing and Abstracting",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 424",
+              "title": "Legal Issues in Information Handling in Nigeria",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 425",
+              "title": "International and Comparative Librarianship",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 426",
+              "title": "Management of Serials and Special Collections",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 427",
+              "title": "Library Automation",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 428",
+              "title": "Management Information Systems",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIS 429",
+              "title": "Project",
+              "creditUnits": 6
+            }
+          ]
+        }
+      }
+    },
+    "HND Procurement and Supply Chain Management": {
+      "sourceTitle": "HND Procurement and Supply Chain Management",
+      "sourceUrl": "https://www.digitalnbte.nbte.gov.ng/Public/DownloadCurriculum/Ne031176f531adbc4b8d170d8b63b2f52.pdf",
+      "courseCount": 36,
+      "levels": {
+        "HND1": {
+          "First": [
+            {
+              "code": "PSM 311",
+              "title": "Procurement Practice and Techniques",
+              "creditUnits": 4
+            },
+            {
+              "code": "PSM 312",
+              "title": "Inventory Management",
+              "creditUnits": 4
+            },
+            {
+              "code": "PSM 313",
+              "title": "Supply Chain Management",
+              "creditUnits": 3
+            },
+            {
+              "code": "PSM 314",
+              "title": "Materials Planning and Control",
+              "creditUnits": 3
+            },
+            {
+              "code": "PSM 315",
+              "title": "Operations and SCM",
+              "creditUnits": 2
+            },
+            {
+              "code": "PSM 316",
+              "title": "Finance for Supply Chain",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 313",
+              "title": "Quantitative Techniques in SCM",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 411",
+              "title": "Business Policy and Strategy",
+              "creditUnits": 3
+            },
+            {
+              "code": "GNS 301",
+              "title": "Business Communication I",
+              "creditUnits": 2
+            }
+          ],
+          "Second": [
+            {
+              "code": "PSM 321",
+              "title": "Procurement and Supply Management",
+              "creditUnits": 4
+            },
+            {
+              "code": "PSM 322",
+              "title": "Logistics Management",
+              "creditUnits": 4
+            },
+            {
+              "code": "PSM 323",
+              "title": "Category Management",
+              "creditUnits": 3
+            },
+            {
+              "code": "PSM 324",
+              "title": "e-Procurement",
+              "creditUnits": 3
+            },
+            {
+              "code": "PSM 325",
+              "title": "Research Methodology",
+              "creditUnits": 3
+            },
+            {
+              "code": "PSM 326",
+              "title": "Mandatory Skill Qualification I",
+              "creditUnits": 4
+            },
+            {
+              "code": "ENT 326",
+              "title": "Practice of Entrepreneurship",
+              "creditUnits": 2
+            },
+            {
+              "code": "BAM 312",
+              "title": "Organisational Behaviour",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 412",
+              "title": "Managerial Economics",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 414",
+              "title": "Industrial Relations",
+              "creditUnits": 3
+            },
+            {
+              "code": "GNS 401",
+              "title": "Business Communication II",
+              "creditUnits": 2
+            }
+          ]
+        },
+        "HND2": {
+          "First": [
+            {
+              "code": "PSM 411",
+              "title": "Public Procurement",
+              "creditUnits": 4
+            },
+            {
+              "code": "PSM 412",
+              "title": "Suppliers Relationship Management",
+              "creditUnits": 3
+            },
+            {
+              "code": "PSM 413",
+              "title": "Procurement Ethics and Professional Practice",
+              "creditUnits": 2
+            },
+            {
+              "code": "PSM 414",
+              "title": "Maritime Transport and Shipping Practice",
+              "creditUnits": 3
+            },
+            {
+              "code": "PSM 415",
+              "title": "Legal Aspects of Procurement and Supply Management",
+              "creditUnits": 3
+            },
+            {
+              "code": "PSM 416",
+              "title": "Mandatory Skill Qualification II",
+              "creditUnits": 4
+            },
+            {
+              "code": "ENT 416",
+              "title": "Practice of Entrepreneurship",
+              "creditUnits": 4
+            },
+            {
+              "code": "ACC 415",
+              "title": "Cost and Management Accounting",
+              "creditUnits": 3
+            },
+            {
+              "code": "BAM 418",
+              "title": "Small Business Management",
+              "creditUnits": 3
+            }
+          ],
+          "Second": [
+            {
+              "code": "PSM 421",
+              "title": "Materials Management",
+              "creditUnits": 3
+            },
+            {
+              "code": "PSM 422",
+              "title": "Strategic Procurement Management",
+              "creditUnits": 3
+            },
+            {
+              "code": "PSM 423",
+              "title": "Procurement Auditing and Investigation",
+              "creditUnits": 3
+            },
+            {
+              "code": "PSM 424",
+              "title": "International Procurement",
+              "creditUnits": 2
+            },
+            {
+              "code": "PSM 425",
+              "title": "Project and Contract Management",
+              "creditUnits": 3
+            },
+            {
+              "code": "PSM 426",
+              "title": "Procurement Cases and Problems",
+              "creditUnits": 3
+            },
+            {
+              "code": "PSM 427",
+              "title": "Project",
+              "creditUnits": 6
+            }
+          ]
+        }
+      },
+      "note": "Combined ND+HND Procurement PDF; HND curriculum table extracted."
+    },
+    "HND Statistics": {
+      "sourceTitle": "HND Statistics",
+      "sourceUrl": "https://www.digitalnbte.nbte.gov.ng/Public/DownloadCurriculum/7d8bf6268c4b71aef5cd7e649232ad825.pdf",
+      "courseCount": 30,
+      "levels": {
+        "HND1": {
+          "First": [
+            {
+              "code": "STA 311",
+              "title": "Statistical Theory III",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 312",
+              "title": "Applied General Statistics II",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 313",
+              "title": "Statistical Inference and Scientific Methods",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 314",
+              "title": "Operations Research I",
+              "creditUnits": null
+            },
+            {
+              "code": "MTH 314",
+              "title": "Mathematical Methods II",
+              "creditUnits": null
+            },
+            {
+              "code": "COM 312",
+              "title": "Database Design I",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 315",
+              "title": "Technical English II",
+              "creditUnits": null
+            },
+            {
+              "code": "GNS 111",
+              "title": "Citizenship education III",
+              "creditUnits": null
+            }
+          ],
+          "Second": [
+            {
+              "code": "STA 321",
+              "title": "Statistical Theory IV",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 322",
+              "title": "Sampling Techniques II",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 323",
+              "title": "Design and Analysis of Experiments II",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 324",
+              "title": "Statistical Management and Operations",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 325",
+              "title": "Biometrics",
+              "creditUnits": null
+            },
+            {
+              "code": "MTH 322",
+              "title": "Mathematical Methods III",
+              "creditUnits": null
+            },
+            {
+              "code": "COM 322",
+              "title": "Database Design II",
+              "creditUnits": null
+            }
+          ]
+        },
+        "HND2": {
+          "First": [
+            {
+              "code": "STA 411",
+              "title": "Operations Research II",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 412",
+              "title": "Sampling Techniques III",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 413",
+              "title": "Econometrics",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 414",
+              "title": "Economic and Social Statistics II",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 415",
+              "title": "Industrial Statistics II",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 416",
+              "title": "Medical Statistics",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 417",
+              "title": "Design and Analysis of Experiments III",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 418",
+              "title": "Small Business Management II",
+              "creditUnits": null
+            }
+          ],
+          "Second": [
+            {
+              "code": "STA 421",
+              "title": "Operations Research III",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 422",
+              "title": "Demography II",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 423",
+              "title": "Non-parametric Statistics",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 424",
+              "title": "Statistical Computing",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 425",
+              "title": "Time Series Analysis",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 426",
+              "title": "Multivariate Methods and Stochastic Processes",
+              "creditUnits": null
+            },
+            {
+              "code": "STA 427",
+              "title": "Project",
+              "creditUnits": null
+            }
+          ]
+        }
+      },
+      "note": "Curriculum table gives L/P/Total contact hours only, no CU column; creditUnits null rather than invented."
+    }
+  }
+}

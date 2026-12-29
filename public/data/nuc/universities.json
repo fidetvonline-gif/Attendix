@@ -1,0 +1,2138 @@
+{
+ "source": "National Universities Commission (NUC)",
+ "sourceUrl": "https://enuc.nuc.edu.ng/nus",
+ "harvestedAt": "2026-12-29",
+ "note": "Official NUC Nigerian University System directory. Counts at harvest: 79 Federal, 69 State, 207 Private (355 total), matching the totals shown on the source page. Names, ownership and state are as listed by NUC.",
+ "universities": [
+  {
+   "id": "nuc-abdulfattah-durojaiye-university-abeokuta",
+   "name": "Abdulfattah Durojaiye University, Abeokuta",
+   "ownership": "Private",
+   "state": "Ogun"
+  },
+  {
+   "id": "nuc-abdulkadir-kure-university-minna-niger-state",
+   "name": "Abdulkadir Kure University, Minna, Niger State",
+   "ownership": "State",
+   "state": "Niger"
+  },
+  {
+   "id": "nuc-abdulrasaq-abubakar-toyin-university-oke-agba-kwara-state",
+   "name": "Abdulrasaq Abubakar Toyin University, Oke-Agba, Kwara State",
+   "ownership": "Private",
+   "state": "Kwara"
+  },
+  {
+   "id": "nuc-abdulsalami-abubakar-university-of-agriculture-and-climate-action-mokwa-niger-state",
+   "name": "Abdulsalami Abubakar University of Agriculture and Climate Action, Mokwa, Niger State",
+   "ownership": "State",
+   "state": "Niger"
+  },
+  {
+   "id": "nuc-abia-state-university-uturu",
+   "name": "Abia State University, Uturu",
+   "ownership": "State",
+   "state": "Abia"
+  },
+  {
+   "id": "nuc-abubakar-tafawa-balewa-university-bauchi",
+   "name": "Abubakar Tafawa Balewa University, Bauchi",
+   "ownership": "Federal",
+   "state": "Bauchi"
+  },
+  {
+   "id": "nuc-ace-open-university-ibadan-oyo-state",
+   "name": "Ace Open University, Ibadan, Oyo State",
+   "ownership": "Private",
+   "state": "Oyo"
+  },
+  {
+   "id": "nuc-achievers-university-owo-ondo-state",
+   "name": "Achievers University, Owo, Ondo State",
+   "ownership": "Private",
+   "state": "Ondo"
+  },
+  {
+   "id": "nuc-adamawa-state-university-mubi",
+   "name": "Adamawa State University, Mubi",
+   "ownership": "State",
+   "state": "Adamawa"
+  },
+  {
+   "id": "nuc-adeche-momoh-university-igarra",
+   "name": "Adeche Momoh University, Igarra",
+   "ownership": "Private",
+   "state": "Edo"
+  },
+  {
+   "id": "nuc-adekunle-ajasin-university-akungba-akoko",
+   "name": "Adekunle Ajasin University, Akungba - Akoko",
+   "ownership": "State",
+   "state": "Ondo"
+  },
+  {
+   "id": "nuc-adeleke-university-ede-osun-state",
+   "name": "Adeleke University, Ede, Osun State",
+   "ownership": "Private",
+   "state": "Osun"
+  },
+  {
+   "id": "nuc-adeyemi-federal-university-of-education-akure-ondo-state",
+   "name": "Adeyemi Federal University of Education, Akure, Ondo State",
+   "ownership": "Federal",
+   "state": "Ondo"
+  },
+  {
+   "id": "nuc-adin-open-university-ubulu-unor-delta-state",
+   "name": "Adin Open University, Ubulu-Unor, Delta State",
+   "ownership": "Private",
+   "state": "Delta"
+  },
+  {
+   "id": "nuc-admiralty-university-ibusa-delta-state",
+   "name": "Admiralty University, Ibusa, Delta State",
+   "ownership": "Federal",
+   "state": "Delta"
+  },
+  {
+   "id": "nuc-adorable-university-of-nigeria-abuja-fct",
+   "name": "Adorable University of Nigeria, Abuja, FCT",
+   "ownership": "Private",
+   "state": "FCT Abuja"
+  },
+  {
+   "id": "nuc-afe-babalola-university-ado-ekiti-ekiti-state",
+   "name": "Afe Babalola University Ado-Ekiti - Ekiti State",
+   "ownership": "Private",
+   "state": "Ekiti"
+  },
+  {
+   "id": "nuc-african-aviation-and-aerospace-university-abuja-fct",
+   "name": "African Aviation and Aerospace University, Abuja, FCT",
+   "ownership": "Federal",
+   "state": "FCT Abuja"
+  },
+  {
+   "id": "nuc-african-school-of-economics-fct-abuja",
+   "name": "African School of Economics, FCT, Abuja",
+   "ownership": "Private",
+   "state": "FCT Abuja"
+  },
+  {
+   "id": "nuc-african-university-of-science-technology-abuja-fct",
+   "name": "African University of Science & Technology, Abuja, FCT",
+   "ownership": "Private",
+   "state": "FCT Abuja"
+  },
+  {
+   "id": "nuc-agga-university-yola-adamawa-state",
+   "name": "Agga University, Yola, Adamawa State",
+   "ownership": "Private",
+   "state": "Adamawa"
+  },
+  {
+   "id": "nuc-ahmadu-bello-university-zaria",
+   "name": "Ahmadu Bello University, Zaria",
+   "ownership": "Federal",
+   "state": "Kaduna"
+  },
+  {
+   "id": "nuc-ahman-pategi-university-patigi-kwara-state",
+   "name": "Ahman Pategi University, Patigi, Kwara State",
+   "ownership": "Private",
+   "state": "Kwara"
+  },
+  {
+   "id": "nuc-air-force-institute-of-technology-kaduna",
+   "name": "Air Force Institute of Technology, Kaduna",
+   "ownership": "Federal",
+   "state": "Kaduna"
+  },
+  {
+   "id": "nuc-ajayi-crowther-university-ibadan-oyo-state",
+   "name": "Ajayi Crowther University, Ibadan, Oyo State",
+   "ownership": "Private",
+   "state": "Oyo"
+  },
+  {
+   "id": "nuc-akwa-ibom-state-university-ikot-akpaden",
+   "name": "Akwa Ibom State University, Ikot Akpaden",
+   "ownership": "State",
+   "state": "Akwa Ibom"
+  },
+  {
+   "id": "nuc-al-ansar-university-maiduguri-borno-state",
+   "name": "Al-Ansar University, Maiduguri, Borno State",
+   "ownership": "Private",
+   "state": "Borno"
+  },
+  {
+   "id": "nuc-al-bayan-university-ankpa-kogi-state",
+   "name": "Al-Bayan University, Ankpa, Kogi State",
+   "ownership": "Private",
+   "state": "Kogi"
+  },
+  {
+   "id": "nuc-al-hikmah-university-ilorin-kwara-state",
+   "name": "Al-Hikmah University, Ilorin, Kwara State",
+   "ownership": "Private",
+   "state": "Kwara"
+  },
+  {
+   "id": "nuc-al-istiqama-university-sumaila-kano-state",
+   "name": "Al-Istiqama University, Sumaila, Kano State",
+   "ownership": "Private",
+   "state": "Kano"
+  },
+  {
+   "id": "nuc-al-muhibbah-open-university-abuja-fct",
+   "name": "Al-Muhibbah Open University, Abuja, FCT",
+   "ownership": "Private",
+   "state": "FCT Abuja"
+  },
+  {
+   "id": "nuc-al-qalam-university-katsina-katsina-state",
+   "name": "Al-Qalam University, Katsina, Katsina State",
+   "ownership": "Private",
+   "state": "Katsina"
+  },
+  {
+   "id": "nuc-aletheia-university-ago-iwoye-ogun-state",
+   "name": "Aletheia University, Ago-Iwoye, Ogun State",
+   "ownership": "Private",
+   "state": "Ogun"
+  },
+  {
+   "id": "nuc-alex-ekwueme-federal-university-ndufu-alike-ebonyi-state",
+   "name": "Alex Ekwueme Federal University, Ndufu Alike, Ebonyi State",
+   "ownership": "Federal",
+   "state": "Ebonyi"
+  },
+  {
+   "id": "nuc-aliko-dangote-university-of-science-technology-wudil",
+   "name": "Aliko Dangote University of Science & Technology, Wudil",
+   "ownership": "State",
+   "state": "Kano"
+  },
+  {
+   "id": "nuc-alolade-university-okuku-osun-state",
+   "name": "Alolade University, Okuku, Osun State",
+   "ownership": "Private",
+   "state": "Osun"
+  },
+  {
+   "id": "nuc-alvan-ikoku-federal-university-of-education-owerri-imo-state",
+   "name": "Alvan Ikoku Federal University of Education, Owerri, Imo State",
+   "ownership": "Federal",
+   "state": "Imo"
+  },
+  {
+   "id": "nuc-amadeus-university-amizi-abia-state",
+   "name": "Amadeus University, Amizi, Abia State",
+   "ownership": "Private",
+   "state": "Abia"
+  },
+  {
+   "id": "nuc-ambrose-alli-university-ekpoma-edo-state",
+   "name": "Ambrose Alli University, Ekpoma, Edo State",
+   "ownership": "State",
+   "state": "Edo"
+  },
+  {
+   "id": "nuc-american-imperial-university-wasimi-oyo-state",
+   "name": "American Imperial University, Wasimi, Oyo State",
+   "ownership": "Private",
+   "state": "Oyo"
+  },
+  {
+   "id": "nuc-american-open-university-abeokuta-ogun-state",
+   "name": "American Open University, Abeokuta, Ogun State",
+   "ownership": "Private",
+   "state": "Ogun"
+  },
+  {
+   "id": "nuc-american-university-of-nigeria-yola-adamawa-state",
+   "name": "American University of Nigeria, Yola, Adamawa State",
+   "ownership": "Private",
+   "state": "Adamawa"
+  },
+  {
+   "id": "nuc-aminu-dabo-university-of-health-sciences-kano-kano-state",
+   "name": "Aminu Dabo University of Health Sciences, Kano, Kano State",
+   "ownership": "Private",
+   "state": "Kano"
+  },
+  {
+   "id": "nuc-anan-university-kwall-plateau-state",
+   "name": "ANAN University, Kwall, Plateau State",
+   "ownership": "Private",
+   "state": "Plateau"
+  },
+  {
+   "id": "nuc-anchor-university-ayobo-lagos-state",
+   "name": "Anchor University, Ayobo, Lagos State",
+   "ownership": "Private",
+   "state": "Lagos"
+  },
+  {
+   "id": "nuc-armed-forces-college-of-medicine-afcom-yaba-lagos",
+   "name": "Armed Forces College of Medicine (AFCOM), Yaba Lagos",
+   "ownership": "Federal",
+   "state": "Lagos"
+  },
+  {
+   "id": "nuc-arthur-jarvis-university-akpabuyo-cross-river-state",
+   "name": "Arthur Jarvis University, Akpabuyo, Cross River State",
+   "ownership": "Private",
+   "state": "Cross River"
+  },
+  {
+   "id": "nuc-atiba-university-oyo-oyo-state",
+   "name": "Atiba University, Oyo, Oyo State",
+   "ownership": "Private",
+   "state": "Oyo"
+  },
+  {
+   "id": "nuc-augustine-university-ilara-lagos-state",
+   "name": "Augustine University, Ilara, Lagos State",
+   "ownership": "Private",
+   "state": "Lagos"
+  },
+  {
+   "id": "nuc-ave-maria-university-piyanko-nasarawa-state",
+   "name": "Ave-Maria University, Piyanko, Nasarawa State",
+   "ownership": "Private",
+   "state": "Nasarawa"
+  },
+  {
+   "id": "nuc-azione-verde-university-amaigbo-imo-state",
+   "name": "Azione Verde University, Amaigbo, Imo State",
+   "ownership": "Private",
+   "state": "Imo"
+  },
+  {
+   "id": "nuc-azman-university-kano-kano-state",
+   "name": "Azman University, Kano, Kano State",
+   "ownership": "Private",
+   "state": "Kano"
+  },
+  {
+   "id": "nuc-baba-ahmed-university-kano-kano-state",
+   "name": "Baba-Ahmed University, Kano, Kano State",
+   "ownership": "Private",
+   "state": "Kano"
+  },
+  {
+   "id": "nuc-babcock-university-ilishan-remo-ogun-state",
+   "name": "Babcock University, Ilishan-Remo, Ogun State",
+   "ownership": "Private",
+   "state": "Ogun"
+  },
+  {
+   "id": "nuc-bamidele-olumulia-university-of-education-science-and-technology-ikere-ekiti-state",
+   "name": "Bamidele Olumulia University of Education Science and Technology, Ikere - Ekiti State",
+   "ownership": "State",
+   "state": "Ekiti"
+  },
+  {
+   "id": "nuc-bayelsa-medical-university-yenagoa-bayelsa-state",
+   "name": "Bayelsa Medical University Yenagoa, Bayelsa State",
+   "ownership": "State",
+   "state": "Bayelsa"
+  },
+  {
+   "id": "nuc-bayero-university-kano",
+   "name": "Bayero University, Kano",
+   "ownership": "Federal",
+   "state": "Kano"
+  },
+  {
+   "id": "nuc-baze-university-fct-abuja",
+   "name": "Baze University, FCT Abuja",
+   "ownership": "Private",
+   "state": "FCT Abuja"
+  },
+  {
+   "id": "nuc-bells-university-of-technology-otta-ogun-state",
+   "name": "Bells University of Technology, Otta, Ogun State",
+   "ownership": "Private",
+   "state": "Ogun"
+  },
+  {
+   "id": "nuc-benson-idahosa-university-benin-city-edo-state",
+   "name": "Benson Idahosa University, Benin City, Edo State",
+   "ownership": "Private",
+   "state": "Edo"
+  },
+  {
+   "id": "nuc-benue-state-university-of-agriculture-science-and-technology-ihugh-benue-state",
+   "name": "Benue State University of Agriculture, Science and Technology, Ihugh, Benue State",
+   "ownership": "State",
+   "state": "Benue"
+  },
+  {
+   "id": "nuc-bingham-university-new-karu-nasarawa-state",
+   "name": "Bingham University, New-Karu, Nasarawa State",
+   "ownership": "Private",
+   "state": "Nasarawa"
+  },
+  {
+   "id": "nuc-bloomwoods-open-university-ibeju-lekki-lagos-state",
+   "name": "Bloomwoods Open University, Ibeju-Lekki, Lagos State",
+   "ownership": "Private",
+   "state": "Lagos"
+  },
+  {
+   "id": "nuc-borno-state-university",
+   "name": "Borno State University",
+   "ownership": "State",
+   "state": "Borno"
+  },
+  {
+   "id": "nuc-bowen-university-iwo-ogun-state",
+   "name": "Bowen University, Iwo, Ogun State",
+   "ownership": "Private",
+   "state": "Ogun"
+  },
+  {
+   "id": "nuc-bridget-university-mbaise-okirika-nweke-imo-state",
+   "name": "Bridget University Mbaise, Okirika-Nweke, Imo State",
+   "ownership": "Private",
+   "state": "Imo"
+  },
+  {
+   "id": "nuc-british-canadian-university-obudu-cross-river-state",
+   "name": "British Canadian University, Obudu, Cross River State",
+   "ownership": "Private",
+   "state": "Cross River"
+  },
+  {
+   "id": "nuc-caleb-university-imota-lagos-state",
+   "name": "Caleb University, Imota, Lagos State",
+   "ownership": "Private",
+   "state": "Lagos"
+  },
+  {
+   "id": "nuc-canaanland-university-mbaise-imo-state",
+   "name": "Canaanland University, Mbaise, Imo State",
+   "ownership": "Private",
+   "state": "Imo"
+  },
+  {
+   "id": "nuc-canadian-university-of-nigeria-abuja-fct",
+   "name": "Canadian University of Nigeria, Abuja, FCT",
+   "ownership": "Private",
+   "state": "FCT Abuja"
+  },
+  {
+   "id": "nuc-capital-city-university-kano-kano-state",
+   "name": "Capital City University, Kano, Kano State",
+   "ownership": "Private",
+   "state": "Kano"
+  },
+  {
+   "id": "nuc-caritas-university-enugu-enugu-state",
+   "name": "Caritas University, Enugu, Enugu State",
+   "ownership": "Private",
+   "state": "Enugu"
+  },
+  {
+   "id": "nuc-chrisland-university-owode-ogun-state",
+   "name": "Chrisland University, Owode, Ogun State",
+   "ownership": "Private",
+   "state": "Ogun"
+  },
+  {
+   "id": "nuc-christopher-university-mowe-ogun-state",
+   "name": "Christopher University, Mowe, Ogun State",
+   "ownership": "Private",
+   "state": "Ogun"
+  },
+  {
+   "id": "nuc-chukwuemeka-odumegwu-ojukwu-university-uli",
+   "name": "Chukwuemeka Odumegwu Ojukwu University, Uli",
+   "ownership": "State",
+   "state": "Anambra"
+  },
+  {
+   "id": "nuc-city-university-abuja",
+   "name": "City University, Abuja",
+   "ownership": "Private",
+   "state": "FCT Abuja"
+  },
+  {
+   "id": "nuc-claretian-university-of-nigeria-nekede-imo-state",
+   "name": "Claretian University of Nigeria, Nekede, Imo State",
+   "ownership": "Private",
+   "state": "Imo"
+  },
+  {
+   "id": "nuc-clifford-university-owerrinta-abia-state",
+   "name": "Clifford University, Owerrinta, Abia State",
+   "ownership": "Private",
+   "state": "Abia"
+  },
+  {
+   "id": "nuc-coal-city-university-enugu-enugu-state",
+   "name": "Coal City University, Enugu, Enugu State",
+   "ownership": "Private",
+   "state": "Enugu"
+  },
+  {
+   "id": "nuc-college-of-petroleum-and-energy-studies-kaduna-kaduna-state",
+   "name": "College of Petroleum and Energy Studies, Kaduna, Kaduna State",
+   "ownership": "Private",
+   "state": "Kaduna"
+  },
+  {
+   "id": "nuc-confluence-university-of-science-and-technology-osara-kogi-state",
+   "name": "Confluence University of Science and Technology Osara, Kogi State",
+   "ownership": "State",
+   "state": "Kogi"
+  },
+  {
+   "id": "nuc-cosmopolitan-university-abuja-fct",
+   "name": "Cosmopolitan University, Abuja, FCT",
+   "ownership": "Private",
+   "state": "FCT Abuja"
+  },
+  {
+   "id": "nuc-covenant-university-otta-ogun-state",
+   "name": "Covenant University, Otta, Ogun State",
+   "ownership": "Private",
+   "state": "Ogun"
+  },
+  {
+   "id": "nuc-crawford-university-igbesa-ogun-state",
+   "name": "Crawford University, Igbesa, Ogun State",
+   "ownership": "Private",
+   "state": "Ogun"
+  },
+  {
+   "id": "nuc-crescent-university-abeokuta-ogun-state",
+   "name": "Crescent University, Abeokuta, Ogun State",
+   "ownership": "Private",
+   "state": "Ogun"
+  },
+  {
+   "id": "nuc-crestfield-university-erin-osun-osun-state",
+   "name": "Crestfield University, Erin-Osun, Osun State",
+   "ownership": "Private",
+   "state": "Osun"
+  },
+  {
+   "id": "nuc-cross-river-university-of-education-and-entrepreneurship-akampa-cross-river-state",
+   "name": "Cross River University of Education and Entrepreneurship, Akampa, Cross River State",
+   "ownership": "State",
+   "state": "Cross River"
+  },
+  {
+   "id": "nuc-cross-river-university-of-technology-calabar",
+   "name": "Cross River University of Technology, Calabar",
+   "ownership": "State",
+   "state": "Cross River"
+  },
+  {
+   "id": "nuc-david-maduemezia-university-asaba-delta-state",
+   "name": "David Maduemezia University, Asaba, Delta State",
+   "ownership": "Private",
+   "state": "Delta"
+  },
+  {
+   "id": "nuc-delta-state-university-abraka",
+   "name": "Delta State University, Abraka",
+   "ownership": "State",
+   "state": "Delta"
+  },
+  {
+   "id": "nuc-dennis-osadebey-university-asaba-delta-state",
+   "name": "Dennis Osadebey University, Asaba, Delta State",
+   "ownership": "State",
+   "state": "Delta"
+  },
+  {
+   "id": "nuc-dolphin-maria-university-bauchi-bauchi-state",
+   "name": "Dolphin Maria University, Bauchi, Bauchi State",
+   "ownership": "Private",
+   "state": "Bauchi"
+  },
+  {
+   "id": "nuc-dominican-university-ibadan-oyo-state",
+   "name": "Dominican University, Ibadan, Oyo State",
+   "ownership": "Private",
+   "state": "Oyo"
+  },
+  {
+   "id": "nuc-dominion-university-ibadan-oyo-state",
+   "name": "Dominion University, Ibadan, Oyo State",
+   "ownership": "Private",
+   "state": "Oyo"
+  },
+  {
+   "id": "nuc-ebonyi-state-university-of-aeronautics-and-aerospace-engineering-ezza-ebonyi-state",
+   "name": "Ebonyi State University of Aeronautics and Aerospace Engineering, Ezza, Ebonyi State",
+   "ownership": "State",
+   "state": "Ebonyi"
+  },
+  {
+   "id": "nuc-ebonyi-state-university-of-ict-science-and-technology-oferekpe-ebonyi-state",
+   "name": "Ebonyi State University of ICT, Science and Technology, Oferekpe, Ebonyi State",
+   "ownership": "State",
+   "state": "Ebonyi"
+  },
+  {
+   "id": "nuc-ebonyi-state-university-abakaliki",
+   "name": "Ebonyi State University, Abakaliki",
+   "ownership": "State",
+   "state": "Ebonyi"
+  },
+  {
+   "id": "nuc-edo-university-iyamho",
+   "name": "Edo University, Iyamho",
+   "ownership": "State",
+   "state": "Edo"
+  },
+  {
+   "id": "nuc-edusoko-university-bida-niger-state",
+   "name": "Edusoko University, Bida, Niger State",
+   "ownership": "Private",
+   "state": "Niger"
+  },
+  {
+   "id": "nuc-edwin-clark-university-kiagbodo-delta-state",
+   "name": "Edwin Clark University, Kiagbodo, Delta State",
+   "ownership": "Private",
+   "state": "Delta"
+  },
+  {
+   "id": "nuc-ekiti-state-university-ado-ekiti-formerly-university-of-ado-ekiti",
+   "name": "Ekiti State University, Ado-Ekiti. (formerly University of Ado-Ekiti)",
+   "ownership": "State",
+   "state": "Ekiti"
+  },
+  {
+   "id": "nuc-ekiti-north-university-ire-ekiti-ekiti-state",
+   "name": "Ekiti-North University, Ire-Ekiti, Ekiti State",
+   "ownership": "Private",
+   "state": "Ekiti"
+  },
+  {
+   "id": "nuc-eko-university-of-medical-sciences-ijanikin-lagos",
+   "name": "Eko University of Medical Sciences, Ijanikin, Lagos",
+   "ownership": "Private",
+   "state": "Lagos"
+  },
+  {
+   "id": "nuc-el-amin-university-niger-state",
+   "name": "El-Amin University, Niger State",
+   "ownership": "Private",
+   "state": "Niger"
+  },
+  {
+   "id": "nuc-elizade-university-ilara-mokin-ondo-state",
+   "name": "Elizade University, Ilara-Mokin, Ondo State",
+   "ownership": "Private",
+   "state": "Ondo"
+  },
+  {
+   "id": "nuc-elrazi-university-of-medical-sciences-kano-kano-state",
+   "name": "Elrazi University of Medical Sciences, Kano, Kano State",
+   "ownership": "Private",
+   "state": "Kano"
+  },
+  {
+   "id": "nuc-emmanual-ekott-university-eket-akwa-ibom-state",
+   "name": "Emmanual Ekott University, Eket, Akwa Ibom State",
+   "ownership": "Private",
+   "state": "Akwa Ibom"
+  },
+  {
+   "id": "nuc-emmanuel-alayande-university-of-education-oyo-oyo-state",
+   "name": "Emmanuel Alayande University of Education, Oyo, Oyo State",
+   "ownership": "State",
+   "state": "Oyo"
+  },
+  {
+   "id": "nuc-enugu-state-university-of-medical-and-applied-sciences-igbo-eno-enugu-state",
+   "name": "Enugu State University of Medical and Applied Sciences, Igbo-Eno, Enugu State",
+   "ownership": "State",
+   "state": "Enugu"
+  },
+  {
+   "id": "nuc-enugu-state-university-of-science-tech-enugu",
+   "name": "Enugu State University of Science & Tech, Enugu",
+   "ownership": "State",
+   "state": "Enugu"
+  },
+  {
+   "id": "nuc-eranova-university-mabushi-abuja",
+   "name": "Eranova University, Mabushi, Abuja",
+   "ownership": "Private",
+   "state": "FCT Abuja"
+  },
+  {
+   "id": "nuc-european-university-of-nigeria-duboyi-abuja-fct",
+   "name": "European University of Nigeria, Duboyi, Abuja, FCT",
+   "ownership": "Private",
+   "state": "FCT Abuja"
+  },
+  {
+   "id": "nuc-euston-university-abakaliki",
+   "name": "Euston University, Abakaliki",
+   "ownership": "Private",
+   "state": "Ebonyi"
+  },
+  {
+   "id": "nuc-evangel-university-akaeze-ebonyi-state",
+   "name": "Evangel University, Akaeze, Ebonyi State",
+   "ownership": "Private",
+   "state": "Ebonyi"
+  },
+  {
+   "id": "nuc-federal-university-of-agriculture-and-developmental-studies-iragbiji-osun-state",
+   "name": "Federal University of Agriculture and Developmental Studies, Iragbiji, Osun State",
+   "ownership": "Federal",
+   "state": "Osun"
+  },
+  {
+   "id": "nuc-federal-university-of-agriculture-and-technology-obio-akpa",
+   "name": "Federal University of Agriculture and Technology Obio-Akpa",
+   "ownership": "Federal",
+   "state": "Akwa Ibom"
+  },
+  {
+   "id": "nuc-federal-university-of-agriculture-and-technology-okeho-oyo",
+   "name": "Federal University of Agriculture and Technology, Okeho, Oyo",
+   "ownership": "Federal",
+   "state": "Oyo"
+  },
+  {
+   "id": "nuc-federal-university-of-agriculture-abeokuta",
+   "name": "Federal University of Agriculture, Abeokuta",
+   "ownership": "Federal",
+   "state": "Ogun"
+  },
+  {
+   "id": "nuc-federal-university-of-agriculture-bassam-bari-bayelsa",
+   "name": "Federal University of Agriculture, Bassam-Bari, Bayelsa",
+   "ownership": "Federal",
+   "state": "Bayelsa"
+  },
+  {
+   "id": "nuc-federal-university-of-agriculture-mubi",
+   "name": "Federal University of Agriculture, Mubi",
+   "ownership": "Federal",
+   "state": "Adamawa"
+  },
+  {
+   "id": "nuc-federal-university-of-agriculture-zuru-kebbi-state",
+   "name": "Federal University of Agriculture, Zuru, Kebbi State",
+   "ownership": "Federal",
+   "state": "Kebbi"
+  },
+  {
+   "id": "nuc-federal-university-of-allied-health-sciences-enugu",
+   "name": "Federal University of Allied Health Sciences, Enugu",
+   "ownership": "Federal",
+   "state": "Enugu"
+  },
+  {
+   "id": "nuc-federal-university-of-applied-sciences-kachia-kaduna-state",
+   "name": "Federal University of Applied Sciences, Kachia, Kaduna State",
+   "ownership": "Federal",
+   "state": "Kaduna"
+  },
+  {
+   "id": "nuc-federal-university-of-education-kantagora-niger-state",
+   "name": "Federal University of Education, Kantagora, Niger State",
+   "ownership": "Federal",
+   "state": "Niger"
+  },
+  {
+   "id": "nuc-federal-university-of-education-pankshin-plateau-state",
+   "name": "Federal University of Education, Pankshin, Plateau State",
+   "ownership": "Federal",
+   "state": "Plateau"
+  },
+  {
+   "id": "nuc-federal-university-of-education-zaria-kaduna-state",
+   "name": "Federal University of Education, Zaria, Kaduna State",
+   "ownership": "Federal",
+   "state": "Kaduna"
+  },
+  {
+   "id": "nuc-federal-university-of-environment-and-technology-tai-town-ogoniland-rivers-state",
+   "name": "Federal University of Environment and Technology, Tai Town, Ogoniland, Rivers State",
+   "ownership": "Federal",
+   "state": "Rivers"
+  },
+  {
+   "id": "nuc-federal-university-of-health-science-and-technology-tsafe-zamfara-state",
+   "name": "Federal University of Health Science and Technology, Tsafe, Zamfara State",
+   "ownership": "Federal",
+   "state": "Zamfara"
+  },
+  {
+   "id": "nuc-federal-university-of-health-sciences-azare-bauchi-state",
+   "name": "Federal University of Health Sciences, Azare, Bauchi State",
+   "ownership": "Federal",
+   "state": "Bauchi"
+  },
+  {
+   "id": "nuc-federal-university-of-health-sciences-funtua-katsina-state",
+   "name": "Federal University of Health Sciences, Funtua, Katsina State",
+   "ownership": "Federal",
+   "state": "Katsina"
+  },
+  {
+   "id": "nuc-federal-university-of-health-sciences-ila-orangun-osun-state",
+   "name": "Federal University of Health Sciences, Ila Orangun, Osun State",
+   "ownership": "Federal",
+   "state": "Osun"
+  },
+  {
+   "id": "nuc-federal-university-of-health-sciences-kwale-delta-state",
+   "name": "Federal University of Health Sciences, Kwale, Delta State",
+   "ownership": "Federal",
+   "state": "Delta"
+  },
+  {
+   "id": "nuc-federal-university-of-health-sciences-otukpo-benue-state",
+   "name": "Federal University of Health Sciences, Otukpo, Benue State",
+   "ownership": "Federal",
+   "state": "Benue"
+  },
+  {
+   "id": "nuc-federal-university-of-medicine-and-medical-sciences-abeokuta-ogun-state",
+   "name": "Federal University of Medicine and Medical Sciences, Abeokuta, Ogun State",
+   "ownership": "Federal",
+   "state": "Ogun"
+  },
+  {
+   "id": "nuc-federal-university-of-petroleum-resources-effurun",
+   "name": "Federal University of Petroleum Resources, Effurun",
+   "ownership": "Federal",
+   "state": "Delta"
+  },
+  {
+   "id": "nuc-federal-university-of-science-and-technology-epe",
+   "name": "Federal University of Science and Technology, Epe",
+   "ownership": "Federal",
+   "state": "Lagos"
+  },
+  {
+   "id": "nuc-federal-university-of-science-and-technology-kabo",
+   "name": "Federal University of Science and Technology, Kabo",
+   "ownership": "Federal",
+   "state": "Kano"
+  },
+  {
+   "id": "nuc-federal-university-of-technology-and-environmental-studies-iyin-ekiti-ekiti-state",
+   "name": "Federal University of Technology and Environmental Studies, Iyin-Ekiti, Ekiti State",
+   "ownership": "Federal",
+   "state": "Ekiti"
+  },
+  {
+   "id": "nuc-federal-university-of-technology-ikot-abasi-akwa-ibom-state",
+   "name": "Federal University of Technology Ikot Abasi, Akwa Ibom State",
+   "ownership": "Federal",
+   "state": "Akwa Ibom"
+  },
+  {
+   "id": "nuc-federal-university-of-technology-akure",
+   "name": "Federal University of Technology, Akure",
+   "ownership": "Federal",
+   "state": "Ondo"
+  },
+  {
+   "id": "nuc-federal-university-of-technology-babura-jigawa-state",
+   "name": "Federal University of Technology, Babura, Jigawa State",
+   "ownership": "Federal",
+   "state": "Jigawa"
+  },
+  {
+   "id": "nuc-federal-university-of-technology-ilaro-ogun-state",
+   "name": "Federal University of Technology, Ilaro, Ogun State",
+   "ownership": "Federal",
+   "state": "Ogun"
+  },
+  {
+   "id": "nuc-federal-university-of-technology-minna",
+   "name": "Federal University of Technology, Minna",
+   "ownership": "Federal",
+   "state": "Niger"
+  },
+  {
+   "id": "nuc-federal-university-of-technology-owerri",
+   "name": "Federal University of Technology, Owerri",
+   "ownership": "Federal",
+   "state": "Imo"
+  },
+  {
+   "id": "nuc-federal-university-of-transportation-daura-katsina-state",
+   "name": "Federal University of Transportation, Daura, Katsina State",
+   "ownership": "Federal",
+   "state": "Katsina"
+  },
+  {
+   "id": "nuc-federal-university-birnin-kebbi-kebbi",
+   "name": "Federal University, Birnin-Kebbi, Kebbi",
+   "ownership": "Federal",
+   "state": "Kebbi"
+  },
+  {
+   "id": "nuc-federal-university-dutse-jigawa-state",
+   "name": "Federal University, Dutse, Jigawa State",
+   "ownership": "Federal",
+   "state": "Jigawa"
+  },
+  {
+   "id": "nuc-federal-university-dutsin-ma-katsina-state",
+   "name": "Federal University, Dutsin-Ma, Katsina State",
+   "ownership": "Federal",
+   "state": "Katsina"
+  },
+  {
+   "id": "nuc-federal-university-gashua-yobe",
+   "name": "Federal University, Gashua, Yobe",
+   "ownership": "Federal",
+   "state": "Yobe"
+  },
+  {
+   "id": "nuc-federal-university-gusau-zamfara",
+   "name": "Federal University, Gusau, Zamfara",
+   "ownership": "Federal",
+   "state": "Zamfara"
+  },
+  {
+   "id": "nuc-federal-university-kashere-gombe-state",
+   "name": "Federal University, Kashere, Gombe State",
+   "ownership": "Federal",
+   "state": "Gombe"
+  },
+  {
+   "id": "nuc-federal-university-lafia-nasarawa-state",
+   "name": "Federal University, Lafia, Nasarawa State",
+   "ownership": "Federal",
+   "state": "Nasarawa"
+  },
+  {
+   "id": "nuc-federal-university-lokoja-kogi-state",
+   "name": "Federal University, Lokoja, Kogi State",
+   "ownership": "Federal",
+   "state": "Kogi"
+  },
+  {
+   "id": "nuc-federal-university-otuoke-bayelsa",
+   "name": "Federal University, Otuoke, Bayelsa",
+   "ownership": "Federal",
+   "state": "Bayelsa"
+  },
+  {
+   "id": "nuc-federal-university-oye-ekiti-ekiti-state",
+   "name": "Federal University, Oye-Ekiti, Ekiti State",
+   "ownership": "Federal",
+   "state": "Ekiti"
+  },
+  {
+   "id": "nuc-federal-university-wukari-taraba-state",
+   "name": "Federal University, Wukari, Taraba State",
+   "ownership": "Federal",
+   "state": "Taraba"
+  },
+  {
+   "id": "nuc-first-technical-university-ibadan",
+   "name": "First Technical University, Ibadan",
+   "ownership": "State",
+   "state": "Oyo"
+  },
+  {
+   "id": "nuc-fortune-university-gumau-magama-bauchi-state",
+   "name": "Fortune University, Gumau-Magama, Bauchi State",
+   "ownership": "Private",
+   "state": "Bauchi"
+  },
+  {
+   "id": "nuc-fountain-university-oshogbo-osun-state",
+   "name": "Fountain University, Oshogbo, Osun State",
+   "ownership": "Private",
+   "state": "Osun"
+  },
+  {
+   "id": "nuc-franco-british-international-university-kaduna-kaduna-state",
+   "name": "Franco British International University, Kaduna, Kaduna State",
+   "ownership": "Private",
+   "state": "Kaduna"
+  },
+  {
+   "id": "nuc-frontier-open-university-ilorin-kwara-state",
+   "name": "Frontier Open University, Ilorin, Kwara State",
+   "ownership": "Private",
+   "state": "Kwara"
+  },
+  {
+   "id": "nuc-gerar-university-of-medical-sciences-imope-ijebu-ogun-state",
+   "name": "Gerar University of Medical Sciences, Imope-Ijebu, Ogun State",
+   "ownership": "Private",
+   "state": "Ogun"
+  },
+  {
+   "id": "nuc-glorious-vision-university-formerly-samuel-adegboyega-university-ogwa-edo-state",
+   "name": "Glorious Vision University (formerly Samuel Adegboyega University), Ogwa, Edo State",
+   "ownership": "Private",
+   "state": "Edo"
+  },
+  {
+   "id": "nuc-godday-erewa-university-sapele",
+   "name": "Godday Erewa University, Sapele",
+   "ownership": "Private",
+   "state": "Delta"
+  },
+  {
+   "id": "nuc-godfrey-okoye-university-ugwuomu-nike-enugu-state",
+   "name": "Godfrey Okoye University, Ugwuomu-Nike, Enugu State",
+   "ownership": "Private",
+   "state": "Enugu"
+  },
+  {
+   "id": "nuc-godswill-akpabio-university-uyo-akwa-ibom-state",
+   "name": "Godswill Akpabio University, Uyo, Akwa Ibom State",
+   "ownership": "Private",
+   "state": "Akwa Ibom"
+  },
+  {
+   "id": "nuc-gombe-state-university-gombe",
+   "name": "Gombe State University, Gombe",
+   "ownership": "State",
+   "state": "Gombe"
+  },
+  {
+   "id": "nuc-greenfield-university-kasarami-kaduna-kaduna-state",
+   "name": "Greenfield University, Kasarami-Kaduna, Kaduna State",
+   "ownership": "Private",
+   "state": "Kaduna"
+  },
+  {
+   "id": "nuc-greenland-university-jalingo-taraba-state",
+   "name": "Greenland University, Jalingo, Taraba State",
+   "ownership": "Private",
+   "state": "Taraba"
+  },
+  {
+   "id": "nuc-gregory-university-uturu-abia-state",
+   "name": "Gregory University, Uturu, Abia State",
+   "ownership": "Private",
+   "state": "Abia"
+  },
+  {
+   "id": "nuc-hallmark-university-ijebu-itele-ogun-state",
+   "name": "Hallmark University, Ijebu-Itele, Ogun State",
+   "ownership": "Private",
+   "state": "Ogun"
+  },
+  {
+   "id": "nuc-havilla-university-nde-ikom-cross-river-state",
+   "name": "Havilla University, Nde-Ikom, Cross River State",
+   "ownership": "Private",
+   "state": "Cross River"
+  },
+  {
+   "id": "nuc-heerey-university-aba-abia-state",
+   "name": "Heerey University, Aba, Abia State",
+   "ownership": "Private",
+   "state": "Abia"
+  },
+  {
+   "id": "nuc-hensard-university-toru-orua-bayelsa-state",
+   "name": "Hensard University, Toru-Orua, Bayelsa State",
+   "ownership": "Private",
+   "state": "Bayelsa"
+  },
+  {
+   "id": "nuc-hezekiah-university-umudi-imo-state",
+   "name": "Hezekiah University, Umudi, Imo State",
+   "ownership": "Private",
+   "state": "Imo"
+  },
+  {
+   "id": "nuc-high-flyers-university-ikere-ekiti",
+   "name": "High-Flyers University, Ikere-Ekiti",
+   "ownership": "Private",
+   "state": "Ekiti"
+  },
+  {
+   "id": "nuc-hillside-university-of-science-and-technology-okemesi-ekiti-ekiti-state",
+   "name": "Hillside University of Science and Technology, Okemesi Ekiti, Ekiti State",
+   "ownership": "Private",
+   "state": "Ekiti"
+  },
+  {
+   "id": "nuc-huda-university-gusau-zamfara-state",
+   "name": "Huda University, Gusau, Zamfara State",
+   "ownership": "Private",
+   "state": "Zamfara"
+  },
+  {
+   "id": "nuc-ibrahim-badamasi-babangida-university-lapai-niger-state",
+   "name": "Ibrahim Badamasi Babangida University, Lapai, Niger State",
+   "ownership": "State",
+   "state": "Niger"
+  },
+  {
+   "id": "nuc-iconic-open-university-sokoto-sokoto-state",
+   "name": "Iconic Open University, Sokoto, Sokoto State",
+   "ownership": "Private",
+   "state": "Sokoto"
+  },
+  {
+   "id": "nuc-igbinedion-university-okada-edo-state",
+   "name": "Igbinedion University, Okada, Edo State",
+   "ownership": "Private",
+   "state": "Edo"
+  },
+  {
+   "id": "nuc-ignatius-ajuru-university-of-education-rumuolumeni",
+   "name": "Ignatius Ajuru University of Education, Rumuolumeni",
+   "ownership": "State",
+   "state": "Rivers"
+  },
+  {
+   "id": "nuc-imo-state-university-owerri",
+   "name": "Imo State University, Owerri",
+   "ownership": "State",
+   "state": "Imo"
+  },
+  {
+   "id": "nuc-isaac-balami-university-of-aeronautics-and-management-lagos-state",
+   "name": "Isaac Balami University of Aeronautics and Management, Lagos State",
+   "ownership": "Private",
+   "state": "Lagos"
+  },
+  {
+   "id": "nuc-james-hope-university-lekki-lagos-state",
+   "name": "James Hope University, Lekki, Lagos State",
+   "ownership": "Private",
+   "state": "Lagos"
+  },
+  {
+   "id": "nuc-jefap-university-suleja",
+   "name": "JEFAP University, Suleja",
+   "ownership": "Private",
+   "state": "Niger"
+  },
+  {
+   "id": "nuc-jewel-university-gombe-gombe-state",
+   "name": "Jewel University, Gombe, Gombe State",
+   "ownership": "Private",
+   "state": "Gombe"
+  },
+  {
+   "id": "nuc-jigawa-state-universitiy-of-allied-and-medical-science",
+   "name": "Jigawa State Universitiy of Allied and Medical Science",
+   "ownership": "State",
+   "state": "Jigawa"
+  },
+  {
+   "id": "nuc-jimoh-babalola-university-ilorin",
+   "name": "Jimoh Babalola University, Ilorin",
+   "ownership": "Private",
+   "state": "Kwara"
+  },
+  {
+   "id": "nuc-joseph-ayo-babalola-university-ikeji-arakeji-osun-state",
+   "name": "Joseph Ayo Babalola University, Ikeji-Arakeji, Osun State",
+   "ownership": "Private",
+   "state": "Osun"
+  },
+  {
+   "id": "nuc-joseph-sarwuan-tarka-university-makurdi-benue-state",
+   "name": "Joseph Sarwuan Tarka University, Makurdi, Benue State",
+   "ownership": "Federal",
+   "state": "Benue"
+  },
+  {
+   "id": "nuc-kaduna-state-university-kaduna",
+   "name": "Kaduna State University, Kaduna",
+   "ownership": "State",
+   "state": "Kaduna"
+  },
+  {
+   "id": "nuc-karl-kumm-university-vom-plateau-state",
+   "name": "Karl-Kumm University, Vom, Plateau State",
+   "ownership": "Private",
+   "state": "Plateau"
+  },
+  {
+   "id": "nuc-kebbi-state-university-of-science-and-technology-aliero",
+   "name": "Kebbi State University of Science and Technology, Aliero",
+   "ownership": "State",
+   "state": "Kebbi"
+  },
+  {
+   "id": "nuc-kevin-eze-university-mgbowo-enugu-state",
+   "name": "Kevin Eze University, Mgbowo, Enugu State",
+   "ownership": "Private",
+   "state": "Enugu"
+  },
+  {
+   "id": "nuc-khalifa-isiyaku-rabiu-university-gadon-kaya-city-gate-kano-kano-state",
+   "name": "Khalifa Isiyaku Rabiu University, Gadon /Kaya City Gate Kano, Kano State",
+   "ownership": "Private",
+   "state": "Kano"
+  },
+  {
+   "id": "nuc-king-david-umahi-university-of-medical-sciences-uburu-ebonyi-state",
+   "name": "King David Umahi University of Medical Sciences, Uburu, Ebonyi State",
+   "ownership": "Federal",
+   "state": "Ebonyi"
+  },
+  {
+   "id": "nuc-kings-university-ode-omu-osun-state",
+   "name": "Kings University Ode-Omu, Osun State",
+   "ownership": "Private",
+   "state": "Osun"
+  },
+  {
+   "id": "nuc-kingsley-ozumba-k-o-mbadiwe-university-imo-state",
+   "name": "Kingsley Ozumba (K.O) Mbadiwe University, Imo State",
+   "ownership": "State",
+   "state": "Imo"
+  },
+  {
+   "id": "nuc-kogi-state-university-kabba-kogi-state",
+   "name": "Kogi State University, Kabba, Kogi State",
+   "ownership": "State",
+   "state": "Kogi"
+  },
+  {
+   "id": "nuc-kola-daisi-university-ibadan-oyo-state",
+   "name": "Kola Daisi University, Ibadan, Oyo State",
+   "ownership": "Private",
+   "state": "Oyo"
+  },
+  {
+   "id": "nuc-kwara-state-university-of-education-ilorin-kwara-state",
+   "name": "Kwara State University of Education, Ilorin, Kwara State",
+   "ownership": "State",
+   "state": "Kwara"
+  },
+  {
+   "id": "nuc-kwara-state-university-ilorin",
+   "name": "Kwara State University, Ilorin",
+   "ownership": "State",
+   "state": "Kwara"
+  },
+  {
+   "id": "nuc-kwararafa-university-wukari-taraba-state",
+   "name": "Kwararafa University, Wukari, Taraba State",
+   "ownership": "Private",
+   "state": "Taraba"
+  },
+  {
+   "id": "nuc-ladoke-akintola-university-of-technology-ogbomoso",
+   "name": "Ladoke Akintola University of Technology, Ogbomoso",
+   "ownership": "State",
+   "state": "Oyo"
+  },
+  {
+   "id": "nuc-lagos-state-university-ojo-lagos",
+   "name": "Lagos State University, Ojo, Lagos",
+   "ownership": "State",
+   "state": "Lagos"
+  },
+  {
+   "id": "nuc-lagos-university-of-education-lasued-oto-ijanikin-lagos-state",
+   "name": "Lagos University of Education, LASUED, Oto/Ijanikin, Lagos State",
+   "ownership": "State",
+   "state": "Lagos"
+  },
+  {
+   "id": "nuc-lagos-university-of-science-and-technology-ikorodu-lagos-state",
+   "name": "Lagos University of Science and Technology, Ikorodu, Lagos State",
+   "ownership": "State",
+   "state": "Lagos"
+  },
+  {
+   "id": "nuc-landmark-university-omu-aran-kwara-state",
+   "name": "Landmark University Omu-Aran, Kwara State",
+   "ownership": "Private",
+   "state": "Kwara"
+  },
+  {
+   "id": "nuc-lead-city-university-ibadan-oyo-state",
+   "name": "Lead City University, Ibadan, Oyo State",
+   "ownership": "Private",
+   "state": "Oyo"
+  },
+  {
+   "id": "nuc-leadership-university-abuja",
+   "name": "Leadership University, Abuja",
+   "ownership": "Private",
+   "state": "FCT Abuja"
+  },
+  {
+   "id": "nuc-legacy-university-okija-anambra-state",
+   "name": "Legacy University, Okija, Anambra State",
+   "ownership": "Private",
+   "state": "Anambra"
+  },
+  {
+   "id": "nuc-legend-metropolitan-university-gudu-abuja-fct",
+   "name": "Legend Metropolitan University, Gudu, Abuja, FCT",
+   "ownership": "Private",
+   "state": "FCT Abuja"
+  },
+  {
+   "id": "nuc-lens-university-ilemona-kwara-state",
+   "name": "Lens University, Ilemona, Kwara State",
+   "ownership": "Private",
+   "state": "Kwara"
+  },
+  {
+   "id": "nuc-lighthouse-university-evbuobanosa-edo-state",
+   "name": "Lighthouse University, Evbuobanosa, Edo State",
+   "ownership": "Private",
+   "state": "Edo"
+  },
+  {
+   "id": "nuc-lux-mundi-university-umuahia-abia-state",
+   "name": "Lux Mundi University, Umuahia, Abia State",
+   "ownership": "Private",
+   "state": "Abia"
+  },
+  {
+   "id": "nuc-madonna-university-okija-anambra-state",
+   "name": "Madonna University, Okija, Anambra State",
+   "ownership": "Private",
+   "state": "Anambra"
+  },
+  {
+   "id": "nuc-maduka-university-ekwegbe-nsukka-enugu-state",
+   "name": "Maduka University, Ekwegbe - Nsukka, Enugu State",
+   "ownership": "Private",
+   "state": "Enugu"
+  },
+  {
+   "id": "nuc-maranatha-university-lekki-lagos-state",
+   "name": "Maranatha University, Lekki, Lagos State",
+   "ownership": "Private",
+   "state": "Lagos"
+  },
+  {
+   "id": "nuc-margaret-lawrence-university-galilee-delta-state",
+   "name": "Margaret Lawrence University, Galilee, Delta State",
+   "ownership": "Private",
+   "state": "Delta"
+  },
+  {
+   "id": "nuc-maria-assumpta-university-owerri",
+   "name": "Maria Assumpta University, Owerri",
+   "ownership": "Private",
+   "state": "Imo"
+  },
+  {
+   "id": "nuc-maryam-abacha-american-university-of-nigeria-kano-kano-state",
+   "name": "Maryam Abacha American University of Nigeria, Kano, Kano State",
+   "ownership": "Private",
+   "state": "Kano"
+  },
+  {
+   "id": "nuc-mcpherson-university-seriki-sotayo-ajebo",
+   "name": "Mcpherson University, Seriki Sotayo, Ajebo",
+   "ownership": "Private",
+   "state": "Ogun"
+  },
+  {
+   "id": "nuc-mercy-medical-university-iwara-iwo-osun-state",
+   "name": "Mercy Medical University, Iwara, Iwo, Osun State",
+   "ownership": "Private",
+   "state": "Osun"
+  },
+  {
+   "id": "nuc-mewar-university-masaka-nasarawa-state",
+   "name": "Mewar University, Masaka, Nasarawa State",
+   "ownership": "Private",
+   "state": "Nasarawa"
+  },
+  {
+   "id": "nuc-michael-cecilia-ibru-university-owhode-delta-state",
+   "name": "Michael & Cecilia Ibru University, Owhode, Delta State",
+   "ownership": "Private",
+   "state": "Delta"
+  },
+  {
+   "id": "nuc-michael-okpara-university-of-agriculture-umudike",
+   "name": "Michael Okpara University of Agriculture, Umudike",
+   "ownership": "Federal",
+   "state": "Abia"
+  },
+  {
+   "id": "nuc-millennium-crest-university-ikare-akoko",
+   "name": "Millennium Crest University, Ikare-Akoko",
+   "ownership": "Private",
+   "state": "Ondo"
+  },
+  {
+   "id": "nuc-minaret-university-ikirun-osun-state",
+   "name": "Minaret University, Ikirun, Osun State",
+   "ownership": "Private",
+   "state": "Osun"
+  },
+  {
+   "id": "nuc-miva-open-university-abuja-fct",
+   "name": "Miva Open University, Abuja, FCT",
+   "ownership": "Private",
+   "state": "FCT Abuja"
+  },
+  {
+   "id": "nuc-modibbo-adama-university-yola",
+   "name": "Modibbo Adama University, Yola",
+   "ownership": "Federal",
+   "state": "Adamawa"
+  },
+  {
+   "id": "nuc-monarch-university-iyesi-ota-ogun-state",
+   "name": "Monarch University, Iyesi-Ota, Ogun State",
+   "ownership": "Private",
+   "state": "Ogun"
+  },
+  {
+   "id": "nuc-moshood-abiola-university-of-science-and-technology-abeokuta",
+   "name": "Moshood Abiola University of Science and Technology, Abeokuta",
+   "ownership": "State",
+   "state": "Ogun"
+  },
+  {
+   "id": "nuc-mountain-top-university-makogi-oba-ogun-state",
+   "name": "Mountain Top University, Makogi/Oba, Ogun State",
+   "ownership": "Private",
+   "state": "Ogun"
+  },
+  {
+   "id": "nuc-mudiame-university-irrua-edo-state",
+   "name": "Mudiame University, Irrua, Edo State",
+   "ownership": "Private",
+   "state": "Edo"
+  },
+  {
+   "id": "nuc-muhammad-kamalud-deen-university-ilorin-kwara-state",
+   "name": "Muhammad Kamalud-Deen University, Ilorin, Kwara State",
+   "ownership": "Private",
+   "state": "Kwara"
+  },
+  {
+   "id": "nuc-mu-azu-university-minna-niger-state",
+   "name": "Mu’azu University, Minna, Niger State",
+   "ownership": "Private",
+   "state": "Niger"
+  },
+  {
+   "id": "nuc-nancy-ann-university-markudi-benue-state",
+   "name": "Nancy-Ann University, Markudi, Benue State",
+   "ownership": "Private",
+   "state": "Benue"
+  },
+  {
+   "id": "nuc-nasarawa-state-university-keffi",
+   "name": "Nasarawa State University, Keffi",
+   "ownership": "State",
+   "state": "Nasarawa"
+  },
+  {
+   "id": "nuc-national-open-university-of-nigeria-abuja",
+   "name": "National Open University of Nigeria, Abuja",
+   "ownership": "Federal",
+   "state": "FCT Abuja"
+  },
+  {
+   "id": "nuc-national-university-of-science-and-technology-abuja-fct",
+   "name": "National University of Science and Technology, Abuja, FCT",
+   "ownership": "Federal",
+   "state": "FCT Abuja"
+  },
+  {
+   "id": "nuc-new-city-university-ayetoro-ogun-state",
+   "name": "New City University, Ayetoro, Ogun State",
+   "ownership": "Private",
+   "state": "Ogun"
+  },
+  {
+   "id": "nuc-newgate-university-minna-niger-state",
+   "name": "Newgate University, Minna, Niger State",
+   "ownership": "Private",
+   "state": "Niger"
+  },
+  {
+   "id": "nuc-niger-delta-university-yenagoa",
+   "name": "Niger-Delta University, Yenagoa",
+   "ownership": "State",
+   "state": "Bayelsa"
+  },
+  {
+   "id": "nuc-nigeria-maritime-university-okerenkoko-delta-state",
+   "name": "Nigeria Maritime University Okerenkoko, Delta State",
+   "ownership": "Federal",
+   "state": "Delta"
+  },
+  {
+   "id": "nuc-nigerian-army-university-biu",
+   "name": "Nigerian Army University, Biu",
+   "ownership": "Federal",
+   "state": "Borno"
+  },
+  {
+   "id": "nuc-nigerian-british-university-asa-abia-state",
+   "name": "Nigerian British University, Asa, Abia State",
+   "ownership": "Private",
+   "state": "Abia"
+  },
+  {
+   "id": "nuc-nigerian-defence-academy-kaduna",
+   "name": "Nigerian Defence Academy, Kaduna",
+   "ownership": "Federal",
+   "state": "Kaduna"
+  },
+  {
+   "id": "nuc-nigerian-university-of-technology-and-management-apapa-lagos-state",
+   "name": "Nigerian University of Technology and Management, Apapa , Lagos State",
+   "ownership": "Private",
+   "state": "Lagos"
+  },
+  {
+   "id": "nuc-nile-university-of-nigeria-fct-abuja",
+   "name": "Nile University of Nigeria, FCT Abuja",
+   "ownership": "Private",
+   "state": "FCT Abuja"
+  },
+  {
+   "id": "nuc-nnamdi-azikiwe-university-awka",
+   "name": "Nnamdi Azikiwe University, Awka",
+   "ownership": "Federal",
+   "state": "Anambra"
+  },
+  {
+   "id": "nuc-north-eastern-university-gombe-gombe-state",
+   "name": "North Eastern University Gombe, Gombe State",
+   "ownership": "Private",
+   "state": "Gombe"
+  },
+  {
+   "id": "nuc-northwest-university-kano",
+   "name": "Northwest University, Kano",
+   "ownership": "State",
+   "state": "Kano"
+  },
+  {
+   "id": "nuc-northwest-university-sokoto-sokoto-state",
+   "name": "Northwest University, Sokoto, Sokoto State",
+   "ownership": "Private",
+   "state": "Sokoto"
+  },
+  {
+   "id": "nuc-novena-university-ogume-delta-state",
+   "name": "Novena University, Ogume, Delta State",
+   "ownership": "Private",
+   "state": "Delta"
+  },
+  {
+   "id": "nuc-obafemi-awolowo-university-ile-ife",
+   "name": "Obafemi Awolowo University, Ile-Ife",
+   "ownership": "Federal",
+   "state": "Osun"
+  },
+  {
+   "id": "nuc-obokun-university-ilase-ijesa-osun-state",
+   "name": "Obokun University, Ilase-Ijesa, Osun State",
+   "ownership": "Private",
+   "state": "Osun"
+  },
+  {
+   "id": "nuc-obong-university-obong-ntak-akwa-ibom-state",
+   "name": "Obong University Obong Ntak, Akwa Ibom State",
+   "ownership": "Private",
+   "state": "Akwa Ibom"
+  },
+  {
+   "id": "nuc-oduduwa-university-ipetumodu-osun-state",
+   "name": "Oduduwa University, Ipetumodu - Osun State",
+   "ownership": "Private",
+   "state": "Osun"
+  },
+  {
+   "id": "nuc-ojaja-university-eiyenkorin-kwara-state-formerly-crown-hill-university",
+   "name": "Ojaja University, Eiyenkorin, Kwara State (formerly Crown-Hill University)",
+   "ownership": "Private",
+   "state": "Kwara"
+  },
+  {
+   "id": "nuc-okunland-university-isanlu-kogi-state",
+   "name": "Okunland University, Isanlu, Kogi State",
+   "ownership": "Private",
+   "state": "Kogi"
+  },
+  {
+   "id": "nuc-olabisi-onabanjo-university-ago-iwoye",
+   "name": "Olabisi Onabanjo University, Ago-Iwoye",
+   "ownership": "State",
+   "state": "Ogun"
+  },
+  {
+   "id": "nuc-olusegun-agagu-university-of-science-and-technology-okitipupa-ondo-state",
+   "name": "Olusegun Agagu University of Science and Technology, Okitipupa, Ondo State",
+   "ownership": "State",
+   "state": "Ondo"
+  },
+  {
+   "id": "nuc-omega-university-kaduna",
+   "name": "Omega University, Kaduna",
+   "ownership": "Private",
+   "state": "Kaduna"
+  },
+  {
+   "id": "nuc-ondo-state-university-of-medical-sciences",
+   "name": "Ondo State University of Medical Sciences",
+   "ownership": "State",
+   "state": "Ondo"
+  },
+  {
+   "id": "nuc-osun-state-university-osogbo",
+   "name": "Osun State University, Osogbo",
+   "ownership": "State",
+   "state": "Osun"
+  },
+  {
+   "id": "nuc-owolabi-university-oke-ila-orangun",
+   "name": "Owolabi University, Oke-Ila Orangun",
+   "ownership": "Private",
+   "state": "Osun"
+  },
+  {
+   "id": "nuc-oyo-empire-university-kishi-oyo-state",
+   "name": "Oyo Empire University, Kishi, Oyo State",
+   "ownership": "Private",
+   "state": "Oyo"
+  },
+  {
+   "id": "nuc-pamo-university-of-medical-sciences-port-harcourt-rivers-state",
+   "name": "PAMO University of Medical Sciences, Port-Harcourt, Rivers State",
+   "ownership": "Private",
+   "state": "Rivers"
+  },
+  {
+   "id": "nuc-pan-atlantic-university-lekki-express-way-lagos-state",
+   "name": "Pan-Atlantic University, Lekki-Express Way, Lagos State",
+   "ownership": "Private",
+   "state": "Lagos"
+  },
+  {
+   "id": "nuc-paul-university-awka-anambra-state",
+   "name": "Paul University, Awka, Anambra State",
+   "ownership": "Private",
+   "state": "Anambra"
+  },
+  {
+   "id": "nuc-peaceland-university-enugu-enugu-state",
+   "name": "Peaceland University, Enugu, Enugu State",
+   "ownership": "Private",
+   "state": "Enugu"
+  },
+  {
+   "id": "nuc-pearl-university-calabar",
+   "name": "Pearl University, Calabar",
+   "ownership": "Private",
+   "state": "Cross River"
+  },
+  {
+   "id": "nuc-peter-university-achina-onneh-anambra-state",
+   "name": "Peter University, Achina-Onneh, Anambra State",
+   "ownership": "Private",
+   "state": "Anambra"
+  },
+  {
+   "id": "nuc-philomath-university-kuje-abuja",
+   "name": "Philomath University, Kuje, Abuja",
+   "ownership": "Private",
+   "state": "FCT Abuja"
+  },
+  {
+   "id": "nuc-phoenix-university-agwada-nasarawa-state",
+   "name": "Phoenix University, Agwada, Nasarawa State",
+   "ownership": "Private",
+   "state": "Nasarawa"
+  },
+  {
+   "id": "nuc-plateau-state-university-bokkos",
+   "name": "Plateau State University, Bokkos",
+   "ownership": "State",
+   "state": "Plateau"
+  },
+  {
+   "id": "nuc-precious-cornerstone-ibadan-oyo-state",
+   "name": "Precious Cornerstone, Ibadan, Oyo State",
+   "ownership": "Private",
+   "state": "Oyo"
+  },
+  {
+   "id": "nuc-prime-university-abuja-fct",
+   "name": "Prime University, Abuja, FCT",
+   "ownership": "Private",
+   "state": "FCT Abuja"
+  },
+  {
+   "id": "nuc-prince-abubakar-audu-university-anyigba",
+   "name": "Prince Abubakar Audu University, Anyigba",
+   "ownership": "State",
+   "state": "Kogi"
+  },
+  {
+   "id": "nuc-rayhaan-university-birnin-kebbi-kebbi-state",
+   "name": "Rayhaan University, Birnin Kebbi, Kebbi State",
+   "ownership": "Private",
+   "state": "Kebbi"
+  },
+  {
+   "id": "nuc-redeemer-s-university-mowe-ogun-state",
+   "name": "Redeemer's University, Mowe, Ogun State",
+   "ownership": "Private",
+   "state": "Ogun"
+  },
+  {
+   "id": "nuc-regnum-medical-university-anthony",
+   "name": "Regnum Medical University, Anthony",
+   "ownership": "Private",
+   "state": "Lagos"
+  },
+  {
+   "id": "nuc-renaissance-university-enugu-enugu-state",
+   "name": "Renaissance University, Enugu, Enugu State",
+   "ownership": "Private",
+   "state": "Enugu"
+  },
+  {
+   "id": "nuc-rhema-university-obeama-asa-rivers-state",
+   "name": "Rhema University, Obeama-Asa, Rivers State",
+   "ownership": "Private",
+   "state": "Rivers"
+  },
+  {
+   "id": "nuc-ritman-university-ikot-ekpene-akwa-ibom-state",
+   "name": "Ritman University, Ikot Ekpene, Akwa Ibom State",
+   "ownership": "Private",
+   "state": "Akwa Ibom"
+  },
+  {
+   "id": "nuc-rivers-state-university-of-science-technology-port-harcourt-rivers-state",
+   "name": "Rivers State University of Science & Technology, Port Harcourt, Rivers State",
+   "ownership": "State",
+   "state": "Rivers"
+  },
+  {
+   "id": "nuc-rv-fr-moses-orshio-adasu-university-makurdi",
+   "name": "Rv Fr. Moses Orshio Adasu University, Makurdi",
+   "ownership": "State",
+   "state": "Benue"
+  },
+  {
+   "id": "nuc-sa-adu-zungur-university-gadau",
+   "name": "Sa'adu Zungur University, Gadau",
+   "ownership": "State",
+   "state": "Bauchi"
+  },
+  {
+   "id": "nuc-saisa-university-of-medical-sciences-and-technology-sokoto-sokoto-state",
+   "name": "Saisa University Of Medical Sciences And Technology, Sokoto, Sokoto State",
+   "ownership": "Private",
+   "state": "Sokoto"
+  },
+  {
+   "id": "nuc-salem-university-lokoja-kogi-state",
+   "name": "Salem University, Lokoja, Kogi State",
+   "ownership": "Private",
+   "state": "Kogi"
+  },
+  {
+   "id": "nuc-sam-maris-university-supare-ondo-state",
+   "name": "Sam Maris University, Supare, Ondo State",
+   "ownership": "Private",
+   "state": "Ondo"
+  },
+  {
+   "id": "nuc-sani-bello-university-kontagora",
+   "name": "Sani Bello University, Kontagora",
+   "ownership": "Private",
+   "state": "Niger"
+  },
+  {
+   "id": "nuc-shanahan-university-onitsha-anambra-state",
+   "name": "Shanahan University, Onitsha, Anambra State",
+   "ownership": "Private",
+   "state": "Anambra"
+  },
+  {
+   "id": "nuc-shehu-shagari-university-of-education-sokoto-sokoto-state",
+   "name": "Shehu Shagari University of Education, Sokoto, Sokoto State",
+   "ownership": "State",
+   "state": "Sokoto"
+  },
+  {
+   "id": "nuc-skaup-open-university-abuja-fct",
+   "name": "SKAUP Open University, Abuja, FCT",
+   "ownership": "Private",
+   "state": "FCT Abuja"
+  },
+  {
+   "id": "nuc-skyline-university-nigeria-kano-kano-state",
+   "name": "Skyline University, Nigeria, Kano, Kano State",
+   "ownership": "Private",
+   "state": "Kano"
+  },
+  {
+   "id": "nuc-sokoto-state-university-sokoto",
+   "name": "Sokoto State University, Sokoto",
+   "ownership": "State",
+   "state": "Sokoto"
+  },
+  {
+   "id": "nuc-southern-atlantic-university-uyo-akwa-ibom-state",
+   "name": "Southern Atlantic University, Uyo, Akwa Ibom State",
+   "ownership": "Private",
+   "state": "Akwa Ibom"
+  },
+  {
+   "id": "nuc-southwestern-university-oku-owa-ogun-state",
+   "name": "Southwestern University Oku Owa, Ogun State",
+   "ownership": "Private",
+   "state": "Ogun"
+  },
+  {
+   "id": "nuc-spiritan-university-nneochi-abia-state",
+   "name": "Spiritan University, Nneochi, Abia State",
+   "ownership": "Private",
+   "state": "Abia"
+  },
+  {
+   "id": "nuc-sports-university-idumuje-ugboko-delta-state",
+   "name": "Sports University, Idumuje, Ugboko, Delta State",
+   "ownership": "Private",
+   "state": "Delta"
+  },
+  {
+   "id": "nuc-stella-maris-university-umuechem-rivers-state",
+   "name": "Stella Maris University, Umuechem, Rivers State",
+   "ownership": "Private",
+   "state": "Rivers"
+  },
+  {
+   "id": "nuc-sule-lamido-university-kafin-hausa",
+   "name": "Sule Lamido University, Kafin Hausa",
+   "ownership": "State",
+   "state": "Jigawa"
+  },
+  {
+   "id": "nuc-summit-university-offa-kwara-state",
+   "name": "Summit University, Offa, Kwara State",
+   "ownership": "Private",
+   "state": "Kwara"
+  },
+  {
+   "id": "nuc-tai-solarin-federal-university-of-education-ijagun-ijebu-ode",
+   "name": "Tai Solarin Federal University of Education, Ijagun, Ijebu Ode",
+   "ownership": "Federal",
+   "state": "Ogun"
+  },
+  {
+   "id": "nuc-tansian-university-umunya-anambra-state",
+   "name": "Tansian University, Umunya, Anambra State",
+   "ownership": "Private",
+   "state": "Anambra"
+  },
+  {
+   "id": "nuc-taraba-state-university-of-tropical-agriculture-science-technology-and-climate-action-gembu",
+   "name": "Taraba State University of Tropical Agriculture, Science, Technology and Climate Action, Gembu",
+   "ownership": "State",
+   "state": "Taraba"
+  },
+  {
+   "id": "nuc-taraba-state-university-jalingo",
+   "name": "Taraba State University, Jalingo",
+   "ownership": "State",
+   "state": "Taraba"
+  },
+  {
+   "id": "nuc-tazkiyah-university-kaduna",
+   "name": "Tazkiyah University, Kaduna",
+   "ownership": "Private",
+   "state": "Kaduna"
+  },
+  {
+   "id": "nuc-the-nigeria-police-academy-wudil-kano-state",
+   "name": "The Nigeria Police Academy, Wudil, Kano State",
+   "ownership": "Federal",
+   "state": "Kano"
+  },
+  {
+   "id": "nuc-the-rock-university-awo-omamma-oru-east-imo-state",
+   "name": "The Rock University, Awo-Omamma, Oru East, Imo State",
+   "ownership": "Private",
+   "state": "Imo"
+  },
+  {
+   "id": "nuc-thomas-adewumi-university-oko-irese-kwara-state",
+   "name": "Thomas Adewumi University, Oko-Irese, Kwara State",
+   "ownership": "Private",
+   "state": "Kwara"
+  },
+  {
+   "id": "nuc-tonnie-iredia-university-of-communication-benin-city-edo-state",
+   "name": "Tonnie Iredia University of Communication, Benin City, Edo State",
+   "ownership": "Private",
+   "state": "Edo"
+  },
+  {
+   "id": "nuc-topfaith-university-mkpatak-akwa-ibom-state",
+   "name": "Topfaith University, Mkpatak, Akwa-Ibom State",
+   "ownership": "Private",
+   "state": "Akwa Ibom"
+  },
+  {
+   "id": "nuc-transatlantic-university-of-medicine-and-health-sciences-umuchukwu",
+   "name": "Transatlantic University of Medicine and Health Sciences, Umuchukwu",
+   "ownership": "Private",
+   "state": "Anambara"
+  },
+  {
+   "id": "nuc-trinity-university-laloko-ogun-state",
+   "name": "Trinity University, Laloko, Ogun State",
+   "ownership": "Private",
+   "state": "Ogun"
+  },
+  {
+   "id": "nuc-umaru-musa-yar-adua-university-katsina",
+   "name": "Umaru Musa Yar’Adua University, Katsina",
+   "ownership": "State",
+   "state": "Katsina"
+  },
+  {
+   "id": "nuc-ummah-university-of-nigeria-abuja",
+   "name": "Ummah University of Nigeria, Abuja",
+   "ownership": "Private",
+   "state": "FCT Abuja"
+  },
+  {
+   "id": "nuc-unique-open-university-ojo-lagos-state",
+   "name": "Unique Open University, Ojo, Lagos State",
+   "ownership": "Private",
+   "state": "Lagos"
+  },
+  {
+   "id": "nuc-university-of-abuja-abuja",
+   "name": "University of Abuja, Abuja",
+   "ownership": "Federal",
+   "state": "FCT Abuja"
+  },
+  {
+   "id": "nuc-university-of-africa-toru-orua",
+   "name": "University of Africa, Toru-Orua",
+   "ownership": "State",
+   "state": "Bayelsa"
+  },
+  {
+   "id": "nuc-university-of-agriculture-and-environmental-sciences-umuagwo-imo-state",
+   "name": "University of Agriculture and Environmental Sciences, Umuagwo, Imo State",
+   "ownership": "State",
+   "state": "Imo"
+  },
+  {
+   "id": "nuc-university-of-benin-benin-city",
+   "name": "University of Benin, Benin City",
+   "ownership": "Federal",
+   "state": "Edo"
+  },
+  {
+   "id": "nuc-university-of-calabar-calabar",
+   "name": "University of Calabar, Calabar",
+   "ownership": "Federal",
+   "state": "Cross River"
+  },
+  {
+   "id": "nuc-university-of-delta-agbor-delta-state",
+   "name": "University of Delta, Agbor, Delta State",
+   "ownership": "State",
+   "state": "Delta"
+  },
+  {
+   "id": "nuc-university-of-fortune-igbotako-ondo-state",
+   "name": "University of Fortune, Igbotako, Ondo State",
+   "ownership": "Private",
+   "state": "Ondo"
+  },
+  {
+   "id": "nuc-university-of-ibadan-ibadan",
+   "name": "University of Ibadan, Ibadan",
+   "ownership": "Federal",
+   "state": "Oyo"
+  },
+  {
+   "id": "nuc-university-of-ilesa-osun-state",
+   "name": "University of Ilesa, Osun State",
+   "ownership": "State",
+   "state": "Osun"
+  },
+  {
+   "id": "nuc-university-of-ilorin-ilorin",
+   "name": "University of Ilorin, Ilorin",
+   "ownership": "Federal",
+   "state": "Kwara"
+  },
+  {
+   "id": "nuc-university-of-innovation-science-technology-omuma",
+   "name": "University of Innovation, Science & Technology, Omuma",
+   "ownership": "State",
+   "state": "Imo"
+  },
+  {
+   "id": "nuc-university-of-jos-jos",
+   "name": "University of Jos, Jos",
+   "ownership": "Federal",
+   "state": "Plateau"
+  },
+  {
+   "id": "nuc-university-of-lagos-lagos",
+   "name": "University of Lagos, Lagos",
+   "ownership": "Federal",
+   "state": "Lagos"
+  },
+  {
+   "id": "nuc-university-of-maiduguri-maiduguri",
+   "name": "University of Maiduguri, Maiduguri",
+   "ownership": "Federal",
+   "state": "Borno"
+  },
+  {
+   "id": "nuc-university-of-maritime-studies-oron-akwa-ibom-state",
+   "name": "University of Maritime Studies, Oron, Akwa Ibom State",
+   "ownership": "Federal",
+   "state": "Akwa Ibom"
+  },
+  {
+   "id": "nuc-university-of-mkar-mkar-benue-state",
+   "name": "University of Mkar, Mkar, Benue State",
+   "ownership": "Private",
+   "state": "Benue"
+  },
+  {
+   "id": "nuc-university-of-nigeria-nsukka",
+   "name": "University of Nigeria, Nsukka",
+   "ownership": "Federal",
+   "state": "Enugu"
+  },
+  {
+   "id": "nuc-university-of-offa-offa-kwara-state",
+   "name": "University of Offa, Offa, Kwara State",
+   "ownership": "Private",
+   "state": "Kwara"
+  },
+  {
+   "id": "nuc-university-of-port-harcourt-port-harcourt",
+   "name": "University of Port-Harcourt, Port-Harcourt",
+   "ownership": "Federal",
+   "state": "Rivers"
+  },
+  {
+   "id": "nuc-university-of-science-and-technology-ozoro-delta-state",
+   "name": "University of Science and Technology, Ozoro, Delta State",
+   "ownership": "State",
+   "state": "Delta"
+  },
+  {
+   "id": "nuc-university-of-uyo-uyo",
+   "name": "University of Uyo, Uyo",
+   "ownership": "Federal",
+   "state": "Akwa Ibom"
+  },
+  {
+   "id": "nuc-university-on-the-niger-umunya-anambra-state",
+   "name": "University on the Niger, Umunya, Anambra State",
+   "ownership": "Private",
+   "state": "Anambra"
+  },
+  {
+   "id": "nuc-usmanu-danfodiyo-university-sokoto",
+   "name": "Usmanu Danfodiyo University, Sokoto",
+   "ownership": "Federal",
+   "state": "Sokoto"
+  },
+  {
+   "id": "nuc-venite-university-iloro-ekiti-ekiti-state",
+   "name": "Venite University Iloro -Ekiti, Ekiti State",
+   "ownership": "Private",
+   "state": "Ekiti"
+  },
+  {
+   "id": "nuc-veritas-university-abuja-fct",
+   "name": "Veritas University, Abuja, FCT",
+   "ownership": "Private",
+   "state": "FCT Abuja"
+  },
+  {
+   "id": "nuc-vision-university-ikogbo-ogun-state",
+   "name": "Vision University, Ikogbo, Ogun State",
+   "ownership": "Private",
+   "state": "Ogun"
+  },
+  {
+   "id": "nuc-wellspring-university-evbuobanosa-edo-state",
+   "name": "Wellspring University, Evbuobanosa, Edo State",
+   "ownership": "Private",
+   "state": "Edo"
+  },
+  {
+   "id": "nuc-wesley-university-of-science-technology-ondo-state",
+   "name": "Wesley University of Science & Technology, Ondo State",
+   "ownership": "Private",
+   "state": "Ondo"
+  },
+  {
+   "id": "nuc-west-midland-open-university-ibadan-oyo-state",
+   "name": "West Midland Open University, Ibadan, Oyo State",
+   "ownership": "Private",
+   "state": "Oyo"
+  },
+  {
+   "id": "nuc-western-delta-university-oghara-delta-state",
+   "name": "Western Delta University, Oghara, Delta State",
+   "ownership": "Private",
+   "state": "Delta"
+  },
+  {
+   "id": "nuc-westland-university-iwo-osun-state",
+   "name": "Westland University, Iwo, Osun State",
+   "ownership": "Private",
+   "state": "Osun"
+  },
+  {
+   "id": "nuc-wigwe-university-isiokpo-rivers-state",
+   "name": "Wigwe University, Isiokpo, Rivers State",
+   "ownership": "Private",
+   "state": "Rivers"
+  },
+  {
+   "id": "nuc-yobe-state-university-damaturu-yobe-state",
+   "name": "Yobe State University Damaturu, Yobe State",
+   "ownership": "State",
+   "state": "Yobe"
+  },
+  {
+   "id": "nuc-yusuf-maitama-sule-federal-university-of-education-kano-kano-state",
+   "name": "Yusuf Maitama Sule Federal University of Education, Kano, Kano State",
+   "ownership": "Federal",
+   "state": "Kano"
+  },
+  {
+   "id": "nuc-zamfara-state-university-talata-mafara",
+   "name": "Zamfara State University, Talata-Mafara",
+   "ownership": "State",
+   "state": "Zamfara"
+  }
+ ]
+}
