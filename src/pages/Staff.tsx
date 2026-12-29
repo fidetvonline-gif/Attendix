@@ -22,6 +22,9 @@ import type { AttendanceRecord, Course, Member, SessionRecord, Team } from '@/li
 const isInstitution = () => useAuth().organisation?.type === 'institution';
 const memberWord = (institution: boolean) => institution ? 'Students' : 'Employees';
 const memberSingular = (institution: boolean) => institution ? 'Student' : 'Employee';
+/** Organisation admin, or Super Admin in manage mode (full edit access). */
+const isAdminRole = (user: { role: string } | null | undefined) =>
+  user?.role === 'admin' || user?.role === 'super_admin';
 
 
 /** NBTE/NUC department breakdown for this institution (by profile code),
@@ -95,7 +98,7 @@ export function Dashboard() {
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><p className="text-xs font-black uppercase tracking-widest text-ink-secondary">{institution ? 'Institution interface' : 'Company / parastatal interface'}</p>
       <h1 className="text-3xl font-black">{organisation?.name}</h1>
-      <p className="text-ink-secondary">Welcome, {user?.name} ({user?.role}). Invite code: <strong className="font-mono text-ink">{organisation?.invite_code ?? '—'}</strong>
+      <p className="text-ink-secondary">Welcome, {user?.name} ({user?.role?.replace(/_/g, ' ')}). Invite code: <strong className="font-mono text-ink">{organisation?.invite_code ?? '—'}</strong>
       {institution && organisation?.profile_code && <> · {organisation.profile_regulator} profile code: <strong className="font-mono text-ink">{organisation.profile_code}</strong></>}</p></div>
       <div className="flex gap-2">
         <Link className={btnPrimary} to="/app/members"><Users className="h-4 w-4" /> {institution ? 'Manage Students' : 'Manage Employees'}</Link>
@@ -106,7 +109,7 @@ export function Dashboard() {
       </div>
     </div>
     <ErrorBox error={error} />
-    {institution && !organisation?.profile_code && user?.role === 'admin' && <LinkInstitutionProfile />}
+    {institution && !organisation?.profile_code && isAdminRole(user) && <LinkInstitutionProfile />}
     {s && <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <Stat label={memberWord(institution)} value={s.members} />
       {institution ? <><Stat label="Courses" value={s.courses} /><Stat label="Live sessions" value={s.activeSessions} /></>
@@ -407,11 +410,13 @@ export function Structure() {
   const [dept, setDept] = useState({ name: '', kind: institution ? 'department' : 'unit' });
   const [editingDept, setEditingDept] = useState<any>(null);
   const [staff, setStaff] = useState({ name: '', email: '', password: '', role: institution ? 'lecturer' : 'manager' });
+  const [editingStaff, setEditingStaff] = useState<any>(null);
+  const [resetResult, setResetResult] = useState<any>(null);
   const { merged: mergedDepartments, sourceNote: deptSourceNote } = useOrgBreakdown(departments);
   const load = useCallback(async () => {
     try {
       setDepartments((await api.departments()).departments);
-      if (user?.role === 'admin') setUsers((await api.users()).users);
+      if (isAdminRole(user)) setUsers((await api.users()).users);
     } catch (e) { setError(e); }
   }, [user?.role]);
   useEffect(() => { void load(); }, [load]);
@@ -436,14 +441,14 @@ export function Structure() {
         {departments.length ? <div className="space-y-2">{departments.map((d) => (
           <div key={d.id} className="flex items-center justify-between rounded-xl border border-line px-3 py-2">
             <span className="text-sm"><strong>{d.name}</strong> <span className="capitalize text-ink-secondary">· {d.kind}</span></span>
-            {user?.role === 'admin' && <span className="flex gap-1.5">
+            {isAdminRole(user) && <span className="flex gap-1.5">
               <button className={btnSecondary} onClick={() => { setEditingDept(d); setDept({ name: d.name, kind: d.kind }); }}><Pencil className="h-4 w-4" /> Edit</button>
               <button className={btnDanger} onClick={async () => { if (confirm(`Delete ${d.name}?`)) { await api.deleteDepartment(d.id); await load(); } }}><Trash2 className="h-4 w-4" /></button>
             </span>}
           </div>))}</div> : <Empty text="No departments/units yet." />}
       </Card>
       <Card title="Staff accounts" subtitle="Admin, lecturers and managers sign in with email + password">
-        {user?.role === 'admin' ? <>
+        {isAdminRole(user) ? <>
           <form className="mb-4 space-y-3" onSubmit={async (e) => { e.preventDefault(); try { await api.createUser(staff); setStaff({ name: '', email: '', password: '', role: staff.role }); await load(); toast.success('Staff account created'); } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed'); } }}>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Full name"><input required className={inputCls} value={staff.name} onChange={(e) => setStaff({ ...staff, name: e.target.value })} /></Field>
@@ -455,10 +460,61 @@ export function Structure() {
             </div>
             <button className={btnPrimary}><Plus className="h-4 w-4" /> Create staff account</button>
           </form>
+          {resetResult && (
+            <div className="mb-4 rounded-md border border-brand bg-brand-soft px-4 py-3 text-sm" role="status">
+              <p className="font-bold text-ink">Temporary password for {resetResult.user.name} ({resetResult.user.email})</p>
+              <p className="mt-1 flex flex-wrap items-center gap-2">
+                <code className="rounded bg-surface px-2 py-1 font-mono font-bold text-ink">{resetResult.temporaryPassword}</code>
+                <button type="button" className={btnSecondary}
+                  onClick={() => { void navigator.clipboard?.writeText(resetResult.temporaryPassword); toast.success('Temporary password copied'); }}>Copy</button>
+                <button type="button" className={btnSecondary} onClick={() => setResetResult(null)}>Hide</button>
+              </p>
+              <p className="mt-1 text-ink-secondary">
+                Shown once — share it securely. {resetResult.mustChangePassword
+                  ? 'They must choose a new password at next sign-in.'
+                  : 'Ask them to change it in Settings after signing in.'}
+                {resetResult.delivery === 'sent' ? ' Also emailed to them.'
+                  : resetResult.delivery !== 'not_requested' ? ` Email not delivered (${resetResult.delivery}).` : ''}
+              </p>
+            </div>
+          )}
           <div className="space-y-2">{users.map((u) => (
-            <div key={u.id} className="flex items-center justify-between rounded-xl border border-line px-3 py-2">
-              <span className="text-sm"><strong>{u.name}</strong><br /><span className="text-ink-secondary">{u.email} · {u.role}</span></span>
-              {u.id !== user.id && <button className={btnDanger} onClick={async () => { if (confirm(`Delete staff account ${u.name}?`)) { await api.deleteUser(u.id); await load(); } }}><Trash2 className="h-4 w-4" /></button>}
+            <div key={u.id} className="rounded-xl border border-line px-3 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm"><strong>{u.name}</strong><br /><span className="text-ink-secondary">{u.email} · {u.role}</span></span>
+                <span className="flex flex-wrap gap-1.5">
+                  <button className={btnSecondary} onClick={() => setEditingStaff(editingStaff?.id === u.id ? null : { ...u })}><Pencil className="h-4 w-4" /> Edit</button>
+                  <button className={btnSecondary} onClick={async () => {
+                    if (!confirm(`Reset password for ${u.name}? Their current password stops working immediately.`)) return;
+                    const sendEmail = confirm('Email the temporary password to them as well? OK = email it, Cancel = show it here only.');
+                    try { setResetResult(await api.resetUserPassword(u.id, sendEmail)); toast.success('Password reset'); }
+                    catch (err) { toast.error(err instanceof Error ? err.message : 'Reset failed'); }
+                  }}>Reset password</button>
+                  {u.id !== user.id && <button className={btnDanger} onClick={async () => { if (confirm(`Delete staff account ${u.name}?`)) { await api.deleteUser(u.id); await load(); } }}><Trash2 className="h-4 w-4" /></button>}
+                </span>
+              </div>
+              {editingStaff?.id === u.id && (
+                <form className="mt-3 grid gap-3 border-t border-line pt-3 sm:grid-cols-3" onSubmit={async (e) => {
+                  e.preventDefault();
+                  try {
+                    await api.updateUser(u.id, { name: editingStaff.name, email: editingStaff.email, role: editingStaff.role });
+                    setEditingStaff(null); await load(); toast.success('Staff account updated');
+                  } catch (err) { toast.error(err instanceof Error ? err.message : 'Update failed'); }
+                }}>
+                  <Field label="Full name"><input required className={inputCls} value={editingStaff.name}
+                    onChange={(e) => setEditingStaff({ ...editingStaff, name: e.target.value })} /></Field>
+                  <Field label="Email"><input required type="email" className={inputCls} value={editingStaff.email}
+                    onChange={(e) => setEditingStaff({ ...editingStaff, email: e.target.value })} /></Field>
+                  <Field label="Role"><select className={inputCls} value={editingStaff.role}
+                    onChange={(e) => setEditingStaff({ ...editingStaff, role: e.target.value })}>
+                    <option value="admin">Admin</option><option value="lecturer">Lecturer</option><option value="manager">Manager</option>
+                  </select></Field>
+                  <div className="flex gap-2 sm:col-span-3">
+                    <button className={btnPrimary}>Save staff account</button>
+                    <button type="button" className={btnSecondary} onClick={() => setEditingStaff(null)}>Cancel</button>
+                  </div>
+                </form>
+              )}
             </div>))}</div>
         </> : <Empty text="Only admins can manage staff accounts." />}
       </Card>
@@ -776,7 +832,7 @@ export function Courses() {
       </form>
     </Card>
     <BulkCourseUpload departments={data?.departments ?? []} courses={data?.courses ?? []}
-      users={data?.users ?? []} isAdmin={user?.role === 'admin'} reload={reload} />
+      users={data?.users ?? []} isAdmin={isAdminRole(user)} reload={reload} />
     <Card title="All courses">
       {data?.courses.length ? <div className="grid gap-3 md:grid-cols-2">{data.courses.map((c) => {
         const live = data.sessions.find((s) => s.course_id === c.id && s.is_active);
@@ -1233,7 +1289,7 @@ export function Members() {
               ? <button className={btnSecondary} onClick={() => setManageCourses(m)}><BookOpen className="h-4 w-4" /> Manage courses</button>
               : <button className={btnSecondary} onClick={() => setManageTeams(m)}><CalendarClock className="h-4 w-4" /> Manage teams</button>}
             <button className={btnSecondary} onClick={() => startEdit(m)}><Pencil className="h-4 w-4" /> Edit</button>
-            {user?.role === 'admin' && <button className={btnDanger} onClick={async () => {
+            {isAdminRole(user) && <button className={btnDanger} onClick={async () => {
               if (confirm(`Delete ${m.name} (${m.external_id})? Their ${institution ? 'courses' : 'team assignments'}, attendance history and passkey will be removed. This cannot be undone.`)) {
                 try { await api.deleteMember(m.id); toast.success(`${memberSingular(institution)} deleted`); await reload(); }
                 catch (err) { toast.error(err instanceof Error ? err.message : 'Delete failed'); }
@@ -1778,14 +1834,21 @@ export function Audit() {
 }
 
 export function Settings() {
-  const { organisation, user, refresh } = useAuth();
+  const { organisation, user, refresh, managing } = useAuth();
   const institution = organisation?.type === 'institution';
-  const [orgForm, setOrgForm] = useState({ name: organisation?.name ?? '', radiusM: String(organisation?.radius_m ?? 300), latitude: '', longitude: '' });
+  const [orgForm, setOrgForm] = useState({ name: organisation?.name ?? '', radiusM: String(organisation?.radius_m ?? 300), latitude: '', longitude: '',
+    institutionEmail: organisation?.institution_email ?? '', emailVerified: Boolean(organisation?.email_verified),
+    suspended: Boolean(organisation?.suspended), suspensionReason: organisation?.suspension_reason ?? '' });
   const [pw, setPw] = useState({ current: '', next: '', confirm: '' });
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    setOrgForm((f) => ({ ...f, name: organisation?.name ?? '', radiusM: String(organisation?.radius_m ?? 300) }));
-  }, [organisation?.name, organisation?.radius_m]);
+    setOrgForm((f) => ({ ...f, name: organisation?.name ?? '', radiusM: String(organisation?.radius_m ?? 300),
+      institutionEmail: organisation?.institution_email ?? '',
+      emailVerified: Boolean(organisation?.email_verified),
+      suspended: Boolean(organisation?.suspended),
+      suspensionReason: organisation?.suspension_reason ?? '' }));
+  }, [organisation?.name, organisation?.radius_m, organisation?.institution_email,
+    organisation?.email_verified, organisation?.suspended, organisation?.suspension_reason]);
   const saveOrg = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true);
     try {
@@ -1793,6 +1856,12 @@ export function Settings() {
         name: orgForm.name.trim(), radiusM: Number(orgForm.radiusM),
         ...(orgForm.latitude ? { latitude: Number(orgForm.latitude) } : {}),
         ...(orgForm.longitude ? { longitude: Number(orgForm.longitude) } : {}),
+        ...(managing ? {
+          institutionEmail: orgForm.institutionEmail.trim(),
+          emailVerified: orgForm.emailVerified,
+          suspended: orgForm.suspended,
+          suspensionReason: orgForm.suspensionReason.trim(),
+        } : {}),
       });
       await refresh();
       toast.success('Organisation settings saved');
@@ -1806,6 +1875,7 @@ export function Settings() {
     try {
       await api.changePassword(pw.current, pw.next);
       setPw({ current: '', next: '', confirm: '' });
+      await refresh();
       toast.success('Password changed. Use the new password at next sign-in.');
     } catch (err) { toast.error(err instanceof Error ? err.message : 'Password change failed'); }
     finally { setBusy(false); }
@@ -1813,11 +1883,16 @@ export function Settings() {
   return <div className="space-y-5">
     <div><h1 className="text-3xl font-black">Settings</h1>
     <p className="text-ink-secondary">{organisation?.name} · {institution ? 'Institution' : 'Company / parastatal'} interface</p></div>
+    {user?.mustChangePassword && (
+      <div className="rounded-md border border-late bg-late-bg px-4 py-3 text-sm font-semibold text-late-text" role="alert">
+        Your password was reset by an administrator. Choose a new password below before continuing.
+      </div>
+    )}
     <div className="grid gap-5 lg:grid-cols-2">
       <Card title="Your account">
         <dl className="space-y-2 text-sm">
           <div className="flex justify-between gap-3 border-b border-line pb-2"><dt className="text-ink-secondary">Name</dt><dd className="font-bold">{user?.name}</dd></div>
-          <div className="flex justify-between gap-3 border-b border-line pb-2"><dt className="text-ink-secondary">Role</dt><dd className="font-bold capitalize">{user?.role}</dd></div>
+          <div className="flex justify-between gap-3 border-b border-line pb-2"><dt className="text-ink-secondary">Role</dt><dd className="font-bold capitalize">{user?.role?.replace(/_/g, ' ')}</dd></div>
           <div className="flex justify-between gap-3 border-b border-line pb-2"><dt className="text-ink-secondary">Organisation invite code</dt>
             <dd className="flex items-center gap-2"><strong className="font-mono">{organisation?.invite_code ?? '—'}</strong>
             {organisation?.invite_code && <button type="button" className={btnSecondary}
@@ -1835,14 +1910,38 @@ export function Settings() {
           <button className={btnPrimary} disabled={busy}>{busy ? 'Saving…' : 'Change password'}</button>
         </form>
       </Card>
-      <Card title="Organisation" subtitle={user?.role === 'admin' ? 'Admin only. Changes apply to new sessions and check-ins.' : 'Only admins can change organisation settings.'}>
-        {user?.role === 'admin' ? <form onSubmit={saveOrg} className="space-y-3">
+      <Card title="Organisation" subtitle={isAdminRole(user) ? 'Admin only. Changes apply to new sessions and check-ins.' : 'Only admins can change organisation settings.'}>
+        {isAdminRole(user) ? <form onSubmit={saveOrg} className="space-y-3">
           <Field label="Organisation name"><input required className={inputCls} value={orgForm.name} onChange={(e) => setOrgForm({ ...orgForm, name: e.target.value })} /></Field>
           <Field label="Geofence radius (metres)"><input required type="number" min="50" max="5000" className={inputCls} value={orgForm.radiusM} onChange={(e) => setOrgForm({ ...orgForm, radiusM: e.target.value })} /></Field>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Main latitude (optional)"><input className={inputCls} value={orgForm.latitude} onChange={(e) => setOrgForm({ ...orgForm, latitude: e.target.value })} placeholder={organisation?.latitude != null ? String(organisation.latitude) : 'Not set'} /></Field>
             <Field label="Main longitude (optional)"><input className={inputCls} value={orgForm.longitude} onChange={(e) => setOrgForm({ ...orgForm, longitude: e.target.value })} placeholder={organisation?.longitude != null ? String(organisation.longitude) : 'Not set'} /></Field>
           </div>
+          {managing && (
+            <div className="space-y-3 rounded-md border border-line bg-canvas p-3">
+              <p className="text-sm font-black">Super Admin controls</p>
+              <Field label="Institution email (.edu.ng)">
+                <input type="email" className={inputCls} value={orgForm.institutionEmail}
+                  onChange={(e) => setOrgForm({ ...orgForm, institutionEmail: e.target.value })}
+                  placeholder="admin@institution.edu.ng" /></Field>
+              <label className="flex items-center gap-2 text-sm font-semibold">
+                <input type="checkbox" checked={orgForm.emailVerified}
+                  onChange={(e) => setOrgForm({ ...orgForm, emailVerified: e.target.checked })} />
+                Email verified (uncheck to require verification again)
+              </label>
+              <label className="flex items-center gap-2 text-sm font-semibold">
+                <input type="checkbox" checked={orgForm.suspended}
+                  onChange={(e) => setOrgForm({ ...orgForm, suspended: e.target.checked })} />
+                Suspended (organisation users cannot sign in)
+              </label>
+              {orgForm.suspended && (
+                <Field label="Suspension reason">
+                  <input className={inputCls} value={orgForm.suspensionReason}
+                    onChange={(e) => setOrgForm({ ...orgForm, suspensionReason: e.target.value })} /></Field>
+              )}
+            </div>
+          )}
           <div className="flex flex-wrap gap-2">
             <button type="button" className={btnSecondary} onClick={async () => {
               try { const fix = await getLocation(); setOrgForm((f) => ({ ...f, latitude: String(fix.latitude), longitude: String(fix.longitude) })); toast.success('Location captured — save to apply'); }

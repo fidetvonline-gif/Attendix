@@ -1,13 +1,13 @@
 import { BrowserRouter as Router, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Toaster } from 'sonner';
-import { ChevronLeft, ChevronRight, ExternalLink, Fingerprint, LogOut, Menu, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ExternalLink, Fingerprint, LogOut, Menu, ShieldCheck, X } from 'lucide-react';
 import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { Loading } from '@/components/common';
 import { CheckIn, Help, Home, Login, MemberId, Register, Setup, VerifyEmail } from './pages/Public';
 const Methodology = lazy(() => import('./pages/Methodology').then((m) => ({ default: m.Methodology })));
 import { AnalysisPage, Audit, CompanyBoard, Courses, Dashboard, History, InsightsPage, Members, Reports, SessionLive, Sessions, Settings, staffNav, Structure, Teams } from './pages/Staff';
-import { SuperAudit, SuperHealth, SuperOrganisations, SuperOverview, SuperSetup, SuperShell, SuperUsers } from './pages/Super';
+import { SuperAudit, SuperHealth, SuperOrganisations, SuperOverview, SuperSettings, SuperSetup, SuperShell, SuperUsers } from './pages/Super';
 
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -63,8 +63,10 @@ function Header() {
         </button>
         {user ? (
           <div className="flex items-center gap-2">
-            <Link to={user.role === 'super_admin' ? '/super' : '/app'} className="hidden rounded-md bg-brand-soft px-3 py-2 text-sm font-bold text-brand sm:block">
-              {user.role === 'super_admin' ? 'Super Admin · Platform' : `${organisation?.name} · ${institution ? 'Institution' : 'Company'}`}
+            <Link to={user.role === 'super_admin' && !organisation ? '/super' : '/app'} className="hidden rounded-md bg-brand-soft px-3 py-2 text-sm font-bold text-brand sm:block">
+              {user.role === 'super_admin' && !organisation ? 'Super Admin · Platform'
+                : user.role === 'super_admin' ? `Super Admin managing ${organisation?.name}`
+                : `${organisation?.name} · ${institution ? 'Institution' : 'Company'}`}
             </Link>
             <button className="inline-flex items-center gap-1 rounded-md border border-line bg-surface px-4 py-2 text-sm font-bold shadow-sm"
               onClick={async () => { await logout(); navigate('/'); }}>
@@ -88,7 +90,7 @@ function Header() {
               </NavLink>
             ))}
             {user
-              ? <Link to={user.role === 'super_admin' ? '/super' : '/app'} onClick={() => setMenuOpen(false)} className="rounded-md bg-brand px-3 py-2.5 font-bold text-brand-text">Open {user.role === 'super_admin' ? 'Super Admin' : organisation?.name ?? 'dashboard'}</Link>
+              ? <Link to={user.role === 'super_admin' && !organisation ? '/super' : '/app'} onClick={() => setMenuOpen(false)} className="rounded-md bg-brand px-3 py-2.5 font-bold text-brand-text">Open {user.role === 'super_admin' && !organisation ? 'Super Admin' : organisation?.name ?? 'dashboard'}</Link>
               : <><Link to="/login" onClick={() => setMenuOpen(false)} className="rounded-md border border-line px-3 py-2.5 font-bold">Staff sign in</Link>
                 <Link to="/setup" onClick={() => setMenuOpen(false)} className="rounded-md bg-brand px-3 py-2.5 font-bold text-brand-text">Set up your organisation</Link></>}
           </div>
@@ -104,7 +106,7 @@ function Header() {
  * the top horizontal Header above.
  */
 function StaffShell({ children }: { children: ReactNode }) {
-  const { user, organisation, logout } = useAuth();
+  const { user, organisation, logout, managing, exitManage } = useAuth();
   const navigate = useNavigate(); const location = useLocation();
   const institution = organisation?.type === 'institution';
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -178,7 +180,7 @@ function StaffShell({ children }: { children: ReactNode }) {
           <div className="mb-3 min-w-0 px-1">
             <p className="truncate text-sm font-bold text-ink">{user.name}</p>
             <p className="truncate text-xs text-ink-secondary">
-              <span className="capitalize">{user.role}</span>{user.email ? ` · ${user.email}` : ''}
+              <span className="capitalize">{user.role.replace(/_/g, ' ')}</span>{user.email ? ` · ${user.email}` : ''}
             </p>
           </div>
         )}
@@ -236,6 +238,18 @@ function StaffShell({ children }: { children: ReactNode }) {
           </div>
         )}
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-16 sm:px-6 lg:px-8 lg:py-8">
+          {managing && (
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-md border border-brand bg-brand-soft px-4 py-3" role="status">
+              <p className="flex items-center gap-2 text-sm font-bold text-brand">
+                <ShieldCheck className="h-5 w-5 shrink-0" />
+                Super Admin managing {organisation?.name} — full edit access. Every action is audit-logged.
+              </p>
+              <button type="button" className="rounded-md bg-brand px-4 py-2 text-sm font-bold text-brand-text"
+                onClick={async () => { await exitManage(); navigate('/super/organisations'); }}>
+                Exit manage mode
+              </button>
+            </div>
+          )}
           {children}
         </main>
         <footer className="border-t border-line bg-surface py-6">
@@ -251,20 +265,22 @@ function StaffShell({ children }: { children: ReactNode }) {
 
 
 function StaffGuard({ children, type }: { children: ReactNode; type?: 'institution' | 'company' }) {
-  const { user, organisation, loading } = useAuth();
+  const { user, organisation, loading, managing } = useAuth();
   const location = useLocation();
   if (loading) return <Loading text="Checking your session…" />;
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
-  if (user.role === 'super_admin') return <Navigate to="/super" replace />;
+  if (user.role === 'super_admin' && !managing) return <Navigate to="/super" replace />;
   if (type && organisation?.type !== type) return <Navigate to="/app" replace />;
   return <>{children}</>;
 }
 function SuperGuard({ children }: { children: ReactNode }) {
-  const { user, loading } = useAuth();
+  const { user, loading, managing } = useAuth();
   const location = useLocation();
   if (loading) return <Loading text="Checking your session…" />;
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   if (user.role !== 'super_admin') return <Navigate to="/app" replace />;
+  // While managing an organisation, stay in its dashboard; Exit returns here.
+  if (managing) return <Navigate to="/app" replace />;
   return <SuperShell>{children}</SuperShell>;
 }
 function LegacySession() {
@@ -273,7 +289,7 @@ function LegacySession() {
 }
 
 function AppContent() {
-  const { user } = useAuth();
+  const { user, managing } = useAuth();
   const location = useLocation();
   const staffRoute = location.pathname === '/app' || location.pathname.startsWith('/app/');
   const superRoute = (location.pathname === '/super' || location.pathname.startsWith('/super/'))
@@ -313,6 +329,7 @@ function AppContent() {
           <Route path="/super/users" element={<SuperGuard><SuperUsers /></SuperGuard>} />
           <Route path="/super/audit" element={<SuperGuard><SuperAudit /></SuperGuard>} />
           <Route path="/super/health" element={<SuperGuard><SuperHealth /></SuperGuard>} />
+          <Route path="/super/settings" element={<SuperGuard><SuperSettings /></SuperGuard>} />
 
           {/* Legacy routes from the previous release */}
           <Route path="/student/register" element={<Navigate to="/register?type=institution" replace />} />
@@ -330,7 +347,7 @@ function AppContent() {
   );
   // Signed-in staff pages use the vertical sidebar dashboard layout;
   // public pages keep the top horizontal header.
-  if (staffRoute && user && user.role !== 'super_admin') {
+  if (staffRoute && user && (user.role !== 'super_admin' || managing)) {
     return <><StaffShell>{routes}</StaffShell><Toaster position="top-center" richColors /></>;
   }
   if (superRoute && user?.role === 'super_admin') {

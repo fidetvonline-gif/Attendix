@@ -8,6 +8,9 @@ interface AuthState {
   login: (email: string, password: string) => Promise<{ user: StaffUser; organisation: Organisation | null }>;
   setup: (body: unknown) => Promise<{ user: StaffUser; organisation: Organisation; emailVerification?: { required: boolean; email: string; delivery: string; provider: string | null; expiresMinutes: number } }>;
   logout: () => Promise<void>;
+  managing: boolean;
+  manageOrganisation: (id: string) => Promise<void>;
+  exitManage: () => Promise<void>;
 }
 const AuthContext = createContext<AuthState | null>(null);
 
@@ -26,6 +29,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     login: async (email, password) => { const r = await api.login(email, password); setUser(r.user); setOrganisation(r.organisation); return r; },
     setup: async (body) => { const r = await api.createOrganisation(body); if (!r.emailVerification?.required) { setUser(r.user); setOrganisation(r.organisation); } return r; },
     logout: async () => { await api.logout().catch(() => {}); setUser(null); setOrganisation(null); },
+    managing: Boolean(user?.role === 'super_admin' && user.managing && organisation),
+    manageOrganisation: async (id) => {
+      const r = await api.superManageOrganisation(id);
+      setUser(r.user); setOrganisation(r.organisation);
+    },
+    exitManage: async () => {
+      const r = await api.superExitManage();
+      setUser(r.user); setOrganisation(null);
+    },
   };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -248,7 +248,7 @@ release over the existing subdomain.
   drawer. Public pages keep the top horizontal header/menu. All staff pages
   render inside the sidebar layout with aligned content column.
 
-## Super Admin (platform oversight)
+## Super Admin (platform oversight + full management)
 - A platform-level `super_admin` account oversees every organisation on
   Attendix (migration `0007_super_admin.sql`: separate `super_admins`
   table, not tied to one organisation; organisations gain a `suspended`
@@ -265,7 +265,29 @@ release over the existing subdomain.
   by type, verified/pending/suspended, users, students/employees, courses,
   sessions, attendance today/total, flagged/blocked/manual), Organisations
   (search/filter, detail, suspend/activate with reason — suspended users
-  cannot sign in — manual verify with reason, resend verification), Users
-  across organisations, cross-platform Audit log, Platform health (email
-  provider configured or not, database counts). Read-mostly oversight;
-  every management action is audit-logged with the Super Admin as actor.
+  cannot sign in — manual verify / remove verification with reason, resend
+  verification, delete organisation with typed-name confirmation), Users
+  across organisations (edit name/email/role, reset password, delete),
+  cross-platform Audit log, Platform health (email provider configured or
+  not, database counts), Super Admin settings (own password change).
+- **Manage organisation mode**: from Organisations, the Super Admin enters
+  any institution/company and gets its full dashboard (dashboard, student/
+  employee register, courses incl. bulk upload, sessions/live board, flag
+  review, history, reports, insights, analysis, departments/units & staff,
+  audit, settings) with full create/edit/delete access and a clear
+  "Super Admin managing [organisation]" banner; Exit returns to `/super`.
+  The session carries the selected organisation, so every API stays scoped
+  to that organisation — nothing leaks across organisations, and org
+  admins remain isolated (403 on Super Admin routes). Organisation
+  settings in manage mode also expose Super Admin controls: institution
+  email (.edu.ng), verified and suspended status.
+- **Password reset**: Super Admin (platform Users, or Departments & staff
+  inside manage mode) and organisation admins can reset any staff password.
+  A temporary password is shown once to the admin and can optionally be
+  emailed to the user (Resend/Cloudflare provider); migration
+  `0008_password_reset.sql` adds `users.must_change_password` so the user
+  must choose a new password at next sign-in (graceful before migration).
+  Passwords are never logged; resets are audit-logged with target name/email.
+- Every Super Admin action is audit-logged with the Super Admin as actor;
+  organisation deletion writes a platform audit entry that survives the
+  cascade delete.

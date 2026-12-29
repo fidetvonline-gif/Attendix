@@ -63,7 +63,11 @@ export const api = {
   teamMembers: () => request<{ teamMembers: { member_id: string; team_id: string; team_name: string }[] }>('/team-members'),
   users: () => request<{ users: StaffUser[] }>('/users'),
   createUser: (body: unknown) => post<{ id: string }>('/users', body),
+  updateUser: (id: string, body: unknown) => patch(`/users/${id}`, body),
   deleteUser: (id: string) => del(`/users/${id}`),
+  resetUserPassword: (id: string, sendEmail = false) =>
+    post<{ ok: boolean; temporaryPassword: string; mustChangePassword: boolean; delivery: string; user: { id: string; name: string; email: string } }>(
+      `/users/${id}/reset-password`, { sendEmail }),
   sessions: () => request<{ sessions: SessionRecord[] }>('/sessions'),
   session: (id: string) => request<{ session: SessionRecord; enrolled: Member[]; attendance: AttendanceRecord[] }>(`/sessions/${id}`),
   startSession: (body: unknown) => post<{ id: string; code: string; radiusM: number }>('/sessions', body),
@@ -108,6 +112,17 @@ export const api = {
   superOrganisation: (id: string) => request<any>(`/super/organisations/${id}`),
   superOrganisationAction: (id: string, action: string, reason?: string) =>
     post<any>(`/super/organisations/${id}/${action}`, { reason }),
+  superManageOrganisation: (id: string) =>
+    post<{ user: StaffUser; organisation: Organisation }>(`/super/organisations/${id}/manage`, {}),
+  superExitManage: () =>
+    post<{ user: StaffUser; organisation: null }>('/super/exit-manage', {}),
+  superDeleteOrganisation: (id: string, confirmName: string) =>
+    request<any>(`/super/organisations/${id}`, { method: 'DELETE', body: JSON.stringify({ confirmName }) }),
+  superUpdateUser: (id: string, body: unknown) => patch(`/super/users/${id}`, body),
+  superDeleteUser: (id: string) => del(`/super/users/${id}`),
+  superResetUserPassword: (id: string, sendEmail = false) =>
+    post<{ ok: boolean; temporaryPassword: string; mustChangePassword: boolean; delivery: string; user: { id: string; name: string; email: string } }>(
+      `/super/users/${id}/reset-password`, { sendEmail }),
   superUsers: (q?: string) => request<{ users: any[] }>(`/super/users${qs({ q })}`),
   superAudit: (params: Record<string, string | undefined> = {}) =>
     request<{ audit: any[] }>(`/super/audit${qs(params)}`),

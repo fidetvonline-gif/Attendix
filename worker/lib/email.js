@@ -36,8 +36,6 @@ export function emailProviderConfigured(env) {
 }
 
 export async function sendVerificationEmail(env, { to, code, organisationName, verifyUrl }) {
-  const provider = emailProviderConfigured(env);
-  if (!provider) return { delivery: 'not_configured', provider: null };
   const subject = `Your Attendix verification code: ${code}`;
   const text = [
     `Hello,`,
@@ -51,6 +49,31 @@ export async function sendVerificationEmail(env, { to, code, organisationName, v
     ``,
     `Attendix`,
   ].join('\n');
+  return sendEmail(env, { to, subject, text });
+}
+
+/** Temporary-password email after an admin/Super Admin password reset. */
+export async function sendPasswordResetEmail(env, { to, name, organisationName, temporaryPassword, loginUrl }) {
+  const subject = 'Your Attendix password was reset';
+  const text = [
+    `Hello ${name || ''},`.trim(),
+    ``,
+    `Your Attendix password for ${organisationName} was reset by your administrator.`,
+    `Sign in with this temporary password, then choose a new password in Settings:`,
+    ``,
+    temporaryPassword,
+    ``,
+    ...(loginUrl ? [`Sign in: ${loginUrl}`, ``] : []),
+    `If you did not expect this reset, contact your organisation administrator immediately.`,
+    ``,
+    `Attendix`,
+  ].join('\n');
+  return sendEmail(env, { to, subject, text });
+}
+
+export async function sendEmail(env, { to, subject, text }) {
+  const provider = emailProviderConfigured(env);
+  if (!provider) return { delivery: 'not_configured', provider: null };
   try {
     if (provider === 'cloudflare') {
       const from = env.EMAIL_FROM || 'Attendix <no-reply@fidetv.online>';

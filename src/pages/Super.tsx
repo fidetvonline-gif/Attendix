@@ -1,13 +1,13 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity, Building2, ExternalLink, Fingerprint, LayoutDashboard, LogOut,
-  Menu, ScrollText, ShieldCheck, Users, X,
+  Menu, Pencil, ScrollText, Settings as SettingsIcon, ShieldCheck, Trash2, Users, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { Card, Empty, ErrorBox, Field, Loading, Stat, btnPrimary, btnSecondary, inputCls, useAsync } from '@/components/common';
+import { Card, Empty, ErrorBox, Field, Loading, Stat, btnDanger, btnPrimary, btnSecondary, inputCls, useAsync } from '@/components/common';
 
 const SUPER_NAV = [
   { to: '/super', label: 'Platform overview', icon: LayoutDashboard, end: true },
@@ -15,6 +15,7 @@ const SUPER_NAV = [
   { to: '/super/users', label: 'Users', icon: Users },
   { to: '/super/audit', label: 'Platform audit log', icon: ScrollText },
   { to: '/super/health', label: 'Platform health', icon: Activity },
+  { to: '/super/settings', label: 'Super Admin settings', icon: SettingsIcon },
 ];
 
 export function SuperShell({ children }: { children: ReactNode }) {
@@ -156,9 +157,21 @@ function orgStatus(o: any): { label: string; cls: string } {
 }
 
 export function SuperOrganisations() {
+  const { manageOrganisation } = useAuth();
+  const navigate = useNavigate();
   const [q, setQ] = useState(''); const [type, setType] = useState(''); const [status, setStatus] = useState('');
   const [selected, setSelected] = useState<any>(null);
   const [reason, setReason] = useState(''); const [busy, setBusy] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState('');
+  const manage = async (id: string, name: string) => {
+    setBusy(true);
+    try {
+      await manageOrganisation(id);
+      toast.success(`Managing ${name} with full Super Admin access.`);
+      navigate('/app');
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not enter organisation'); }
+    finally { setBusy(false); }
+  };
   const { data, error, loading, reload } = useAsync(
     () => api.superOrganisations({ q: q || undefined, type: type || undefined, status: status || undefined }),
     [q, type, status]);
@@ -166,7 +179,7 @@ export function SuperOrganisations() {
     try { setSelected(await api.superOrganisation(id)); setReason(''); }
     catch (e) { toast.error(e instanceof Error ? e.message : 'Could not load organisation'); }
   };
-  const act = async (action: 'suspend' | 'activate' | 'verify' | 'resend-verification') => {
+  const act = async (action: 'suspend' | 'activate' | 'verify' | 'unverify' | 'resend-verification') => {
     if (!selected) return;
     setBusy(true);
     try {
@@ -182,7 +195,7 @@ export function SuperOrganisations() {
   const org = selected?.organisation;
   return (
     <div>
-      <PageHead title="Organisations" sub="Institutions and companies on Attendix. Suspend, activate, verify or resend verification — every action is audit-logged." />
+      <PageHead title="Organisations" sub="Institutions and companies on Attendix. Manage opens the full organisation dashboard with Super Admin edit access. Every action is audit-logged." />
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
         <input className={inputCls} placeholder="Search name, profile code, email…" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className={inputCls} value={type} onChange={(e) => setType(e.target.value)} aria-label="Organisation type">
@@ -216,7 +229,10 @@ export function SuperOrganisations() {
                     <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-black ${st.cls}`}>{st.label}</span></td>
                     <td className="px-4 py-3 text-ink-secondary">{String(o.created_at).slice(0, 10)}</td>
                     <td className="px-4 py-3 text-right">
-                      <button className={btnSecondary} onClick={() => void openDetail(o.id)}>View</button>
+                      <span className="flex justify-end gap-1.5">
+                        <button className={btnSecondary} onClick={() => void openDetail(o.id)}>View</button>
+                        <button className={btnPrimary} disabled={busy} onClick={() => void manage(o.id, o.name)}>Manage organisation</button>
+                      </span>
                     </td>
                   </tr>
                 );
@@ -258,16 +274,47 @@ export function SuperOrganisations() {
                   placeholder="e.g. Verified institution email by phone with the registrar" />
               </Field>
               <div className="flex flex-wrap gap-2">
+                <button className={btnPrimary} disabled={busy} onClick={() => void manage(org.id, org.name)}>
+                  Manage organisation (full dashboard)
+                </button>
                 {org.suspended
                   ? <button className={btnPrimary} disabled={busy} onClick={() => void act('activate')}>Activate organisation</button>
                   : <button className="inline-flex items-center justify-center gap-2 rounded-md border border-absent bg-absent-bg px-5 py-3 text-sm font-bold text-absent-text disabled:opacity-50"
                       disabled={busy} onClick={() => void act('suspend')}>Suspend organisation</button>}
-                {org.email_verified === 0 && (
+                {org.email_verified === 0 ? (
                   <>
                     <button className={btnPrimary} disabled={busy} onClick={() => void act('verify')}>Manually verify</button>
                     <button className={btnSecondary} disabled={busy} onClick={() => void act('resend-verification')}>Resend verification email</button>
                   </>
+                ) : (
+                  <button className={btnSecondary} disabled={busy} onClick={() => void act('unverify')}>Remove verification</button>
                 )}
+              </div>
+              <div className="rounded-md border border-absent bg-absent-bg p-4">
+                <p className="text-sm font-black text-absent-text">Delete organisation permanently</p>
+                <p className="mt-1 text-sm text-absent-text">
+                  Deletes {org.name} with all its users, members, courses, sessions and attendance.
+                  This cannot be undone. The deletion itself stays in the platform audit log.
+                  Type the organisation name exactly to confirm.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <input className={`${inputCls} max-w-sm`} value={deleteConfirm}
+                    onChange={(e) => setDeleteConfirm(e.target.value)} placeholder={org.name}
+                    aria-label="Type organisation name to confirm deletion" />
+                  <button className={btnDanger} disabled={busy || deleteConfirm.trim() !== org.name}
+                    onClick={async () => {
+                      if (!confirm(`Permanently delete ${org.name} and all its data?`)) return;
+                      setBusy(true);
+                      try {
+                        await api.superDeleteOrganisation(org.id, deleteConfirm.trim());
+                        toast.success(`${org.name} deleted.`);
+                        setSelected(null); setDeleteConfirm(''); reload();
+                      } catch (e) { toast.error(e instanceof Error ? e.message : 'Delete failed'); }
+                      finally { setBusy(false); }
+                    }}>
+                    <Trash2 className="h-4 w-4" /> Delete organisation
+                  </button>
+                </div>
               </div>
             </div>
             <h3 className="mt-6 text-sm font-black uppercase tracking-wide text-ink-secondary">Recent activity</h3>
@@ -289,30 +336,95 @@ export function SuperOrganisations() {
 
 export function SuperUsers() {
   const [q, setQ] = useState('');
-  const { data, error, loading } = useAsync(() => api.superUsers(q || undefined), [q]);
+  const [editing, setEditing] = useState<any>(null);
+  const [resetResult, setResetResult] = useState<any>(null);
+  const { data, error, loading, reload } = useAsync(() => api.superUsers(q || undefined), [q]);
   return (
     <div>
-      <PageHead title="Users" sub="Staff accounts across every organisation." />
+      <PageHead title="Users" sub="Staff accounts across every organisation. Edit, reset password or delete — every action is audit-logged." />
       <input className={`${inputCls} mb-4 max-w-md`} placeholder="Search name, email, role, organisation…"
         value={q} onChange={(e) => setQ(e.target.value)} />
       <ErrorBox error={error} />
+      {resetResult && (
+        <div className="mb-4 rounded-md border border-brand bg-brand-soft px-4 py-3 text-sm" role="status">
+          <p className="font-bold text-ink">Temporary password for {resetResult.user.name} ({resetResult.user.email})</p>
+          <p className="mt-1 flex flex-wrap items-center gap-2">
+            <code className="rounded bg-surface px-2 py-1 font-mono font-bold text-ink">{resetResult.temporaryPassword}</code>
+            <button type="button" className={btnSecondary}
+              onClick={() => { void navigator.clipboard?.writeText(resetResult.temporaryPassword); toast.success('Temporary password copied'); }}>Copy</button>
+            <button type="button" className={btnSecondary} onClick={() => setResetResult(null)}>Hide</button>
+          </p>
+          <p className="mt-1 text-ink-secondary">
+            Shown once — share it securely. {resetResult.mustChangePassword
+              ? 'They must choose a new password at next sign-in.'
+              : 'Ask them to change it in Settings after signing in.'}
+            {resetResult.delivery === 'sent' ? ' Also emailed to them.'
+              : resetResult.delivery !== 'not_requested' ? ` Email not delivered (${resetResult.delivery}).` : ''}
+          </p>
+        </div>
+      )}
       {loading ? <Loading /> : !data?.users.length ? <Empty text="No users match." /> : (
         <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-          <table className="w-full min-w-[680px] text-left text-sm">
+          <table className="w-full min-w-[820px] text-left text-sm">
             <thead><tr className="border-b border-line text-xs uppercase tracking-wide text-ink-secondary">
               <th className="px-4 py-3">Name</th><th className="px-4 py-3">Email</th>
               <th className="px-4 py-3">Role</th><th className="px-4 py-3">Organisation</th>
-              <th className="px-4 py-3">Created</th>
+              <th className="px-4 py-3">Created</th><th className="px-4 py-3" />
             </tr></thead>
             <tbody>
               {data.users.map((u: any) => (
-                <tr key={u.id} className="border-b border-line last:border-0">
-                  <td className="px-4 py-3 font-bold text-ink">{u.name}</td>
-                  <td className="px-4 py-3">{u.email}</td>
-                  <td className="px-4 py-3 capitalize">{u.role}</td>
-                  <td className="px-4 py-3">{u.organisation_name} <span className="text-ink-secondary">({u.organisation_type})</span></td>
-                  <td className="px-4 py-3 text-ink-secondary">{String(u.created_at).slice(0, 10)}</td>
-                </tr>
+                <Fragment key={u.id}>
+                  <tr className="border-b border-line last:border-0">
+                    <td className="px-4 py-3 font-bold text-ink">{u.name}</td>
+                    <td className="px-4 py-3">{u.email}</td>
+                    <td className="px-4 py-3 capitalize">{u.role}</td>
+                    <td className="px-4 py-3">{u.organisation_name} <span className="text-ink-secondary">({u.organisation_type})</span></td>
+                    <td className="px-4 py-3 text-ink-secondary">{String(u.created_at).slice(0, 10)}</td>
+                    <td className="px-4 py-3">
+                      <span className="flex justify-end gap-1.5">
+                        <button className={btnSecondary} onClick={() => setEditing(editing?.id === u.id ? null : { ...u })}>
+                          <Pencil className="h-4 w-4" /> Edit</button>
+                        <button className={btnSecondary} onClick={async () => {
+                          if (!confirm(`Reset password for ${u.name} (${u.organisation_name})? Their current password stops working immediately.`)) return;
+                          const sendEmail = confirm('Email the temporary password to them as well? OK = email it, Cancel = show it here only.');
+                          try { setResetResult(await api.superResetUserPassword(u.id, sendEmail)); toast.success('Password reset'); }
+                          catch (e) { toast.error(e instanceof Error ? e.message : 'Reset failed'); }
+                        }}>Reset password</button>
+                        <button className={btnDanger} onClick={async () => {
+                          if (!confirm(`Delete staff account ${u.name} (${u.email}) from ${u.organisation_name}?`)) return;
+                          try { await api.superDeleteUser(u.id); toast.success('Staff account deleted'); reload(); }
+                          catch (e) { toast.error(e instanceof Error ? e.message : 'Delete failed'); }
+                        }}><Trash2 className="h-4 w-4" /></button>
+                      </span>
+                    </td>
+                  </tr>
+                  {editing?.id === u.id && (
+                    <tr key={`${u.id}-edit`} className="border-b border-line bg-canvas">
+                      <td colSpan={6} className="px-4 py-3">
+                        <form className="grid gap-3 sm:grid-cols-3" onSubmit={async (e) => {
+                          e.preventDefault();
+                          try {
+                            await api.superUpdateUser(u.id, { name: editing.name, email: editing.email, role: editing.role });
+                            setEditing(null); reload(); toast.success('Staff account updated');
+                          } catch (err) { toast.error(err instanceof Error ? err.message : 'Update failed'); }
+                        }}>
+                          <Field label="Full name"><input required className={inputCls} value={editing.name}
+                            onChange={(e) => setEditing({ ...editing, name: e.target.value })} /></Field>
+                          <Field label="Email"><input required type="email" className={inputCls} value={editing.email}
+                            onChange={(e) => setEditing({ ...editing, email: e.target.value })} /></Field>
+                          <Field label="Role"><select className={inputCls} value={editing.role}
+                            onChange={(e) => setEditing({ ...editing, role: e.target.value })}>
+                            <option value="admin">Admin</option><option value="lecturer">Lecturer</option><option value="manager">Manager</option>
+                          </select></Field>
+                          <div className="flex gap-2 sm:col-span-3">
+                            <button className={btnPrimary}>Save staff account</button>
+                            <button type="button" className={btnSecondary} onClick={() => setEditing(null)}>Cancel</button>
+                          </div>
+                        </form>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               ))}
             </tbody>
           </table>
@@ -393,6 +505,52 @@ export function SuperHealth() {
                 <span className="font-semibold">{table}</span><span>{n as number}</span>
               </li>
             ))}
+          </ul>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+export function SuperSettings() {
+  const { user } = useAuth();
+  const [pw, setPw] = useState({ current: '', next: '', confirm: '' });
+  const [busy, setBusy] = useState(false);
+  const changePw = async (e: FormEvent) => {
+    e.preventDefault();
+    if (pw.next !== pw.confirm) { toast.error('New password and confirmation do not match'); return; }
+    setBusy(true);
+    try {
+      await api.changePassword(pw.current, pw.next);
+      setPw({ current: '', next: '', confirm: '' });
+      toast.success('Super Admin password changed. Use the new password at next sign-in.');
+    } catch (err) { toast.error(err instanceof Error ? err.message : 'Password change failed'); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div>
+      <PageHead title="Super Admin settings" sub="Your platform account. Organisation settings are edited inside Manage organisation mode." />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card title="Your account">
+          <dl className="space-y-2 text-sm">
+            <div className="flex justify-between gap-3 border-b border-line pb-2"><dt className="text-ink-secondary">Name</dt><dd className="font-bold">{user?.name}</dd></div>
+            <div className="flex justify-between gap-3 border-b border-line pb-2"><dt className="text-ink-secondary">Email</dt><dd className="font-bold">{user?.email}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-ink-secondary">Role</dt><dd className="font-bold">Super Admin</dd></div>
+          </dl>
+          <form onSubmit={changePw} className="mt-5 space-y-3 border-t border-line pt-4">
+            <p className="text-sm font-black">Change Super Admin password</p>
+            <Field label="Current password"><input required type="password" className={inputCls} value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /></Field>
+            <Field label="New password (8+ characters)"><input required type="password" minLength={8} className={inputCls} value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></Field>
+            <Field label="Confirm new password"><input required type="password" minLength={8} className={inputCls} value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} /></Field>
+            <button className={btnPrimary} disabled={busy}>{busy ? 'Saving…' : 'Change password'}</button>
+          </form>
+        </Card>
+        <Card title="Full management access">
+          <ul className="list-disc space-y-1.5 pl-5 text-sm text-ink-secondary">
+            <li><strong className="text-ink">Manage organisation</strong> opens any institution/company dashboard with full edit access: courses, members, sessions, attendance, reports, insights, analysis, departments/units, staff and settings.</li>
+            <li>Reset any staff password from Users, or inside an organisation under Departments &amp; staff.</li>
+            <li>Suspend, activate, verify, remove verification, or delete an organisation from Organisations.</li>
+            <li>Every Super Admin action is recorded in the platform audit log.</li>
           </ul>
         </Card>
       </div>
