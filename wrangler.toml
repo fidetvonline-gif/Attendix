@@ -10,7 +10,7 @@ pages_build_output_dir = "dist"
 [[d1_databases]]
 binding = "DB"
 database_name = "attendix"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "d71915d5-fb77-4838-a266-06b044cb6eed"
 migrations_dir = "migrations"
 
 # Secrets are set with `wrangler pages secret put`, never committed:
