@@ -219,3 +219,15 @@ manual code+title together; `courseDisplayLabel` renders code+title
 together across courses, sessions, history, reports, register and student
 pages. Departments page lists the breakdown with programme counts and
 one-click add. Company interface unchanged.
+
+## Staff sidebar layout (2026-12-29)
+Signed-in `/app/*` pages render in `StaffShell` (src/App.tsx): left
+vertical sidebar on desktop (w-72, collapsible to w-20 icons, sticky
+full-height, 1px border, no heavy shadow), logo + organisation name/type/
+invite code at top, `staffNav` items vertical with icons (active =
+brand-soft background + brand text, Flag review vs History distinguished
+by query), account name/role/email, View public site and Logout at the
+bottom. Mobile: sticky top bar with organisation name and hamburger
+opening a left drawer (overlay, Escape/close, closes on navigation).
+Public home/header remains the top horizontal menu (Register, Check-in,
+Digital ID, Methodology, Help; Staff sign in + Set up your organisation).

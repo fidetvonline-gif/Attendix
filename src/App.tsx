@@ -1,7 +1,7 @@
 import { BrowserRouter as Router, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Toaster } from 'sonner';
-import { Fingerprint, LogOut, Menu, X } from 'lucide-react';
-import { Component, Suspense, lazy, useState, type ReactNode } from 'react';
+import { ChevronLeft, ChevronRight, ExternalLink, Fingerprint, LogOut, Menu, X } from 'lucide-react';
+import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { Loading } from '@/components/common';
 import { CheckIn, Help, Home, Login, MemberId, Register, Setup } from './pages/Public';
@@ -38,7 +38,7 @@ const PUBLIC_NAV = [
 
 function Header() {
   const { user, organisation, logout } = useAuth();
-  const navigate = useNavigate(); const location = useLocation();
+  const navigate = useNavigate();
   const institution = organisation?.type === 'institution';
   const [menuOpen, setMenuOpen] = useState(false);
   const publicLinkCls = ({ isActive }: { isActive: boolean }) =>
@@ -93,28 +93,161 @@ function Header() {
           </div>
         </nav>
       )}
-      {user && location.pathname.startsWith('/app') && (
-        <nav className="border-t border-line">
-          <div className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 py-2">
-            {staffNav(institution).map((item) => {
-              const flaggedView = location.pathname === '/app/history'
-                && new URLSearchParams(location.search).get('status') === 'flagged';
-              const active = item.label === 'Flag review' ? flaggedView
-                : item.to === '/app/history' ? location.pathname === '/app/history' && !flaggedView
-                : item.end ? location.pathname === item.to
-                : location.pathname.startsWith(item.to);
-              return (
-              <NavLink key={item.label} to={item.to} end={item.end}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-bold ${active ? 'bg-brand text-brand-text' : 'text-ink-secondary hover:bg-brand-soft hover:text-brand-hover'}`}>
-                <item.icon className="h-4 w-4" />{item.label}
-              </NavLink>);
-            })}
-          </div>
-        </nav>
-      )}
     </header>
   );
 }
+
+/**
+ * Normal dashboard layout for staff: vertical sidebar on desktop
+ * (collapsible to icons), hamburger drawer on mobile. Public pages keep
+ * the top horizontal Header above.
+ */
+function StaffShell({ children }: { children: ReactNode }) {
+  const { user, organisation, logout } = useAuth();
+  const navigate = useNavigate(); const location = useLocation();
+  const institution = organisation?.type === 'institution';
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return localStorage.getItem('attendix-sidebar-collapsed') === '1'; } catch { return false; }
+  });
+  useEffect(() => { setDrawerOpen(false); }, [location.pathname, location.search]);
+  useEffect(() => {
+    try { localStorage.setItem('attendix-sidebar-collapsed', collapsed ? '1' : '0'); } catch { /* private mode */ }
+  }, [collapsed]);
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawerOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [drawerOpen]);
+
+  const isActive = (item: ReturnType<typeof staffNav>[number]) => {
+    const flaggedView = location.pathname === '/app/history'
+      && new URLSearchParams(location.search).get('status') === 'flagged';
+    if (item.label === 'Flag review') return flaggedView;
+    if (item.to === '/app/history') return location.pathname === '/app/history' && !flaggedView;
+    return item.end ? location.pathname === item.to : location.pathname.startsWith(item.to);
+  };
+  const doLogout = async () => { await logout(); navigate('/'); };
+
+  const sidebarBody = (compact: boolean) => (
+    <>
+      <div className={`border-b border-line ${compact ? 'px-3 py-4' : 'px-5 py-5'}`}>
+        <Link to="/app" className={`flex items-center gap-2.5 ${compact ? 'justify-center' : ''}`} aria-label="Attendix dashboard">
+          <span className="shrink-0 rounded-md bg-brand p-2 text-brand-text"><Fingerprint className="h-6 w-6" /></span>
+          {!compact && (
+            <span className="min-w-0 leading-none">
+              <span className="block text-xl font-black italic tracking-tight">ATTENDIX</span>
+              <span className="text-[9px] font-black uppercase tracking-[0.2em] text-ink-secondary">Biometric attendance</span>
+            </span>
+          )}
+        </Link>
+        {!compact && (
+          <div className="mt-4 rounded-md border border-line bg-canvas px-3 py-2.5">
+            <p className="truncate text-sm font-bold text-ink">{organisation?.name ?? 'Organisation'}</p>
+            <p className="text-xs font-semibold text-ink-secondary">
+              {institution ? 'Institution' : 'Company / parastatal'}
+              {organisation?.invite_code ? ` · Code ${organisation.invite_code}` : ''}
+            </p>
+          </div>
+        )}
+      </div>
+
+      <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Staff dashboard menu">
+        {!compact && <p className="px-3 pb-2 text-[11px] font-black uppercase tracking-widest text-ink-secondary">Menu</p>}
+        <ul className="space-y-1">
+          {staffNav(institution).map((item) => {
+            const active = isActive(item);
+            return (
+              <li key={item.label}>
+                <NavLink to={item.to} end={item.end} title={compact ? item.label : undefined}
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-semibold ${compact ? 'justify-center' : ''} ${active ? 'bg-brand-soft text-brand' : 'text-ink-secondary hover:bg-canvas hover:text-ink'}`}>
+                  <item.icon className={`h-5 w-5 shrink-0 ${active ? 'text-brand' : ''}`} />
+                  {!compact && <span className="truncate">{item.label}</span>}
+                </NavLink>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      <div className="border-t border-line p-4">
+        {!compact && user && (
+          <div className="mb-3 min-w-0 px-1">
+            <p className="truncate text-sm font-bold text-ink">{user.name}</p>
+            <p className="truncate text-xs text-ink-secondary">
+              <span className="capitalize">{user.role}</span>{user.email ? ` · ${user.email}` : ''}
+            </p>
+          </div>
+        )}
+        <Link to="/" title={compact ? 'View public site' : undefined}
+          className={`mb-1 flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-semibold text-ink-secondary hover:bg-canvas hover:text-ink ${compact ? 'justify-center' : ''}`}>
+          <ExternalLink className="h-5 w-5 shrink-0" />
+          {!compact && 'View public site'}
+        </Link>
+        <button type="button" onClick={() => void doLogout()} title={compact ? 'Logout' : undefined}
+          className={`flex w-full items-center gap-3 rounded-md border border-line bg-surface px-3 py-2.5 text-sm font-bold text-ink hover:bg-brand-soft ${compact ? 'justify-center' : ''}`}>
+          <LogOut className="h-5 w-5 shrink-0" />
+          {!compact && 'Logout'}
+        </button>
+      </div>
+    </>
+  );
+
+  return (
+    <div className="flex min-h-screen bg-canvas font-sans text-ink">
+      {/* Desktop: vertical sidebar */}
+      <aside className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r border-line bg-surface transition-[width] lg:flex ${collapsed ? 'w-20' : 'w-72'}`}
+        aria-label="Staff sidebar">
+        {sidebarBody(collapsed)}
+        <button type="button" onClick={() => setCollapsed((v) => !v)}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed}
+          className="flex items-center justify-center gap-2 border-t border-line px-3 py-3 text-xs font-bold text-ink-secondary hover:bg-canvas hover:text-ink">
+          {collapsed ? <ChevronRight className="h-4 w-4" /> : <><ChevronLeft className="h-4 w-4" /> Collapse</>}
+        </button>
+      </aside>
+
+      {/* Mobile: top bar + drawer */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="sticky top-0 z-40 flex h-16 items-center gap-3 border-b border-line bg-surface px-4 lg:hidden">
+          <button type="button" className="rounded-md border border-line bg-surface p-2" aria-label="Open dashboard menu"
+            aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)}>
+            <Menu className="h-5 w-5" />
+          </button>
+          <span className="rounded-md bg-brand p-1.5 text-brand-text"><Fingerprint className="h-5 w-5" /></span>
+          <span className="min-w-0 leading-tight">
+            <span className="block truncate text-sm font-black">{organisation?.name ?? 'Attendix'}</span>
+            <span className="block text-xs font-semibold text-ink-secondary">{institution ? 'Institution dashboard' : 'Company dashboard'}</span>
+          </span>
+        </div>
+        {drawerOpen && (
+          <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Dashboard menu">
+            <button type="button" aria-label="Close dashboard menu" className="absolute inset-0 h-full w-full bg-ink/40"
+              onClick={() => setDrawerOpen(false)} />
+            <aside className="relative flex h-full w-72 max-w-[85vw] flex-col border-r border-line bg-surface">
+              <button type="button" aria-label="Close menu" onClick={() => setDrawerOpen(false)}
+                className="absolute right-3 top-3 rounded-md border border-line bg-surface p-1.5 text-ink-secondary">
+                <X className="h-4 w-4" />
+              </button>
+              {sidebarBody(false)}
+            </aside>
+          </div>
+        )}
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-16 sm:px-6 lg:px-8 lg:py-8">
+          {children}
+        </main>
+        <footer className="border-t border-line bg-surface py-6">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 text-sm text-ink-secondary sm:px-6 lg:px-8">
+            <p><strong className="text-ink">Attendix</strong> · Passkey + 300-metre geofence + rotating codes + Artificial Intelligence insights</p>
+            <p>© {new Date().getFullYear()} FideTV Media Studio · Engineered in Nigeria</p>
+          </div>
+        </footer>
+      </div>
+    </div>
+  );
+}
+
 
 function StaffGuard({ children, type }: { children: ReactNode; type?: 'institution' | 'company' }) {
   const { user, organisation, loading } = useAuth();
@@ -130,10 +263,10 @@ function LegacySession() {
 }
 
 function AppContent() {
-  return (
-    <div className="flex min-h-screen flex-col overflow-x-hidden bg-canvas font-sans text-ink">
-      <Header />
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 pb-16">
+  const { user } = useAuth();
+  const location = useLocation();
+  const staffRoute = location.pathname === '/app' || location.pathname.startsWith('/app/');
+  const routes = (
         <ErrorBoundary><Routes>
           <Route path="/" element={<Home />} />
           <Route path="/setup" element={<Setup />} />
@@ -174,6 +307,17 @@ function AppContent() {
           <Route path="/admin/dashboard" element={<Navigate to="/app" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes></ErrorBoundary>
+  );
+  // Signed-in staff pages use the vertical sidebar dashboard layout;
+  // public pages keep the top horizontal header.
+  if (staffRoute && user) {
+    return <><StaffShell>{routes}</StaffShell><Toaster position="top-center" richColors /></>;
+  }
+  return (
+    <div className="flex min-h-screen flex-col overflow-x-hidden bg-canvas font-sans text-ink">
+      <Header />
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 pb-16">
+        {routes}
       </main>
       <footer className="relative border-t border-line bg-surface py-8">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 text-sm text-ink-secondary">

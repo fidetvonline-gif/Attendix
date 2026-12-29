@@ -225,3 +225,9 @@ release over the existing subdomain.
   together manually; courses display as "CODE — Title" everywhere.
   Departments page shows the breakdown with programme counts and one-click
   Add department. Company units/teams unchanged.
+- Staff dashboard layout: normal vertical sidebar (desktop, collapsible to
+  icons; logo + organisation at top, vertical icon menu with brand-soft
+  active state, account + View public site + Logout at bottom) for both
+  institution and company interfaces; mobile gets a top bar with hamburger
+  drawer. Public pages keep the top horizontal header/menu. All staff pages
+  render inside the sidebar layout with aligned content column.
