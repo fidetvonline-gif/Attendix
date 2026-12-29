@@ -1,8 +1,10 @@
-// Attendix Cloudflare API client (Phase 1 wiring).
-// The legacy screens still read through the previous data layer; new and
-// migrated screens should use this client so all rules run server-side.
-const BASE = '/api';
+import type { AttendanceRecord, Course, DashboardStats, Department, Insight, Member, Organisation, SessionRecord, StaffUser, Team } from './types';
 
+const BASE = '/api';
+export class ApiError extends Error {
+  status: number; data: any;
+  constructor(message: string, status: number, data: any) { super(message); this.status = status; this.data = data; }
+}
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     credentials: 'include',
@@ -10,28 +12,68 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     ...init,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((data as { error?: string }).error ?? `Request failed (${res.status})`);
+  if (!res.ok) throw new ApiError((data as any).error ?? (data as any).reasons?.join(' ') ?? `Request failed (${res.status})`, res.status, data);
   return data as T;
 }
+const post = <T>(path: string, body?: unknown) => request<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) });
+const patch = <T>(path: string, body: unknown) => request<T>(path, { method: 'PATCH', body: JSON.stringify(body) });
+const del = <T>(path: string) => request<T>(path, { method: 'DELETE' });
+const qs = (params: Record<string, string | undefined>) => {
+  const p = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => { if (v) p.set(k, v); });
+  const s = p.toString(); return s ? `?${s}` : '';
+};
 
 export const api = {
   health: () => request<{ ok: boolean }>('/health'),
-  createOrganisation: (body: unknown) =>
-    request('/organisations', { method: 'POST', body: JSON.stringify(body) }),
-  login: (email: string, password: string, organisationId?: string) =>
-    request('/auth/login', { method: 'POST', body: JSON.stringify({ email, password, organisationId }) }),
-  logout: () => request('/auth/logout', { method: 'POST' }),
-  me: () => request('/auth/me'),
-  courses: () => request('/courses'),
-  teams: () => request('/teams'),
-  members: () => request('/members'),
-  startSession: (body: unknown) =>
-    request('/sessions', { method: 'POST', body: JSON.stringify(body) }),
-  sessionCode: (sessionId: string) => request(`/sessions/${sessionId}/code`),
-  checkIn: (body: unknown) =>
-    request('/check-in', { method: 'POST', body: JSON.stringify(body) }),
-  clock: (body: unknown) =>
-    request('/clock', { method: 'POST', body: JSON.stringify(body) }),
-  insights: () => request('/insights'),
-  attendanceReportCsvUrl: '/api/reports/attendance?format=csv',
+  createOrganisation: (body: unknown) => post<{ organisation: Organisation; user: StaffUser }>('/organisations', body),
+  login: (email: string, password: string, organisationId?: string) => post<{ user: StaffUser; organisation: Organisation }>('/auth/login', { email, password, organisationId }),
+  logout: () => post<{ ok: boolean }>('/auth/logout'),
+  me: () => request<{ user: StaffUser; organisation: Organisation }>('/auth/me'),
+  dashboard: () => request<{ stats: DashboardStats; recent: AttendanceRecord[] }>('/dashboard'),
+  departments: () => request<{ departments: Department[] }>('/departments'),
+  createDepartment: (body: unknown) => post<{ id: string }>('/departments', body),
+  deleteDepartment: (id: string) => del(`/departments/${id}`),
+  courses: () => request<{ courses: Course[] }>('/courses'),
+  createCourse: (body: unknown) => post<{ id: string }>('/courses', body),
+  updateCourse: (id: string, body: unknown) => patch(`/courses/${id}`, body),
+  deleteCourse: (id: string) => del(`/courses/${id}`),
+  teams: () => request<{ teams: Team[] }>('/teams'),
+  createTeam: (body: unknown) => post<{ id: string }>('/teams', body),
+  updateTeam: (id: string, body: unknown) => patch(`/teams/${id}`, body),
+  deleteTeam: (id: string) => del(`/teams/${id}`),
+  members: () => request<{ members: Member[] }>('/members'),
+  createMember: (body: unknown) => post<{ id: string }>('/members', body),
+  updateMember: (id: string, body: unknown) => patch(`/members/${id}`, body),
+  deleteMember: (id: string) => del(`/members/${id}`),
+  enrollments: () => request<{ enrollments: { member_id: string; course_id: string; course_name: string }[] }>('/enrollments'),
+  teamMembers: () => request<{ teamMembers: { member_id: string; team_id: string; team_name: string }[] }>('/team-members'),
+  users: () => request<{ users: StaffUser[] }>('/users'),
+  createUser: (body: unknown) => post<{ id: string }>('/users', body),
+  deleteUser: (id: string) => del(`/users/${id}`),
+  sessions: () => request<{ sessions: SessionRecord[] }>('/sessions'),
+  session: (id: string) => request<{ session: SessionRecord; enrolled: Member[]; attendance: AttendanceRecord[] }>(`/sessions/${id}`),
+  startSession: (body: unknown) => post<{ id: string; code: string; radiusM: number }>('/sessions', body),
+  sessionCode: (id: string) => request<{ code: string; rotatesInSeconds: number }>(`/sessions/${id}/code`),
+  endSession: (id: string) => post(`/sessions/${id}/end`),
+  checkIn: (body: unknown) => post<any>('/check-in', body),
+  clock: (body: unknown) => post<any>('/clock', body),
+  manualAttendance: (body: unknown) => post<any>('/attendance/manual', body),
+  reviewAttendance: (id: string, decision: 'accept' | 'reject', note?: string) => post(`/attendance/${id}/review`, { decision, note }),
+  attendance: (params: Record<string, string | undefined> = {}) => request<{ attendance: AttendanceRecord[] }>(`/attendance${qs(params)}`),
+  insights: () => request<{ insights: Insight[]; modelGenerated: boolean; note: string }>('/insights'),
+  dismissInsight: (id: string, note?: string) => post(`/insights/${id}/dismiss`, { note }),
+  audit: () => request<{ audit: any[] }>('/audit'),
+  monthly: (month: string) => request<{ month: string; summary: any[] }>(`/reports/monthly?month=${encodeURIComponent(month)}`),
+  courseAttendance: () => request<{ courseAttendance: any[] }>('/reports/course-attendance'),
+  attendanceCsvUrl: '/api/reports/attendance?format=csv',
+  monthlyCsvUrl: (month: string) => `/api/reports/monthly?month=${encodeURIComponent(month)}&format=csv`,
+  publicOrganisation: (code: string) => request<{ organisation: Organisation }>(`/public/organisations/${encodeURIComponent(code)}`),
+  publicCourses: (code: string) => request<{ organisation: Organisation; courses: Course[] }>(`/public/organisations/${encodeURIComponent(code)}/courses`),
+  publicTeams: (code: string) => request<{ organisation: Organisation; teams: Team[] }>(`/public/organisations/${encodeURIComponent(code)}/teams`),
+  publicRegister: (code: string, body: unknown) => post<{ member: Member; organisation: Organisation; alreadyRegistered?: boolean }>(`/public/organisations/${encodeURIComponent(code)}/register`, body),
+  publicMember: (code: string, externalId: string) => request<{ organisation: Organisation; member: Member; enrollments: Course[]; teams: Team[]; attendance: AttendanceRecord[] }>(`/public/organisations/${encodeURIComponent(code)}/member?externalId=${encodeURIComponent(externalId)}`),
+  webauthnRegisterOptions: (memberId: string) => post<any>('/webauthn/register/options', { memberId }),
+  webauthnRegisterVerify: (memberId: string, response: unknown) => post<any>('/webauthn/register/verify', { memberId, response }),
+  webauthnAuthOptions: (memberId: string) => post<any>('/webauthn/auth/options', { memberId }),
 };

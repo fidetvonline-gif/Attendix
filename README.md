@@ -9,10 +9,45 @@ human review. Insights never claim proof and never punish automatically;
 the lecturer or manager decides.
 
 One product, two interfaces: the organisation type chosen at setup
-(`institution` or `company`) selects the flow — departments, course
-registration and course sessions for institutions; units, teams/shifts and
-clock-in/clock-out for companies and parastatals. The verification core
-(passkey + geofence + rotating code + device signal + audit log) is shared.
+(`institution` or `company`) selects the flow, terminology, navigation and
+reports — departments, course registration and course sessions for
+institutions; units, teams/shifts and clock-in/clock-out for companies and
+parastatals. The verification core (passkey + geofence + rotating code +
+device signal + audit log) is shared.
+
+## Interfaces (Phase 2, v2.0.0-beta.2)
+
+Public/member screens (no staff account needed, organisation invite code):
+
+- Home with institution and company entry points
+- Organisation setup with type selection; staff sign-in with role-based,
+  organisation-type-aware routing and guards
+- Student/staff self-registration (matric/staff ID, department/unit,
+  programme/level, course enrollment or team assignment), passkey enrolment,
+  registration PDF download
+- Student check-in: camera QR scan or session ID + rotating 6-digit code,
+  passkey assertion, live geolocation, verified/flagged/blocked result with
+  distance, risk score and reasons
+- Staff clock-in/out against assigned team/shift with late marking
+- Digital ID card with personal QR and own attendance history
+- Help and honest methodology pages
+
+Institution staff screens: dashboard, departments & staff accounts, courses
+CRUD, students with course-enrollment management, session start from lecturer
+location, live session board (4-second polling) with rotating QR/code, flag
+review (accept/reject with note), manual/personal-QR sign-in with required
+reason, absent list, attendance history with filters + CSV, course
+attendance percentages, Artificial Intelligence insights, audit log.
+
+Company/parastatal staff screens: dashboard, units & staff accounts,
+teams/shifts CRUD with workplace location, employees with team assignment,
+live present/late/absent board (4-second polling), flagged clock-event
+review, attendance history + CSV, monthly payroll-ready summary + CSV,
+insights, audit log.
+
+Legacy routes (`/student/*`, `/lecturer/*`, `/admin/dashboard`) redirect to
+the new screens. The legacy Supabase client layer and screens were removed;
+every screen now reads/writes through `/api`.
 
 ## Stack (v2, Cloudflare)
 
@@ -20,14 +55,16 @@ clock-in/clock-out for companies and parastatals. The verification core
   (SPA fallback via `public/_redirects`)
 - API: Cloudflare Workers via Pages Functions (`functions/api/[[path]].js`
   -> `worker/api.js`), all attendance rules enforced server-side
-- Database: Cloudflare D1 (`migrations/0001_init.sql`)
-- Auth: PBKDF2-hashed passwords + signed session cookie for
+- Database: Cloudflare D1 (`migrations/0001_init.sql`,
+  `migrations/0002_invite_code.sql`)
+- Auth: PBKDF2-hashed passwords + signed HttpOnly session cookie for
   admin/lecturer/manager; WebAuthn passkeys for members
   (`worker/lib/webauthn.js`, ES256/RS256 assertion verification)
 - Insights: deterministic anomaly detection (`worker/lib/core.js`) with an
   optional Gemini narrative layer when `GEMINI_API_KEY` is set on the
-  server. Without a key, insights still work and are labelled
-  `modelGenerated: false`.
+  server. Without a key, insights still work and are labelled deterministic;
+  model-worded summaries are labelled as such. No API secrets in the
+  frontend bundle.
 
 ## Develop
 
@@ -37,7 +74,7 @@ cp .dev.vars.example .dev.vars   # set SESSION_SECRET
 npm run build
 npm run db:migrate:local
 npm run dev:cloudflare           # Pages + API + local D1
-npm test                         # unit + API integration tests
+npm test                         # unit + API integration tests (23)
 npm run lint                     # typecheck
 ```
 
@@ -62,18 +99,23 @@ node scripts/import-supabase.mjs <export-dir> <organisation-id> > import.sql
 npx wrangler d1 execute attendix --remote --file=import.sql
 ```
 
-IDs are preserved. Lecturer passwords never export — recreate lecturer
-accounts and reassign `courses.lecturer_id`. Passkey credential IDs carry
-over, but members may need to re-enrol if the domain (RP ID) changes.
+IDs are preserved. The generated `import.sql` can contain personal records —
+it is gitignored; never commit it. Lecturer passwords never export —
+recreate lecturer accounts and reassign `courses.lecturer_id`. Passkey
+credential IDs carry over, but members may need to re-enrol if the domain
+(RP ID) changes. Import conversion was verified against the real export
+(8 students, 8 classes, 12 sessions, 5 attendance, 18 enrollments; no
+foreign-key violations) without committing the data.
 
 ## Status
 
-Phase 1 (backend foundation) is built and tested: D1 schema, Workers API,
-two-interface data model, 300 m geofence, rotating codes, anomaly insights,
-WebAuthn registration/assertion verification, CSV reports, import script.
+Phase 1 (backend foundation) and Phase 2 (two-interface frontend wired to
+`/api`) are built, tested and committed locally on the upgrade branch.
+Nothing is pushed or deployed yet.
 
-Phase 2 pending: migrating the existing screens from the legacy data layer
-to `/api` (see `src/lib/api.ts`), the company-interface screens, organisation
-setup UI, live board polling, and the Cloudflare preview deploy. Until then
-the legacy screens still read through the previous backend and the new API
-runs alongside them.
+Honest pending items (Phase 3): create the remote D1 database and set
+secrets, deploy a Cloudflare preview, import the existing 51 rows into the
+preview/production organisation, recreate lecturer accounts, test passkey
+enrolment/check-in/clock-in on a real phone against the preview domain,
+Fidelis tests the preview, and only on his approval merge to main and
+release over the existing subdomain.

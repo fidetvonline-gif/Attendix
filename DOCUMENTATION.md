@@ -1,135 +1,104 @@
-# Attendix: Biometric Attendance & Intelligent Analytics System
+# Attendix: Artificial Intelligence-Assisted Biometric Attendance System
 
-## 1. Overview
-Attendix is a full-stack web application designed for modern educational institutions to manage attendance securely and intelligently. It leverages biometric authentication (WebAuthn) to eliminate proxy attendance and uses Gemini AI to provide predictive analytics on student success.
+Attendix verifies attendance with four signals together — who (WebAuthn
+passkey on the member's own phone), where (300-metre GPS geofence), when /
+which session (rotating 30-second code/QR), and how (hashed device signal
+and timing patterns scored server-side). One product serves two interfaces,
+selected by organisation type at setup.
 
----
+## 1. Institution interface
 
-## 2. Core Features
+Flow preserved from the original Attendix: student registers once (name,
+matric number, department, session year, semester, programme, level) and
+selects registered courses; one passkey enrolment covers all courses;
+registration PDF download; digital ID card with personal QR.
 
-### 🔐 Biometric Authentication
-- **Fingerprint/FaceID Enrollment:** Students register their hardware-bound credentials during the first-time setup.
-- **Secure Check-In:** Uses the WebAuthn API to verify identity locally on the device. No biometric data is ever stored on the server.
-- **Anti-Proxy:** Since credentials are bound to the physical device and biometric scan, students cannot "sign in" for their peers.
+- Lecturer/admin: departments, staff accounts (admin/lecturer), courses
+  CRUD with lecturer assignment, student management with course-enrollment
+  editing, attendance history with department/status/date/search filters
+  and CSV export, course attendance percentages (below 75% highlighted).
+- Sessions: lecturer starts from the venue (location anchors the 300 m
+  geofence), rotating QR + 6-digit code with countdown, live board polling
+  every 4 seconds (verified/flagged/blocked/manual/absent), flag review
+  accept/reject with note, manual/personal-QR sign-in requiring lecturer
+  confirmation and a reason (recorded manual/flagged, never silently
+  verified), end session, session report.
+- Student check-in: camera QR scan or session ID + code, passkey assertion,
+  geolocation; result shows decision, distance, risk score and reasons.
+  Only enrolled students can sign in; duplicate, expired-code and
+  outside-geofence attempts are blocked and kept as evidence.
 
-### 📊 Intelligent Analytics (AI-Powered)
-- **Predictive Success Modeling:** Analyzes attendance trends to predict the probability of student success.
-- **Risk Categorization:** Automatically flags students as High, Medium, or Low risk based on engagement.
-- **Actionable AI Advice:** Uses Gemini 3 Flash to generate specific intervention strategies for lecturers to help struggling students.
+## 2. Company / private-sector / government-parastatal interface
 
-### ⚡ Real-Time Monitoring
-- **Live Session Tracking:** Lecturers see check-ins as they happen via Supabase Realtime (PostgreSQL changes).
-- **Instant Feedback:** Students receive immediate confirmation upon successful biometric verification.
+- HR/admin: units/departments, staff accounts (admin/manager), teams/shifts
+  CRUD (shift start/end, grace minutes, workplace location, 300 m radius),
+  employee management with team assignment.
+- Employee: self-registration with staff ID and team, passkey enrolment,
+  digital ID, clock-in/out with passkey + workplace geofence; server marks
+  present/late against shift start + grace.
+- Manager: live present/late/absent board (4-second polling), flagged
+  clock-event review, attendance history + CSV, monthly payroll-ready
+  summary (present/late/flagged days, clock-outs, first-in/last-out) with
+  CSV export.
 
-### 📋 Management Tools
-- **Class Management:** Create, edit, and delete classes.
-- **Attendance History:** Advanced filtering (Department, Date Range) with one-click CSV export.
-- **Student ID Cards:** Digital ID cards with embedded QR codes and real-time attendance tracking.
-- **Multi-Course Enrollment:** Unified biometric registration allowing students to link their identity to all enrolled courses.
-- **Enrollment Documents:** Automatic PDF generation on registration for verifiable physical proof.
-- **Administrative Overrides:** Lecturers can manually adjust student course lists to correct enrollment errors.
+## 3. Verification and Artificial Intelligence insights
 
----
+Hard rules block: expired/invalid code, session not live, outside
+300 m + GPS-accuracy tolerance, not enrolled/assigned, duplicate sign-in.
+Soft signals add risk: same device for another member, passkey not
+verified, new device, weak GPS, burst pattern. Score 40+ is flagged for
+human review. Every attempt is stored with reasons and audit-logged;
+manual overrides require a reason.
 
-## 3. User Roles
+Deterministic anomaly detection flags same-device patterns across sessions,
+possible proxy pairs, geofence-edge drift, sudden behaviour change and time
+clustering. Each insight cites evidence records, uses possible/review
+wording, links to flagged records, and can be dismissed with an
+audit-logged note. An optional server-side Gemini key rewords summaries;
+the UI labels deterministic vs model-worded text. Insights never prove
+cheating and never punish automatically — the lecturer/manager decides.
 
-### 🎓 Students
-- Register biometric credentials once for multiple courses.
-- Check-in to active sessions for any enrolled course.
-- View and download digital Student ID cards.
-- Automated PDF enrollment certificate download.
+WebAuthn: registration parsing (COSE -> JWK) and ES256/RS256 assertion
+verification with challenge, origin, RP-ID hash and sign-counter checks.
+Attestation-statement verification beyond `none`/`packed` parsing is not
+performed; every assertion is verified cryptographically. Real-phone
+testing still needs the preview domain (Phase 3).
 
-### 👨‍🏫 Lecturers
-- Manage their own classes and start/stop live sessions.
-- Dashboard with real-time session counters and predictive charts.
-- AI-powered predictive analytics for student success.
-- Manual override for student course registration.
-- Export attendance data with granular filters.
+## 4. Architecture (Cloudflare)
 
-### 🛠️ Administrators
-- Full oversight of all classes in the system.
-- Manage lecturers and student records.
-- Access global attendance history.
+- Frontend: React 19 + TypeScript + Vite on Cloudflare Pages; SPA fallback;
+  legacy routes redirect to the new screens.
+- API: Workers via Pages Functions at `/api/*`; every rule enforced
+  server-side (the previous database had row-level security disabled on
+  most tables). PBKDF2 password hashing, signed HttpOnly session cookie,
+  role checks on every staff route, organisation invite codes for member
+  entry, no secrets in the frontend bundle.
+- Database: D1 — organisations (institution|company, invite code), users,
+  members (students/employees unified), departments, courses, enrollments,
+  teams, team_members, sessions, attendance
+  (verified/flagged/blocked/manual/present/late + risk + reasons),
+  WebAuthn credentials/challenges, audit log, AI insights. Exported legacy
+  UUIDs import unchanged via `scripts/import-supabase.mjs`; generated
+  import SQL is gitignored because it can contain personal records.
 
----
+## 5. Verification status
 
-## 4. Technical Architecture
+- Tests: 23 unit/integration tests (geofence, rule engine, anomaly rules,
+  auth/session, rotating codes, WebAuthn assertion, institution and company
+  API flows, public invite registration, dashboard/boards/reports) against
+  the real migrations.
+- Build and typecheck pass. Local Cloudflare Pages + D1 smoke test passed:
+  institution setup -> course -> student self-registration -> session ->
+  flagged check-in (no passkey) -> board/dashboard; company setup -> team
+  -> staff registration -> clock-in/out -> monthly summary; SPA routes 200.
+- Import conversion verified against the real export format and counts
+  (51 rows, no foreign-key violations) without committing personal data.
 
-### Frontend
-- **Framework:** React 19 with Vite.
-- **Styling:** Tailwind CSS with Shadcn UI components.
-- **Icons:** Lucide React.
-- **Animations:** Motion (formerly Framer Motion).
-- **Charts:** Recharts for data visualization.
-- **Documentation:** jsPDF and jsPDF-AutoTable for automated report generation.
+## 6. Pending (Phase 3)
 
-### Backend & Database
-- **Database:** Supabase (PostgreSQL).
-- **Authentication:** Supabase Auth (Email/Password for Lecturers, WebAuthn for Students).
-- **Real-time:** Supabase Realtime for live attendance updates.
-
-### AI Integration
-- **Model:** Gemini 3 Flash via `@google/genai` SDK.
-- **Purpose:** Analyzing attendance patterns and generating natural language predictions and advice.
-
----
-
-## 5. Security & Privacy
-- **WebAuthn:** The gold standard for web security. Actual biometric data (fingerprints) stays on the student's device secure enclave.
-- **Admin Controls:** Restricted access to sensitive management features based on user metadata and email verification.
-
----
-
-## 6. Setup Instructions
-1. **Environment Variables:**
-   - `VITE_SUPABASE_URL`: Your Supabase project URL.
-   - `VITE_SUPABASE_ANON_KEY`: Your Supabase anonymous key.
-   - `GEMINI_API_KEY`: Your Gemini API key.
-2. **Database:** Run the provided migrations to set up `students`, `classes`, `sessions`, and `attendance` tables.
-3. **Deployment:** Compatible with any modern static hosting (Vercel, Netlify, Cloud Run).
-
----
-*Built with ❤️ by Fidetvmedia Studio*
-
----
-
-## 7. Version 2 — Cloudflare Upgrade (Phase 1, 2026-12-29)
-
-Attendix is moving from Supabase/Vercel to Cloudflare: Pages hosting,
-Workers API (Pages Functions at `/api/*`), and a D1 database. One product,
-two interfaces — organisation type `institution` (departments, course
-registration, course sessions, matric numbers) or `company` (units,
-teams/shifts, clock-in/out with late marking, staff IDs, payroll-ready CSV).
-
-Built and tested in Phase 1:
-- D1 schema (`migrations/0001_init.sql`): organisations, users, members
-  (students/employees unified), departments, courses, enrollments, teams,
-  team_members, sessions, attendance (verified/flagged/blocked/manual/
-  present/late + risk score + reasons), WebAuthn credentials/challenges,
-  audit log, AI insights. Exported Supabase UUIDs import unchanged via
-  `scripts/import-supabase.mjs`.
-- Server-side enforcement of every rule (the old database had row-level
-  security disabled on most tables): enrollment/shift membership, 300 m
-  geofence plus GPS-accuracy tolerance, rotating 30-second session codes,
-  duplicate prevention, same-device/burst/new-device risk scoring,
-  manual override with required reason, flag review, audit log.
-- Auth: PBKDF2 password hashing, signed HttpOnly session cookie, role
-  checks on every route. No API secrets in the frontend bundle.
-- WebAuthn: registration parsing (COSE -> JWK) and ES256/RS256 assertion
-  verification with challenge, origin, RP-ID and sign-counter checks.
-  Attestation statement verification beyond `none`/`packed` parsing is not
-  performed; every assertion is verified cryptographically.
-- Artificial Intelligence insights: deterministic anomaly detection
-  (same-device multiple members, possible proxy pairs, geofence-edge drift,
-  sudden behaviour change, time clustering) with cited evidence and
-  possible/review wording. Optional Gemini narrative wording only when a
-  server-side key is configured; otherwise deterministic text, labelled
-  `modelGenerated: false`. No automatic punishment.
-- Tests: 20 unit/integration tests (geofence, rule engine, anomaly rules,
-  auth/session, rotating codes, WebAuthn assertion, full API flows against
-  the real migration). Local Cloudflare Pages + D1 smoke test passed.
-
-Pending (Phase 2): migrate existing screens to `/api`, company-interface
-screens, organisation setup UI, live board polling (replacing realtime),
-data import of the existing 51 rows, Cloudflare preview deploy, then
-Fidelis's approval before replacing the original release.
+Create remote D1 + set `SESSION_SECRET` (optional `GEMINI_API_KEY`), deploy
+Cloudflare preview, import the existing 51 rows, recreate lecturer
+accounts and reassign courses, real-device passkey test on the preview
+domain (re-enrol members if RP ID changes), Fidelis preview approval, then
+merge and release as the new version over the existing subdomain with
+rollback to the previous deployment available.

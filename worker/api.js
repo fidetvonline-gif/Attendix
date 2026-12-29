@@ -52,14 +52,15 @@ export async function handleApi(request, env) {
       if (!admin?.name || !admin?.email || !admin?.password) return fail(400, 'admin name, email and password required');
       const orgId = randomId();
       const adminId = randomId();
+      const inviteCode = makeInviteCode(name);
       await db.batch([
-        db.prepare('INSERT INTO organisations (id,name,type,latitude,longitude,radius_m) VALUES (?,?,?,?,?,?)')
-          .bind(orgId, name, type, latitude ?? null, longitude ?? null, radiusM ?? DEFAULT_RADIUS_M),
+        db.prepare('INSERT INTO organisations (id,name,type,latitude,longitude,radius_m,invite_code) VALUES (?,?,?,?,?,?,?)')
+          .bind(orgId, name, type, latitude ?? null, longitude ?? null, radiusM ?? DEFAULT_RADIUS_M, inviteCode),
         db.prepare('INSERT INTO users (id,organisation_id,name,email,password_hash,role) VALUES (?,?,?,?,?,?)')
           .bind(adminId, orgId, admin.name, admin.email.toLowerCase(), await hashPassword(admin.password), 'admin'),
       ]);
       const token = await signSession({ sub: adminId, organisationId: orgId, role: 'admin', name: admin.name }, env.SESSION_SECRET);
-      return json({ organisation: { id: orgId, name, type }, user: { id: adminId, role: 'admin' } },
+      return json({ organisation: { id: orgId, name, type, invite_code: inviteCode }, user: { id: adminId, name: admin.name, role: 'admin' } },
         201, { 'set-cookie': sessionCookie(token) });
     }
 
@@ -71,7 +72,7 @@ export async function handleApi(request, env) {
         ? await db.prepare('SELECT * FROM users WHERE organisation_id=? AND email=?').bind(organisationId, email.toLowerCase()).first()
         : await db.prepare('SELECT * FROM users WHERE email=?').bind(email.toLowerCase()).first();
       if (!user || !(await verifyPassword(password, user.password_hash))) return fail(401, 'Invalid email or password');
-      const org = await db.prepare('SELECT id,name,type FROM organisations WHERE id=?').bind(user.organisation_id).first();
+      const org = await db.prepare('SELECT id,name,type,invite_code,radius_m FROM organisations WHERE id=?').bind(user.organisation_id).first();
       const token = await signSession(
         { sub: user.id, organisationId: user.organisation_id, role: user.role, name: user.name }, env.SESSION_SECRET);
       return json({ user: { id: user.id, name: user.name, role: user.role }, organisation: org },
@@ -82,7 +83,7 @@ export async function handleApi(request, env) {
     }
     if (path === 'auth/me' && method === 'GET') {
       const denied = requireRole(); if (denied) return denied;
-      const org = await db.prepare('SELECT id,name,type,radius_m FROM organisations WHERE id=?').bind(auth.organisationId).first();
+      const org = await db.prepare('SELECT id,name,type,radius_m,invite_code,latitude,longitude FROM organisations WHERE id=?').bind(auth.organisationId).first();
       return json({ user: { id: auth.sub, name: auth.name, role: auth.role }, organisation: org });
     }
 
@@ -165,7 +166,7 @@ export async function handleApi(request, env) {
     if (path === 'members' && method === 'GET') {
       const denied = requireRole('admin', 'lecturer', 'manager'); if (denied) return denied;
       const { results } = await db.prepare(
-        'SELECT id,name,external_id,department_name,programme,year_of_study,status,credential_id IS NOT NULL AS passkey_enrolled FROM members WHERE organisation_id=? ORDER BY name')
+        'SELECT id,name,external_id,department_id,department_name,programme,year_of_study,session_year,semester,status,created_at,credential_id IS NOT NULL AS passkey_enrolled FROM members WHERE organisation_id=? ORDER BY name')
         .bind(auth.organisationId).all();
       return json({ members: results });
     }
@@ -369,6 +370,270 @@ export async function handleApi(request, env) {
       return json({ id, kind, status: flagged ? 'flagged' : status }, 201);
     }
 
+    // ---------- Phase 2: public organisation / member entry ----------
+    if (segments[0] === 'public' && segments[1] === 'organisations' && segments[2] && method === 'GET' && !segments[3]) {
+      const org = await orgByInvite(db, decodeURIComponent(segments[2]));
+      if (!org) return fail(404, 'Organisation not found. Check the invite code.');
+      return json({ organisation: org });
+    }
+    if (segments[0] === 'public' && segments[1] === 'organisations' && segments[3] === 'courses' && method === 'GET') {
+      const org = await orgByInvite(db, decodeURIComponent(segments[2]));
+      if (!org) return fail(404, 'Organisation not found');
+      const { results } = await db.prepare('SELECT id,course_name,department_name,programme,year_of_study,semester,session_year FROM courses WHERE organisation_id=? ORDER BY course_name').bind(org.id).all();
+      return json({ organisation: org, courses: results });
+    }
+    if (segments[0] === 'public' && segments[1] === 'organisations' && segments[3] === 'teams' && method === 'GET') {
+      const org = await orgByInvite(db, decodeURIComponent(segments[2]));
+      if (!org) return fail(404, 'Organisation not found');
+      const { results } = await db.prepare('SELECT id,name,shift_start,shift_end,grace_minutes,radius_m,latitude,longitude FROM teams WHERE organisation_id=? ORDER BY name').bind(org.id).all();
+      return json({ organisation: org, teams: results });
+    }
+    if (segments[0] === 'public' && segments[1] === 'organisations' && segments[3] === 'register' && method === 'POST') {
+      const org = await orgByInvite(db, decodeURIComponent(segments[2]));
+      if (!org) return fail(404, 'Organisation not found');
+      const { name, externalId, courseIds = [], teamId } = body;
+      if (!name || !externalId) return fail(400, 'name and externalId (matric/staff ID) required');
+      const existing = await db.prepare('SELECT id,name,external_id,credential_id IS NOT NULL AS passkey_enrolled FROM members WHERE organisation_id=? AND external_id=?').bind(org.id, externalId).first();
+      if (existing) return json({ member: existing, organisation: org, alreadyRegistered: true });
+      const id = randomId();
+      const statements = [
+        db.prepare(`INSERT INTO members (id,organisation_id,department_id,name,external_id,department_name,programme,year_of_study,session_year,semester,semester_year) VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
+          .bind(id, org.id, body.departmentId ?? null, name, externalId, body.departmentName ?? null, body.programme ?? null, body.yearOfStudy ?? null, body.sessionYear ?? null, body.semester ?? null, body.semesterYear ?? null),
+      ];
+      // Only enrol into courses that belong to this organisation.
+      for (const courseId of courseIds) {
+        const course = await db.prepare('SELECT id FROM courses WHERE id=? AND organisation_id=?').bind(courseId, org.id).first();
+        if (course) statements.push(db.prepare('INSERT OR IGNORE INTO enrollments (id,member_id,course_id) VALUES (?,?,?)').bind(randomId(), id, courseId));
+      }
+      if (teamId) {
+        const team = await db.prepare('SELECT id FROM teams WHERE id=? AND organisation_id=?').bind(teamId, org.id).first();
+        if (team) statements.push(db.prepare('INSERT OR IGNORE INTO team_members (id,member_id,team_id) VALUES (?,?,?)').bind(randomId(), id, teamId));
+      }
+      await db.batch(statements);
+      return json({ member: { id, name, external_id: externalId, passkey_enrolled: 0 }, organisation: org }, 201);
+    }
+    if (segments[0] === 'public' && segments[1] === 'organisations' && segments[3] === 'member' && method === 'GET') {
+      const org = await orgByInvite(db, decodeURIComponent(segments[2]));
+      if (!org) return fail(404, 'Organisation not found');
+      const externalId = url.searchParams.get('externalId');
+      if (!externalId) return fail(400, 'externalId required');
+      const member = await db.prepare('SELECT id,name,external_id,department_name,programme,year_of_study,session_year,semester,status,credential_id IS NOT NULL AS passkey_enrolled FROM members WHERE organisation_id=? AND external_id=?').bind(org.id, externalId).first();
+      if (!member) return fail(404, 'No member with that matric/staff ID in this organisation');
+      const { results: enrollments } = await db.prepare('SELECT c.id,c.course_name,c.department_name FROM enrollments e JOIN courses c ON c.id=e.course_id WHERE e.member_id=? ORDER BY c.course_name').bind(member.id).all();
+      const { results: teams } = await db.prepare('SELECT t.id,t.name,t.shift_start,t.shift_end FROM team_members tm JOIN teams t ON t.id=tm.team_id WHERE tm.member_id=? ORDER BY t.name').bind(member.id).all();
+      const { results: attendance } = await db.prepare('SELECT id,kind,status,timestamp,distance_m,reasons FROM attendance WHERE member_id=? ORDER BY timestamp DESC LIMIT 100').bind(member.id).all();
+      return json({ organisation: org, member, enrollments, teams, attendance });
+    }
+
+    // ---------- Phase 2: staff accounts ----------
+    if (path === 'users' && method === 'GET') {
+      const denied = requireRole('admin'); if (denied) return denied;
+      const { results } = await db.prepare('SELECT id,name,email,role,created_at FROM users WHERE organisation_id=? ORDER BY name').bind(auth.organisationId).all();
+      return json({ users: results });
+    }
+    if (path === 'users' && method === 'POST') {
+      const denied = requireRole('admin'); if (denied) return denied;
+      const { name, email, password, role } = body;
+      if (!name || !email || !password || !['admin','lecturer','manager'].includes(role)) return fail(400, 'name, email, password and role (admin|lecturer|manager) required');
+      const id = randomId();
+      try {
+        await db.prepare('INSERT INTO users (id,organisation_id,name,email,password_hash,role) VALUES (?,?,?,?,?,?)')
+          .bind(id, auth.organisationId, name, email.toLowerCase(), await hashPassword(password), role).run();
+      } catch { return fail(409, 'A staff account with that email already exists in this organisation'); }
+      await audit('user.created', 'user', id, { role });
+      return json({ id }, 201);
+    }
+    if (segments[0] === 'users' && segments[1] && method === 'DELETE') {
+      const denied = requireRole('admin'); if (denied) return denied;
+      if (segments[1] === auth.sub) return fail(400, 'You cannot delete your own account');
+      await db.prepare('DELETE FROM users WHERE id=? AND organisation_id=?').bind(segments[1], auth.organisationId).run();
+      return json({ ok: true });
+    }
+
+    // ---------- Phase 2: dashboard / lists / boards ----------
+    if (path === 'dashboard' && method === 'GET') {
+      const denied = requireRole('admin','lecturer','manager'); if (denied) return denied;
+      const one = async (sql, ...p) => (await db.prepare(sql).bind(...p).first())?.n ?? 0;
+      const orgId = auth.organisationId;
+      const [members, courses, teams, departments, activeSessions, flagged, todayAttendance, presentToday, lateToday] = await Promise.all([
+        one('SELECT COUNT(*) n FROM members WHERE organisation_id=?', orgId),
+        one('SELECT COUNT(*) n FROM courses WHERE organisation_id=?', orgId),
+        one('SELECT COUNT(*) n FROM teams WHERE organisation_id=?', orgId),
+        one('SELECT COUNT(*) n FROM departments WHERE organisation_id=?', orgId),
+        one('SELECT COUNT(*) n FROM sessions WHERE organisation_id=? AND is_active=1', orgId),
+        one("SELECT COUNT(*) n FROM attendance WHERE organisation_id=? AND status='flagged'", orgId),
+        one("SELECT COUNT(*) n FROM attendance WHERE organisation_id=? AND date(timestamp)=date('now')", orgId),
+        one("SELECT COUNT(DISTINCT member_id) n FROM attendance WHERE organisation_id=? AND date(timestamp)=date('now') AND kind='clock_in' AND status IN ('present','verified','manual')", orgId),
+        one("SELECT COUNT(DISTINCT member_id) n FROM attendance WHERE organisation_id=? AND date(timestamp)=date('now') AND kind='clock_in' AND status='late'", orgId),
+      ]);
+      const { results: recent } = await db.prepare(
+        `SELECT a.id,a.kind,a.status,a.timestamp,a.risk_score,m.name AS member_name,m.external_id
+         FROM attendance a JOIN members m ON m.id=a.member_id WHERE a.organisation_id=? ORDER BY a.timestamp DESC LIMIT 12`).bind(orgId).all();
+      return json({ stats: { members, courses, teams, departments, activeSessions, flagged, todayAttendance, presentToday, lateToday, absentToday: Math.max(members - presentToday - lateToday, 0) }, recent });
+    }
+    if (path === 'sessions' && method === 'GET') {
+      const denied = requireRole('admin','lecturer','manager'); if (denied) return denied;
+      const { results } = await db.prepare(
+        `SELECT s.id,s.course_id,s.title,s.start_time,s.end_time,s.is_active,s.radius_m,s.latitude,s.longitude,
+                c.course_name,
+                (SELECT COUNT(*) FROM attendance a WHERE a.session_id=s.id AND a.status IN ('verified','present')) AS verified_count,
+                (SELECT COUNT(*) FROM attendance a WHERE a.session_id=s.id AND a.status='flagged') AS flagged_count,
+                (SELECT COUNT(*) FROM attendance a WHERE a.session_id=s.id AND a.status='blocked') AS blocked_count,
+                (SELECT COUNT(*) FROM enrollments e WHERE e.course_id=s.course_id) AS enrolled_count
+         FROM sessions s LEFT JOIN courses c ON c.id=s.course_id
+         WHERE s.organisation_id=? ORDER BY s.start_time DESC LIMIT 200`).bind(auth.organisationId).all();
+      return json({ sessions: results });
+    }
+    if (segments[0] === 'sessions' && segments[1] && !segments[2] && method === 'GET') {
+      const denied = requireRole('admin','lecturer','manager'); if (denied) return denied;
+      const session = await db.prepare(
+        `SELECT s.id,s.course_id,s.title,s.start_time,s.end_time,s.is_active,s.radius_m,s.latitude,s.longitude,c.course_name
+         FROM sessions s LEFT JOIN courses c ON c.id=s.course_id WHERE s.id=? AND s.organisation_id=?`)
+        .bind(segments[1], auth.organisationId).first();
+      if (!session) return fail(404, 'Session not found');
+      const { results: enrolled } = await db.prepare(
+        'SELECT m.id,m.name,m.external_id,m.department_name FROM enrollments e JOIN members m ON m.id=e.member_id WHERE e.course_id=? ORDER BY m.name')
+        .bind(session.course_id).all();
+      const { results: attendance } = await db.prepare(
+        `SELECT a.*,m.name AS member_name,m.external_id FROM attendance a JOIN members m ON m.id=a.member_id
+         WHERE a.session_id=? ORDER BY a.timestamp`).bind(session.id).all();
+      return json({ session, enrolled, attendance });
+    }
+    if (path === 'attendance' && method === 'GET') {
+      const denied = requireRole('admin','lecturer','manager'); if (denied) return denied;
+      const status = url.searchParams.get('status');
+      const kind = url.searchParams.get('kind');
+      const from = url.searchParams.get('from');
+      const to = url.searchParams.get('to');
+      const search = url.searchParams.get('search');
+      let sql = `SELECT a.id,a.session_id,a.team_id,a.member_id,a.kind,a.status,a.risk_score,a.reasons,a.timestamp,
+                        a.distance_m,a.passkey_verified,a.is_manual_override,a.override_reason,a.review_decision,a.review_note,
+                        m.name AS member_name,m.external_id,m.department_name,c.course_name,t.name AS team_name
+                 FROM attendance a JOIN members m ON m.id=a.member_id
+                 LEFT JOIN sessions s ON s.id=a.session_id LEFT JOIN courses c ON c.id=s.course_id
+                 LEFT JOIN teams t ON t.id=a.team_id WHERE a.organisation_id=?`;
+      const params = [auth.organisationId];
+      if (status) { sql += ' AND a.status=?'; params.push(status); }
+      if (kind) { sql += ' AND a.kind=?'; params.push(kind); }
+      if (from) { sql += ' AND date(a.timestamp)>=date(?)'; params.push(from); }
+      if (to) { sql += ' AND date(a.timestamp)<=date(?)'; params.push(to); }
+      if (search) { sql += ' AND (m.name LIKE ? OR m.external_id LIKE ?)'; params.push(`%${search}%`, `%${search}%`); }
+      sql += ' ORDER BY a.timestamp DESC LIMIT 1000';
+      const { results } = await db.prepare(sql).bind(...params).all();
+      return json({ attendance: results });
+    }
+    if (path === 'enrollments' && method === 'GET') {
+      const denied = requireRole('admin','lecturer','manager'); if (denied) return denied;
+      const { results } = await db.prepare(
+        `SELECT e.member_id,e.course_id,c.course_name FROM enrollments e JOIN courses c ON c.id=e.course_id
+         WHERE c.organisation_id=?`).bind(auth.organisationId).all();
+      return json({ enrollments: results });
+    }
+    if (path === 'team-members' && method === 'GET') {
+      const denied = requireRole('admin','lecturer','manager'); if (denied) return denied;
+      const { results } = await db.prepare(
+        `SELECT tm.member_id,tm.team_id,t.name AS team_name FROM team_members tm JOIN teams t ON t.id=tm.team_id
+         WHERE t.organisation_id=?`).bind(auth.organisationId).all();
+      return json({ teamMembers: results });
+    }
+    if (path === 'audit' && method === 'GET') {
+      const denied = requireRole('admin','lecturer','manager'); if (denied) return denied;
+      const { results } = await db.prepare('SELECT id,actor_id,action,entity_type,entity_id,details,created_at FROM audit_log WHERE organisation_id=? ORDER BY created_at DESC LIMIT 200').bind(auth.organisationId).all();
+      return json({ audit: results });
+    }
+    if (path === 'reports/monthly' && method === 'GET') {
+      const denied = requireRole('admin','manager'); if (denied) return denied;
+      const month = url.searchParams.get('month') || new Date().toISOString().slice(0, 7);
+      const { results } = await db.prepare(
+        `SELECT m.id AS member_id,m.name,m.external_id,m.department_name,
+           SUM(CASE WHEN a.kind='clock_in' AND a.status IN ('present','verified','manual') THEN 1 ELSE 0 END) AS present_days,
+           SUM(CASE WHEN a.kind='clock_in' AND a.status='late' THEN 1 ELSE 0 END) AS late_days,
+           SUM(CASE WHEN a.kind='clock_in' AND a.status='flagged' THEN 1 ELSE 0 END) AS flagged_days,
+           SUM(CASE WHEN a.kind='clock_out' THEN 1 ELSE 0 END) AS clock_outs,
+           MIN(CASE WHEN a.kind='clock_in' THEN a.timestamp END) AS first_clock_in,
+           MAX(CASE WHEN a.kind='clock_out' THEN a.timestamp END) AS last_clock_out
+         FROM members m LEFT JOIN attendance a ON a.member_id=m.id AND strftime('%Y-%m',a.timestamp)=?
+         WHERE m.organisation_id=? GROUP BY m.id ORDER BY m.name`).bind(month, auth.organisationId).all();
+      if (url.searchParams.get('format') === 'csv') {
+        return new Response(toCsv(['member_id','name','external_id','department_name','present_days','late_days','flagged_days','clock_outs','first_clock_in','last_clock_out'], results),
+          { headers: { 'content-type': 'text/csv', 'content-disposition': `attachment; filename="attendix-payroll-${month}.csv"` } });
+      }
+      return json({ month, summary: results });
+    }
+    if (path === 'reports/course-attendance' && method === 'GET') {
+      const denied = requireRole('admin','lecturer'); if (denied) return denied;
+      const { results } = await db.prepare(
+        `SELECT c.id AS course_id,c.course_name,m.id AS member_id,m.name,m.external_id,
+           (SELECT COUNT(*) FROM sessions s WHERE s.course_id=c.id) AS total_sessions,
+           (SELECT COUNT(DISTINCT a.session_id) FROM attendance a JOIN sessions s2 ON s2.id=a.session_id
+             WHERE s2.course_id=c.id AND a.member_id=m.id AND a.status IN ('verified','present','manual','flagged')) AS attended_sessions
+         FROM enrollments e JOIN courses c ON c.id=e.course_id JOIN members m ON m.id=e.member_id
+         WHERE c.organisation_id=? ORDER BY c.course_name,m.name`).bind(auth.organisationId).all();
+      return json({ courseAttendance: results });
+    }
+
+    // ---------- Phase 2: structure/member maintenance ----------
+    if (segments[0] === 'departments' && segments[1] && method === 'DELETE') {
+      const denied = requireRole('admin'); if (denied) return denied;
+      await db.prepare('DELETE FROM departments WHERE id=? AND organisation_id=?').bind(segments[1], auth.organisationId).run();
+      return json({ ok: true });
+    }
+    if (segments[0] === 'courses' && segments[1] && method === 'PATCH') {
+      const denied = requireRole('admin','lecturer'); if (denied) return denied;
+      await db.prepare(`UPDATE courses SET course_name=COALESCE(?,course_name),department_name=COALESCE(?,department_name),
+          lecturer_id=COALESCE(?,lecturer_id),programme=COALESCE(?,programme),year_of_study=COALESCE(?,year_of_study),
+          semester=COALESCE(?,semester),session_year=COALESCE(?,session_year) WHERE id=? AND organisation_id=?`)
+        .bind(body.courseName ?? null, body.departmentName ?? null, body.lecturerId ?? null, body.programme ?? null,
+          body.yearOfStudy ?? null, body.semester ?? null, body.sessionYear ?? null, segments[1], auth.organisationId).run();
+      return json({ ok: true });
+    }
+    if (segments[0] === 'courses' && segments[1] && method === 'DELETE') {
+      const denied = requireRole('admin','lecturer'); if (denied) return denied;
+      await db.prepare('DELETE FROM courses WHERE id=? AND organisation_id=?').bind(segments[1], auth.organisationId).run();
+      return json({ ok: true });
+    }
+    if (segments[0] === 'teams' && segments[1] && method === 'PATCH') {
+      const denied = requireRole('admin','manager'); if (denied) return denied;
+      await db.prepare(`UPDATE teams SET name=COALESCE(?,name),shift_start=COALESCE(?,shift_start),shift_end=COALESCE(?,shift_end),
+          grace_minutes=COALESCE(?,grace_minutes),manager_id=COALESCE(?,manager_id),latitude=COALESCE(?,latitude),
+          longitude=COALESCE(?,longitude),radius_m=COALESCE(?,radius_m) WHERE id=? AND organisation_id=?`)
+        .bind(body.name ?? null, body.shiftStart ?? null, body.shiftEnd ?? null, body.graceMinutes ?? null,
+          body.managerId ?? null, body.latitude ?? null, body.longitude ?? null, body.radiusM ?? null,
+          segments[1], auth.organisationId).run();
+      return json({ ok: true });
+    }
+    if (segments[0] === 'teams' && segments[1] && method === 'DELETE') {
+      const denied = requireRole('admin','manager'); if (denied) return denied;
+      await db.prepare('DELETE FROM teams WHERE id=? AND organisation_id=?').bind(segments[1], auth.organisationId).run();
+      return json({ ok: true });
+    }
+    if (segments[0] === 'members' && segments[1] && !segments[2] && method === 'PATCH') {
+      const denied = requireRole('admin','lecturer','manager'); if (denied) return denied;
+      const member = await memberInOrg(db, segments[1], auth.organisationId);
+      if (!member) return fail(404, 'Member not found');
+      await db.prepare(`UPDATE members SET name=COALESCE(?,name),department_name=COALESCE(?,department_name),
+          programme=COALESCE(?,programme),year_of_study=COALESCE(?,year_of_study),status=COALESCE(?,status)
+          WHERE id=? AND organisation_id=?`)
+        .bind(body.name ?? null, body.departmentName ?? null, body.programme ?? null, body.yearOfStudy ?? null,
+          body.status ?? null, segments[1], auth.organisationId).run();
+      if (Array.isArray(body.courseIds)) {
+        await db.prepare('DELETE FROM enrollments WHERE member_id=?').bind(member.id).run();
+        if (body.courseIds.length) await db.batch(body.courseIds.map((courseId) =>
+          db.prepare('INSERT OR IGNORE INTO enrollments (id,member_id,course_id) VALUES (?,?,?)').bind(randomId(), member.id, courseId)));
+      }
+      if (Array.isArray(body.teamIds)) {
+        await db.prepare('DELETE FROM team_members WHERE member_id=?').bind(member.id).run();
+        if (body.teamIds.length) await db.batch(body.teamIds.map((teamId) =>
+          db.prepare('INSERT OR IGNORE INTO team_members (id,member_id,team_id) VALUES (?,?,?)').bind(randomId(), member.id, teamId)));
+      }
+      return json({ ok: true });
+    }
+    if (segments[0] === 'members' && segments[1] && !segments[2] && method === 'DELETE') {
+      const denied = requireRole('admin'); if (denied) return denied;
+      await db.prepare('DELETE FROM members WHERE id=? AND organisation_id=?').bind(segments[1], auth.organisationId).run();
+      return json({ ok: true });
+    }
+
     // ---------- reports ----------
     if (path === 'reports/attendance' && method === 'GET') {
       const denied = requireRole('admin', 'lecturer', 'manager'); if (denied) return denied;
@@ -402,9 +667,11 @@ export async function handleApi(request, env) {
         if (narrative) { insights = narrative; modelGenerated = true; }
       }
       for (const insight of insights) {
+        insight.id = randomId();
+        insight.modelGenerated = modelGenerated;
         await db.prepare(`INSERT INTO ai_insights (id,organisation_id,kind,severity,title,summary,evidence,model_generated)
             VALUES (?,?,?,?,?,?,?,?)`)
-          .bind(randomId(), auth.organisationId, insight.kind, insight.severity, insight.title,
+          .bind(insight.id, auth.organisationId, insight.kind, insight.severity, insight.title,
             insight.summary, JSON.stringify(insight.evidence), modelGenerated ? 1 : 0).run();
       }
       return json({ insights, modelGenerated, note: 'Insights flag patterns for human review; they do not prove proxy sign-in.' });
@@ -468,6 +735,16 @@ export async function handleApi(request, env) {
   }
 }
 
+function makeInviteCode(name) {
+  const prefix = String(name || 'ATT').replace(/[^a-z0-9]/gi, '').slice(0, 4).toUpperCase() || 'ATT';
+  const suffix = b64url(crypto.getRandomValues(new Uint8Array(4))).replace(/[^a-z0-9]/gi, '').slice(0, 5).toUpperCase();
+  return `${prefix}-${suffix}`;
+}
+async function orgByInvite(db, code) {
+  if (!code) return null;
+  return db.prepare('SELECT id,name,type,radius_m,invite_code,latitude,longitude FROM organisations WHERE invite_code=? OR id=?')
+    .bind(String(code).trim().toUpperCase(), String(code).trim()).first();
+}
 function rpId(env, request) {
   return env.RP_ID || new URL(request.url).hostname;
 }

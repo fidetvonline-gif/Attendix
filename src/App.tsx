@@ -1,184 +1,132 @@
-import { BrowserRouter as Router, Routes, Route, Link, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Toaster } from 'sonner';
-import { useEffect, useState } from 'react';
-import { Badge } from '@/components/ui/badge';
-import { supabase } from '@/lib/supabase';
-import Home from './pages/Home';
-import StudentRegistration from './pages/StudentRegistration';
-import StudentCheckIn from './pages/StudentCheckIn';
-import StudentID from './pages/StudentID';
-import LecturerLogin from './pages/LecturerLogin';
-import LecturerDashboard from './pages/LecturerDashboard';
-import ClassSession from './pages/ClassSession';
-import AttendanceHistory from './pages/AttendanceHistory';
-import RegisteredStudents from './pages/RegisteredStudents';
-import StudentAnalytics from './pages/StudentAnalytics';
-import AdminDashboard from './pages/AdminDashboard';
-import AdminRoute from './components/AdminRoute';
-import PWAInstallPrompt from './components/PWAInstallPrompt';
-import Help from './pages/Help';
-import Methodology from './pages/Methodology';
-import { Fingerprint, HelpCircle, ShieldCheck, Sparkles } from 'lucide-react';
-import { SplashScreen } from './components/SplashScreen';
+import { Fingerprint, LogOut } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { AuthProvider, useAuth } from '@/lib/auth';
+import { Loading } from '@/components/common';
+import { CheckIn, ClockIn, Help, Home, Login, MemberId, Methodology, Register, Setup } from './pages/Public';
+import { Audit, CompanyBoard, Courses, Dashboard, History, InsightsPage, Members, Reports, SessionLive, Sessions, staffNav, Structure, Teams } from './pages/Staff';
+
+function Header() {
+  const { user, organisation, logout } = useAuth();
+  const navigate = useNavigate(); const location = useLocation();
+  const institution = organisation?.type === 'institution';
+  return (
+    <header className="sticky top-0 z-50 border-b border-neutral-200 bg-white/90 backdrop-blur">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4">
+        <Link to="/" className="flex items-center gap-2">
+          <span className="rounded-xl bg-emerald-800 p-1.5 text-white"><Fingerprint className="h-6 w-6" /></span>
+          <span className="leading-none"><span className="block text-xl font-black italic tracking-tight">ATTENDIX</span>
+          <span className="text-[9px] font-black uppercase tracking-[0.2em] text-emerald-800">Biometric attendance</span></span>
+        </Link>
+        <nav className="hidden items-center gap-5 text-sm font-semibold text-neutral-600 md:flex">
+          <Link className="hover:text-emerald-800" to="/register">Register</Link>
+          <Link className="hover:text-emerald-800" to="/check-in">Check-in</Link>
+          <Link className="hover:text-emerald-800" to="/clock-in">Clock-in</Link>
+          <Link className="hover:text-emerald-800" to="/member/id">Digital ID</Link>
+          <Link className="hover:text-emerald-800" to="/help">Help</Link>
+          <Link className="hover:text-emerald-800" to="/methodology">Methodology</Link>
+        </nav>
+        {user ? (
+          <div className="flex items-center gap-2">
+            <Link to="/app" className="hidden rounded-xl bg-emerald-50 px-3 py-2 text-sm font-black text-emerald-900 sm:block">
+              {organisation?.name} · {institution ? 'Institution' : 'Company'}
+            </Link>
+            <button className="inline-flex items-center gap-1 rounded-xl border border-neutral-300 px-3 py-2 text-sm font-bold"
+              onClick={async () => { await logout(); navigate('/'); }}>
+              <LogOut className="h-4 w-4" /> Logout
+            </button>
+          </div>
+        ) : (
+          <div className="flex gap-2">
+            <Link to="/login" className="rounded-xl border border-neutral-300 px-3 py-2 text-sm font-bold">Staff sign in</Link>
+            <Link to="/setup" className="hidden rounded-xl bg-emerald-800 px-3 py-2 text-sm font-bold text-white sm:block">Set up</Link>
+          </div>
+        )}
+      </div>
+      {user && location.pathname.startsWith('/app') && (
+        <nav className="border-t border-neutral-100">
+          <div className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 py-2">
+            {staffNav(institution).map((item) => (
+              <NavLink key={item.to} to={item.to} end={item.end}
+                className={({ isActive }) => `inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold ${isActive ? 'bg-emerald-800 text-white' : 'text-neutral-600 hover:bg-emerald-50'}`}>
+                <item.icon className="h-4 w-4" />{item.label}
+              </NavLink>
+            ))}
+          </div>
+        </nav>
+      )}
+    </header>
+  );
+}
+
+function StaffGuard({ children, type }: { children: ReactNode; type?: 'institution' | 'company' }) {
+  const { user, organisation, loading } = useAuth();
+  const location = useLocation();
+  if (loading) return <Loading text="Checking your session…" />;
+  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (type && organisation?.type !== type) return <Navigate to="/app" replace />;
+  return <>{children}</>;
+}
+function LegacySession() {
+  const { sessionId } = useParams();
+  return <Navigate to={`/app/sessions/${sessionId}`} replace />;
+}
 
 function AppContent() {
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [isAppLoading, setIsAppLoading] = useState(true);
-  const location = useLocation();
-
-  useEffect(() => {
-    // Artificial delay for splash screen or wait for critical data
-    const timer = setTimeout(() => {
-      setIsAppLoading(false);
-    }, 2500);
-
-    const checkAdmin = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      const isUserAdmin = user?.email === 'fidelissibe@gmail.com' || user?.user_metadata?.role === 'admin';
-      setIsAdmin(!!isUserAdmin);
-    };
-
-    checkAdmin();
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      const isUserAdmin = session?.user?.email === 'fidelissibe@gmail.com' || session?.user?.user_metadata?.role === 'admin';
-      setIsAdmin(!!isUserAdmin);
-    });
-
-    return () => subscription.unsubscribe();
-  }, []);
-
-  const handleIDClick = () => {
-    if (location.pathname === '/student/id') {
-      window.dispatchEvent(new CustomEvent('attendix-reset-id'));
-    }
-  };
-
   return (
-    <div className="min-h-screen bg-neutral-50 flex flex-col font-sans overflow-x-hidden w-full relative">
-      <SplashScreen isLoading={isAppLoading} />
-      <header className="glass sticky top-0 z-50 shadow-sm border-b border-white/20 w-full">
-        <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2 group transition-all">
-            <div className="bg-primary p-1.5 rounded-xl shadow-lg shadow-primary/20 group-hover:scale-110 transition-transform duration-300">
-              <Fingerprint className="w-6 h-6 text-primary-foreground" />
-            </div>
-            <div className="flex flex-col">
-              <span className="font-black text-xl leading-none tracking-tight bg-gradient-to-br from-foreground to-foreground/60 bg-clip-text text-transparent italic">ATTENDIX</span>
-            </div>
-          </Link>
-          <nav className="hidden sm:flex items-center gap-6">
-            <Link to="/help" className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">Help</Link>
-            <Link to="/methodology" className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">Methodology</Link>
-            <Link 
-              to="/student/id" 
-              onClick={handleIDClick}
-              className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
-            >
-              Student ID
-            </Link>
-            {isAdmin && (
-              <Link to="/admin/dashboard" className="text-sm font-bold text-primary flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/5 hover:bg-primary/10 transition-all">
-                <ShieldCheck className="w-4 h-4" />
-                Admin
-              </Link>
-            )}
-            <Link to="/lecturer/login" className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">Lecturer Portal</Link>
-          </nav>
-        </div>
-      </header>
-
-      <main className="flex-1 flex flex-col max-w-5xl mx-auto w-full p-4 pb-12">
+    <div className="flex min-h-screen flex-col bg-neutral-50 font-sans text-neutral-900">
+      <Header />
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-14">
         <Routes>
           <Route path="/" element={<Home />} />
-          <Route path="/student/register" element={<StudentRegistration />} />
-          <Route path="/student/check-in" element={<StudentCheckIn />} />
-          <Route path="/student/id" element={<StudentID />} />
-          <Route path="/lecturer/login" element={<LecturerLogin />} />
-          <Route path="/lecturer/dashboard" element={<LecturerDashboard />} />
-          <Route path="/lecturer/session/:sessionId" element={<ClassSession />} />
-          <Route path="/lecturer/history" element={<AttendanceHistory />} />
-          <Route path="/lecturer/students" element={<RegisteredStudents />} />
-          <Route path="/lecturer/analytics/:classId" element={<StudentAnalytics />} />
-          <Route path="/admin/dashboard" element={
-            <AdminRoute>
-              <AdminDashboard />
-            </AdminRoute>
-          } />
+          <Route path="/setup" element={<Setup />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/check-in" element={<CheckIn />} />
+          <Route path="/clock-in" element={<ClockIn />} />
+          <Route path="/member/id" element={<MemberId />} />
           <Route path="/help" element={<Help />} />
           <Route path="/methodology" element={<Methodology />} />
+
+          <Route path="/app" element={<StaffGuard><Dashboard /></StaffGuard>} />
+          <Route path="/app/courses" element={<StaffGuard type="institution"><Courses /></StaffGuard>} />
+          <Route path="/app/teams" element={<StaffGuard type="company"><Teams /></StaffGuard>} />
+          <Route path="/app/members" element={<StaffGuard><Members /></StaffGuard>} />
+          <Route path="/app/sessions" element={<StaffGuard type="institution"><Sessions /></StaffGuard>} />
+          <Route path="/app/sessions/:sessionId" element={<StaffGuard type="institution"><SessionLive /></StaffGuard>} />
+          <Route path="/app/board" element={<StaffGuard type="company"><CompanyBoard /></StaffGuard>} />
+          <Route path="/app/history" element={<StaffGuard><History /></StaffGuard>} />
+          <Route path="/app/reports" element={<StaffGuard><Reports /></StaffGuard>} />
+          <Route path="/app/insights" element={<StaffGuard><InsightsPage /></StaffGuard>} />
+          <Route path="/app/structure" element={<StaffGuard><Structure /></StaffGuard>} />
+          <Route path="/app/audit" element={<StaffGuard><Audit /></StaffGuard>} />
+
+          {/* Legacy routes from the previous release */}
+          <Route path="/student/register" element={<Navigate to="/register?type=institution" replace />} />
+          <Route path="/student/check-in" element={<Navigate to="/check-in" replace />} />
+          <Route path="/student/id" element={<Navigate to="/member/id" replace />} />
+          <Route path="/lecturer/login" element={<Navigate to="/login" replace />} />
+          <Route path="/lecturer/dashboard" element={<Navigate to="/app" replace />} />
+          <Route path="/lecturer/session/:sessionId" element={<LegacySession />} />
+          <Route path="/lecturer/history" element={<Navigate to="/app/history" replace />} />
+          <Route path="/lecturer/students" element={<Navigate to="/app/members" replace />} />
+          <Route path="/lecturer/analytics/:classId" element={<Navigate to="/app/reports" replace />} />
+          <Route path="/admin/dashboard" element={<Navigate to="/app" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
-
-      <footer className="py-12 bg-white border-t border-neutral-100 mt-auto relative overflow-hidden w-full">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 blur-[100px] -z-10 rounded-full translate-x-1/2 -translate-y-1/2 pointer-events-none"></div>
-        <div className="max-w-5xl mx-auto px-4">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-x-8 gap-y-10 mb-12">
-            <div className="col-span-2 md:col-span-1 flex flex-col gap-4">
-              <Link to="/" className="flex items-center gap-2 group transition-all self-start">
-                <div className="bg-primary p-1.5 rounded-xl shadow-lg shadow-primary/20 group-hover:scale-110 transition-transform duration-300">
-                  <Fingerprint className="w-5 h-5 text-primary-foreground" />
-                </div>
-                <div className="flex flex-col">
-                  <span className="font-black text-xl leading-none tracking-tight italic">ATTENDIX</span>
-                  <span className="text-[7px] font-black uppercase tracking-[0.2em] text-primary leading-none mt-1">Fidetvmedia Studio</span>
-                </div>
-              </Link>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Premium biometric attendance ecosystem engineered for precision performance.
-              </p>
-            </div>
-
-            <div className="space-y-4">
-              <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-primary/70">Navigation</h4>
-              <nav className="flex flex-col gap-2">
-                <Link to="/student/register" className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">Registration</Link>
-                <Link to="/student/check-in" className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">Check-in</Link>
-                <Link to="/student/id" onClick={handleIDClick} className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">Digital ID</Link>
-              </nav>
-            </div>
-
-            <div className="space-y-4">
-              <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-primary/70">Management</h4>
-              <nav className="flex flex-col gap-2">
-                <Link to="/lecturer/login" className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">Lecturer</Link>
-                <Link to="/help" className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">Support</Link>
-                <Link to="/methodology" className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">Methodology</Link>
-              </nav>
-            </div>
-
-            <div className="space-y-4">
-              <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-primary/70">Connect</h4>
-              <div className="flex flex-col gap-2">
-                <a href="https://wa.me/2348108889805" target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">WhatsApp</a>
-                <a href="mailto:fidelissibe@gmail.com" className="text-sm font-medium text-muted-foreground hover:text-primary transition-colors">Engineering</a>
-              </div>
-            </div>
-          </div>
-
-          <div className="pt-8 border-t border-neutral-100 flex flex-col md:flex-row items-center justify-between gap-6 text-center md:text-left">
-            <div className="space-y-1">
-              <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">© 2026 Attendix System</p>
-              <p className="text-[9px] text-muted-foreground/50 font-mono">Precision engineered in Nigeria and licensed under Fidetvmedia Studio</p>
-            </div>
-            
-            <div className="flex items-center gap-2 group cursor-default">
-              <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Powered By</span>
-              <span className="text-sm font-black italic bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent group-hover:scale-105 transition-transform">Fidetvmedia Studio</span>
-            </div>
-          </div>
+      <footer className="border-t border-neutral-200 bg-white py-8">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 text-sm text-neutral-500">
+          <p><strong className="text-neutral-900">Attendix</strong> · Passkey + 300-metre geofence + rotating codes + Artificial Intelligence insights</p>
+          <p>© {new Date().getFullYear()} FideTV Media Studio · Engineered in Nigeria</p>
         </div>
       </footer>
-      <Toaster position="top-center" />
-      <PWAInstallPrompt />
+      <Toaster position="top-center" richColors />
     </div>
   );
 }
 
 export default function App() {
-  return (
-    <Router>
-      <AppContent />
-    </Router>
-  );
+  return <Router><AuthProvider><AppContent /></AuthProvider></Router>;
 }

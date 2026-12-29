@@ -1,0 +1,490 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { QRCodeSVG } from 'qrcode.react';
+import { toast } from 'sonner';
+import {
+  Building2, Camera, CheckCircle2, Clock3, Fingerprint, GraduationCap, IdCard,
+  LogIn, MapPin, ScanLine, ShieldCheck, Sparkles, UserPlus,
+} from 'lucide-react';
+import { api, ApiError } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { createPasskey, deviceSignal, fmtDateTime, getLocation, getPasskeyAssertion, haversineMeters, passkeySupported } from '@/lib/device';
+import { btnPrimary, btnSecondary, Card, Empty, ErrorBox, Field, inputCls, Loading, Reasons, StatusBadge } from '@/components/common';
+import type { Course, Member, Organisation, Team } from '@/lib/types';
+
+export function Home() {
+  const { user, organisation } = useAuth();
+  return (
+    <div className="space-y-8">
+      <section className="overflow-hidden rounded-3xl bg-emerald-950 px-6 py-12 text-white sm:px-10">
+        <p className="text-xs font-black uppercase tracking-[0.25em] text-emerald-300">Attendix · Biometric attendance</p>
+        <h1 className="mt-3 max-w-3xl text-4xl font-black leading-tight sm:text-5xl">Attendance that verifies a person, a place and a time.</h1>
+        <p className="mt-4 max-w-2xl text-emerald-100/90">Fingerprint or face passkey on your own phone — no special device — inside a 300-metre geofence, with rotating session codes, QR sign-in and Artificial Intelligence insights that flag possible proxy patterns for human review.</p>
+        <div className="mt-7 flex flex-wrap gap-3">
+          {user ? <Link className="rounded-xl bg-white px-5 py-3 text-sm font-black text-emerald-950" to="/app">Open {organisation?.name ?? 'dashboard'}</Link>
+            : <><Link className="rounded-xl bg-white px-5 py-3 text-sm font-black text-emerald-950" to="/setup">Set up your organisation</Link>
+              <Link className="rounded-xl border border-white/40 px-5 py-3 text-sm font-black text-white" to="/login">Staff sign in</Link></>}
+        </div>
+      </section>
+      <section className="grid gap-4 md:grid-cols-2">
+        <Card title="For institutions" subtitle="Polytechnics, universities, schools and training centres">
+          <GraduationCap className="mb-3 h-8 w-8 text-emerald-800" />
+          <ul className="space-y-2 text-sm text-neutral-600">
+            <li>• Departments, programmes, levels and course registration</li>
+            <li>• Lecturer starts a course session; rotating QR + 6-digit code</li>
+            <li>• Only registered students can sign in, inside 300 metres</li>
+            <li>• Live board, flag review, attendance percentage and CSV reports</li>
+          </ul>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <Link className={btnPrimary} to="/register?type=institution"><UserPlus className="h-4 w-4" /> Student registration</Link>
+            <Link className={btnSecondary} to="/check-in"><ScanLine className="h-4 w-4" /> Student check-in</Link>
+            <Link className={btnSecondary} to="/member/id"><IdCard className="h-4 w-4" /> Digital ID</Link>
+          </div>
+        </Card>
+        <Card title="For companies & parastatals" subtitle="Private sector, government agencies, churches and establishments">
+          <Building2 className="mb-3 h-8 w-8 text-emerald-800" />
+          <ul className="space-y-2 text-sm text-neutral-600">
+            <li>• Departments/units, teams and shifts with grace minutes</li>
+            <li>• Staff clock in/out with passkey inside the workplace geofence</li>
+            <li>• Late marking and a live present / late / absent board</li>
+            <li>• Monthly payroll-ready summary with CSV export</li>
+          </ul>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <Link className={btnPrimary} to="/register?type=company"><UserPlus className="h-4 w-4" /> Staff registration</Link>
+            <Link className={btnSecondary} to="/clock-in"><Clock3 className="h-4 w-4" /> Clock in / out</Link>
+            <Link className={btnSecondary} to="/member/id"><IdCard className="h-4 w-4" /> Staff ID</Link>
+          </div>
+        </Card>
+      </section>
+      <section className="grid gap-4 sm:grid-cols-3">
+        {[
+          [Fingerprint, 'Passkey identity', 'Fingerprint/face verification stays on the member phone. The server stores only a public key.'],
+          [MapPin, '300-metre geofence', 'Sign-in is blocked outside the venue area, with the distance shown in plain language.'],
+          [Sparkles, 'Artificial Intelligence insights', 'Same-device, proxy-pair and behaviour patterns are flagged with evidence. Humans decide — never automatic punishment.'],
+        ].map(([Icon, title, text]: any) => (
+          <div key={title} className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
+            <Icon className="h-7 w-7 text-emerald-800" /><h3 className="mt-3 font-black">{title}</h3><p className="mt-1 text-sm text-neutral-500">{text}</p>
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+}
+
+export function Setup() {
+  const { setup } = useAuth(); const navigate = useNavigate();
+  const [type, setType] = useState<'institution' | 'company'>('institution');
+  const [form, setForm] = useState({ name: '', adminName: '', email: '', password: '', latitude: '', longitude: '' });
+  const [error, setError] = useState<unknown>(null); const [busy, setBusy] = useState(false);
+  const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
+  const useMyLocation = async () => {
+    try { const fix = await getLocation(); setForm((f) => ({ ...f, latitude: String(fix.latitude), longitude: String(fix.longitude) })); toast.success('Main location captured'); }
+    catch (e) { toast.error(e instanceof Error ? e.message : 'Location failed'); }
+  };
+  const submit = async (e: FormEvent) => {
+    e.preventDefault(); setBusy(true); setError(null);
+    try {
+      const r = await setup({
+        name: form.name, type, radiusM: 300,
+        latitude: form.latitude ? Number(form.latitude) : undefined,
+        longitude: form.longitude ? Number(form.longitude) : undefined,
+        admin: { name: form.adminName, email: form.email, password: form.password },
+      });
+      toast.success(`Organisation created. Invite code: ${r.organisation.invite_code ?? ''}`);
+      navigate('/app');
+    } catch (err) { setError(err); } finally { setBusy(false); }
+  };
+  return (
+    <div className="mx-auto max-w-2xl space-y-5">
+      <div><h1 className="text-3xl font-black">Set up your organisation</h1><p className="mt-1 text-neutral-500">Choose the interface once. Terminology, dashboard and reports switch automatically.</p></div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {([['institution', GraduationCap, 'Institution', 'Departments, courses, lecturers, students, matric numbers'],
+           ['company', Building2, 'Company / Parastatal', 'Units, teams, shifts, managers, staff IDs, payroll summary']] as const).map(([value, Icon, title, text]) => (
+          <button key={value} type="button" onClick={() => setType(value)}
+            className={`rounded-2xl border-2 p-5 text-left ${type === value ? 'border-emerald-800 bg-emerald-50' : 'border-neutral-200 bg-white'}`}>
+            <Icon className="h-8 w-8 text-emerald-800" /><p className="mt-2 font-black">{title}</p><p className="mt-1 text-sm text-neutral-500">{text}</p>
+          </button>
+        ))}
+      </div>
+      <Card>
+        <form onSubmit={submit} className="space-y-4">
+          <ErrorBox error={error} />
+          <Field label={type === 'institution' ? 'Institution name' : 'Organisation name'}><input required className={inputCls} value={form.name} onChange={(e) => set('name', e.target.value)} placeholder={type === 'institution' ? 'Federal Polytechnic Ukana' : 'Example Ministry / Company'} /></Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Admin full name"><input required className={inputCls} value={form.adminName} onChange={(e) => set('adminName', e.target.value)} /></Field>
+            <Field label="Admin email"><input required type="email" className={inputCls} value={form.email} onChange={(e) => set('email', e.target.value)} /></Field>
+          </div>
+          <Field label="Admin password"><input required type="password" minLength={8} className={inputCls} value={form.password} onChange={(e) => set('password', e.target.value)} /></Field>
+          <div className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+            <Field label="Main latitude (optional)"><input className={inputCls} value={form.latitude} onChange={(e) => set('latitude', e.target.value)} /></Field>
+            <Field label="Main longitude (optional)"><input className={inputCls} value={form.longitude} onChange={(e) => set('longitude', e.target.value)} /></Field>
+            <button type="button" className={btnSecondary} onClick={useMyLocation}><MapPin className="h-4 w-4" /> Use my location</button>
+          </div>
+          <p className="text-xs text-neutral-500">Default geofence radius: <strong>300 metres</strong> (plus GPS accuracy tolerance).</p>
+          <button className={`${btnPrimary} w-full`} disabled={busy}>{busy ? 'Creating…' : 'Create organisation and continue'}</button>
+        </form>
+      </Card>
+    </div>
+  );
+}
+
+export function Login() {
+  const { login } = useAuth(); const navigate = useNavigate();
+  const [email, setEmail] = useState(''); const [password, setPassword] = useState('');
+  const [error, setError] = useState<unknown>(null); const [busy, setBusy] = useState(false);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault(); setBusy(true); setError(null);
+    try { await login(email, password); navigate('/app'); }
+    catch (err) { setError(err); } finally { setBusy(false); }
+  };
+  return (
+    <div className="mx-auto max-w-md space-y-5">
+      <div><h1 className="text-3xl font-black">Staff sign in</h1><p className="mt-1 text-neutral-500">Admin, lecturer and manager accounts. Students/staff use check-in or clock-in with their passkey.</p></div>
+      <Card><form onSubmit={submit} className="space-y-4">
+        <ErrorBox error={error} />
+        <Field label="Email"><input required type="email" className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+        <Field label="Password"><input required type="password" className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+        <button className={`${btnPrimary} w-full`} disabled={busy}><LogIn className="h-4 w-4" />{busy ? 'Signing in…' : 'Sign in'}</button>
+        <p className="text-center text-sm text-neutral-500">New organisation? <Link className="font-bold text-emerald-800" to="/setup">Set it up</Link></p>
+      </form></Card>
+    </div>
+  );
+}
+
+function useOrganisationLookup(initialCode: string) {
+  const [code, setCode] = useState(initialCode);
+  const [org, setOrg] = useState<Organisation | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const lookup = async (value = code) => {
+    if (!value.trim()) { setError(new Error('Enter the organisation invite code given by your admin/lecturer/HR.')); return null; }
+    setBusy(true); setError(null);
+    try { const r = await api.publicOrganisation(value.trim()); setOrg(r.organisation); localStorage.setItem('attendix-invite-code', value.trim().toUpperCase()); return r.organisation; }
+    catch (e) { setOrg(null); setError(e); return null; }
+    finally { setBusy(false); }
+  };
+  useEffect(() => { const saved = initialCode || localStorage.getItem('attendix-invite-code') || ''; if (saved) { setCode(saved); void lookup(saved); } /* eslint-disable-next-line */ }, []);
+  return { code, setCode, org, setOrg, error, setError, busy, lookup };
+}
+
+export function Register() {
+  const [params] = useSearchParams();
+  const expectedType = params.get('type');
+  const { code, setCode, org, error, setError, busy, lookup } = useOrganisationLookup(params.get('invite') ?? '');
+  const [courses, setCourses] = useState<Course[]>([]); const [teams, setTeams] = useState<Team[]>([]);
+  const [form, setForm] = useState({ name: '', externalId: '', departmentName: '', programme: '', yearOfStudy: '', sessionYear: '', semester: '', teamId: '' });
+  const [courseIds, setCourseIds] = useState<string[]>([]);
+  const [done, setDone] = useState<Member | null>(null); const [submitting, setSubmitting] = useState(false);
+  useEffect(() => {
+    if (!org) return;
+    if (org.type === 'institution') api.publicCourses(code).then((r) => setCourses(r.courses)).catch(() => setCourses([]));
+    else api.publicTeams(code).then((r) => setTeams(r.teams)).catch(() => setTeams([]));
+  }, [org, code]);
+  const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
+  const enrolPasskey = async (member: Member) => {
+    if (!passkeySupported()) { toast.error('Passkeys are not supported in this browser. Registration is saved; enrol on your phone browser.'); return; }
+    try {
+      const options = await api.webauthnRegisterOptions(member.id);
+      const response = await createPasskey(options);
+      await api.webauthnRegisterVerify(member.id, response.response ? { ...response, ...response.response } : response);
+      toast.success('Passkey enrolled on this phone');
+      setDone({ ...member, passkey_enrolled: 1 });
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Passkey enrolment failed'); }
+  };
+  const submit = async (e: FormEvent) => {
+    e.preventDefault(); if (!org) return;
+    setSubmitting(true); setError(null);
+    try {
+      const r = await api.publicRegister(code, { ...form, courseIds, teamId: form.teamId || undefined });
+      setDone(r.member);
+      localStorage.setItem('attendix-member', JSON.stringify({ inviteCode: code.toUpperCase(), externalId: form.externalId, memberId: r.member.id, name: form.name }));
+      toast.success(r.alreadyRegistered ? 'You were already registered — profile loaded' : 'Registration complete');
+    } catch (err) { setError(err); } finally { setSubmitting(false); }
+  };
+  const downloadPdf = async () => {
+    if (!done || !org) return;
+    const { jsPDF } = await import('jspdf');
+    const doc = new jsPDF();
+    doc.setFontSize(20); doc.text('Attendix Registration', 20, 25);
+    doc.setFontSize(12);
+    doc.text([`Organisation: ${org.name}`, `Name: ${done.name}`, `${org.type === 'institution' ? 'Matric number' : 'Staff ID'}: ${done.external_id}`,
+      `Department/Unit: ${form.departmentName || '-'}`, `Invite code: ${code.toUpperCase()}`,
+      `Passkey enrolled: ${done.passkey_enrolled ? 'Yes' : 'Not yet'}`], 20, 45);
+    doc.save('attendix-registration.pdf');
+  };
+  return (
+    <div className="mx-auto max-w-2xl space-y-5">
+      <div><h1 className="text-3xl font-black">{expectedType === 'company' ? 'Staff registration' : 'Student registration'}</h1>
+      <p className="mt-1 text-neutral-500">Register once, enrol your fingerprint/face passkey, then sign attendance from your own phone.</p></div>
+      <Card title="1. Find your organisation" subtitle="Use the invite code from your admin, lecturer or HR.">
+        <div className="flex gap-2">
+          <input className={inputCls} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="e.g. FEDP-AB12C" />
+          <button className={btnPrimary} disabled={busy} onClick={() => void lookup()}>{busy ? 'Checking…' : 'Find'}</button>
+        </div>
+        <div className="mt-3"><ErrorBox error={error} /></div>
+        {org && <p className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-900"><CheckCircle2 className="h-5 w-5" />{org.name} · {org.type === 'institution' ? 'Institution interface' : 'Company / parastatal interface'}</p>}
+      </Card>
+      {org && !done && (
+        <Card title={org.type === 'institution' ? '2. Your student details & courses' : '2. Your staff details & team'}>
+          <form onSubmit={submit} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Full name"><input required className={inputCls} value={form.name} onChange={(e) => set('name', e.target.value)} /></Field>
+              <Field label={org.type === 'institution' ? 'Matric number' : 'Staff ID'}><input required className={inputCls} value={form.externalId} onChange={(e) => set('externalId', e.target.value)} /></Field>
+              <Field label={org.type === 'institution' ? 'Department' : 'Department / unit'}><input className={inputCls} value={form.departmentName} onChange={(e) => set('departmentName', e.target.value)} /></Field>
+              {org.type === 'institution' ? <>
+                <Field label="Programme"><input className={inputCls} value={form.programme} onChange={(e) => set('programme', e.target.value)} placeholder="HND / ND / BSc" /></Field>
+                <Field label="Level / year of study"><input className={inputCls} value={form.yearOfStudy} onChange={(e) => set('yearOfStudy', e.target.value)} placeholder="HND 2" /></Field>
+                <Field label="Session year"><input className={inputCls} value={form.sessionYear} onChange={(e) => set('sessionYear', e.target.value)} placeholder="2026/2027" /></Field>
+                <Field label="Semester"><select className={inputCls} value={form.semester} onChange={(e) => set('semester', e.target.value)}><option value="">Select</option><option>First</option><option>Second</option></select></Field>
+              </> : <Field label="Team / shift"><select className={inputCls} value={form.teamId} onChange={(e) => set('teamId', e.target.value)}><option value="">Select team (if assigned)</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}{t.shift_start ? ` · ${t.shift_start}-${t.shift_end ?? ''}` : ''}</option>)}</select></Field>}
+            </div>
+            {org.type === 'institution' && <div>
+              <p className="mb-2 text-xs font-bold uppercase tracking-wide text-neutral-500">Registered courses</p>
+              {courses.length ? <div className="grid gap-2 sm:grid-cols-2">{courses.map((c) => (
+                <label key={c.id} className={`flex cursor-pointer gap-2 rounded-xl border p-3 text-sm ${courseIds.includes(c.id) ? 'border-emerald-700 bg-emerald-50' : 'border-neutral-200'}`}>
+                  <input type="checkbox" checked={courseIds.includes(c.id)} onChange={(e) => setCourseIds((ids) => e.target.checked ? [...ids, c.id] : ids.filter((id) => id !== c.id))} />
+                  <span><strong>{c.course_name}</strong><br /><span className="text-neutral-500">{c.department_name ?? ''} {c.year_of_study ?? ''}</span></span>
+                </label>))}</div> : <Empty text="No courses have been created yet. Ask your lecturer/admin to add courses, then register again to select them." />}
+            </div>}
+            <button className={`${btnPrimary} w-full`} disabled={submitting}>{submitting ? 'Registering…' : 'Complete registration'}</button>
+          </form>
+        </Card>
+      )}
+      {done && org && (
+        <Card title="Registration complete" subtitle={`${done.name} · ${done.external_id} · ${org.name}`}>
+          <div className="space-y-4">
+            <p className="text-sm text-neutral-600">{done.passkey_enrolled ? 'Your passkey is enrolled on this phone.' : 'Enrol your fingerprint/face passkey now so check-in can verify it is really you.'}</p>
+            <div className="flex flex-wrap gap-2">
+              {!done.passkey_enrolled && <button className={btnPrimary} onClick={() => void enrolPasskey(done)}><Fingerprint className="h-4 w-4" /> Enrol passkey</button>}
+              <button className={btnSecondary} onClick={() => void downloadPdf()}>Download registration PDF</button>
+              <Link className={btnSecondary} to={org.type === 'institution' ? '/check-in' : '/clock-in'}>{org.type === 'institution' ? 'Go to check-in' : 'Go to clock-in'}</Link>
+              <Link className={btnSecondary} to="/member/id">View digital ID</Link>
+            </div>
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+async function memberAssertion(member: Member) {
+  if (!member.passkey_enrolled) return undefined;
+  const options = await api.webauthnAuthOptions(member.id);
+  const assertion = await getPasskeyAssertion(options);
+  return { ...assertion, ...assertion.response };
+}
+
+export function CheckIn() {
+  const [params] = useSearchParams();
+  const saved = useMemo(() => { try { return JSON.parse(localStorage.getItem('attendix-member') ?? '{}'); } catch { return {}; } }, []);
+  const { code, setCode, org, error, setError, busy, lookup } = useOrganisationLookup(params.get('invite') ?? saved.inviteCode ?? '');
+  const [externalId, setExternalId] = useState(saved.externalId ?? '');
+  const [sessionId, setSessionId] = useState(params.get('session') ?? '');
+  const [sessionCode, setSessionCode] = useState(params.get('code') ?? '');
+  const [member, setMember] = useState<Member | null>(null);
+  const [result, setResult] = useState<any>(null); const [submitting, setSubmitting] = useState(false);
+  const [distance, setDistance] = useState<string>('');
+  const scannerRef = useRef<any>(null);
+  const [scanning, setScanning] = useState(false);
+
+  const findMember = async () => {
+    if (!org) { await lookup(); return null; }
+    const r = await api.publicMember(code, externalId.trim());
+    setMember(r.member); return r.member;
+  };
+  const startScanner = async () => {
+    try {
+      const { Html5QrcodeScanner } = await import('html5-qrcode');
+      setScanning(true);
+      const scanner = new Html5QrcodeScanner('attendix-qr-reader', { fps: 10, qrbox: 240 }, false);
+      scannerRef.current = scanner;
+      scanner.render((decoded: string) => {
+        try {
+          const url = new URL(decoded);
+          setSessionId(url.searchParams.get('session') ?? sessionId);
+          setSessionCode(url.searchParams.get('code') ?? '');
+          if (url.searchParams.get('invite')) setCode(url.searchParams.get('invite')!);
+        } catch { setSessionCode(decoded.replace(/\D/g, '').slice(0, 6)); }
+        void scanner.clear().catch(() => {}); setScanning(false);
+        toast.success('Session QR scanned');
+      }, () => {});
+    } catch { setScanning(false); toast.error('Camera scanning could not start. Enter the session ID and 6-digit code instead.'); }
+  };
+  const submit = async (e: FormEvent) => {
+    e.preventDefault(); setSubmitting(true); setError(null); setResult(null);
+    try {
+      const m = member ?? await findMember();
+      if (!m) throw new Error('Find your organisation and enter your matric number first.');
+      const fix = await getLocation();
+      if (org?.latitude != null && org?.longitude != null) setDistance(`${Math.round(haversineMeters(org.latitude, org.longitude, fix.latitude, fix.longitude))} m from organisation centre (session venue is checked by the server)`);
+      const assertion = await memberAssertion(m).catch((err) => { throw new Error(`Passkey step failed: ${err instanceof Error ? err.message : err}`); });
+      const r = await api.checkIn({ sessionId: sessionId.trim(), memberId: m.id, code: sessionCode.trim(), ...fix, deviceSignal: deviceSignal(), assertion });
+      setResult(r);
+      toast.success(r.decision === 'verified' ? 'Verified — attendance recorded' : 'Recorded and flagged for lecturer review');
+    } catch (err) {
+      if (err instanceof ApiError && err.data?.decision) setResult(err.data);
+      setError(err);
+    } finally { setSubmitting(false); }
+  };
+  return (
+    <div className="mx-auto max-w-2xl space-y-5">
+      <div><h1 className="text-3xl font-black">Student check-in</h1><p className="mt-1 text-neutral-500">Scan the lecturer QR or enter the session ID and rotating 6-digit code. Passkey + location are checked by the server.</p></div>
+      <Card>
+        <form onSubmit={submit} className="space-y-4">
+          <ErrorBox error={error} />
+          <div className="flex gap-2"><input className={inputCls} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Organisation invite code" /><button type="button" className={btnSecondary} disabled={busy} onClick={() => void lookup()}>{busy ? 'Checking…' : 'Find'}</button></div>
+          {org && <p className="text-sm font-bold text-emerald-900">{org.name}</p>}
+          <Field label="Matric number"><input required className={inputCls} value={externalId} onChange={(e) => { setExternalId(e.target.value); setMember(null); }} /></Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Session ID"><input required className={inputCls} value={sessionId} onChange={(e) => setSessionId(e.target.value)} placeholder="From lecturer QR/screen" /></Field>
+            <Field label="6-digit session code"><input required inputMode="numeric" maxLength={6} className={`${inputCls} text-center text-xl font-black tracking-[0.3em]`} value={sessionCode} onChange={(e) => setSessionCode(e.target.value.replace(/\D/g, ''))} /></Field>
+          </div>
+          {!scanning ? <button type="button" className={btnSecondary} onClick={() => void startScanner()}><Camera className="h-4 w-4" /> Scan lecturer QR with camera</button>
+            : <div id="attendix-qr-reader" className="overflow-hidden rounded-xl border" />}
+          {distance && <p className="flex items-center gap-2 text-sm text-neutral-600"><MapPin className="h-4 w-4" />{distance}</p>}
+          <button className={`${btnPrimary} w-full`} disabled={submitting}><Fingerprint className="h-4 w-4" />{submitting ? 'Verifying…' : 'Verify passkey, location and sign in'}</button>
+          <p className="text-xs text-neutral-500">No passkey enrolled yet? <Link className="font-bold text-emerald-800" to="/register?type=institution">Register / enrol first</Link>. Without a passkey the attempt is flagged for lecturer review, never silently verified.</p>
+        </form>
+      </Card>
+      {result && <Card title="Check-in result">
+        <div className="space-y-2"><StatusBadge status={result.decision ?? result.status} />
+          {result.distanceM != null && <p className="text-sm">Distance from venue: <strong>{result.distanceM} m</strong> (allowed 300 m + GPS accuracy)</p>}
+          {result.riskScore != null && <p className="text-sm">Risk score: <strong>{result.riskScore}/100</strong></p>}
+          <Reasons reasons={result.reasons} /></div>
+      </Card>}
+    </div>
+  );
+}
+
+export function ClockIn() {
+  const saved = useMemo(() => { try { return JSON.parse(localStorage.getItem('attendix-member') ?? '{}'); } catch { return {}; } }, []);
+  const { code, setCode, org, error, setError, busy, lookup } = useOrganisationLookup(saved.inviteCode ?? '');
+  const [externalId, setExternalId] = useState(saved.externalId ?? '');
+  const [member, setMember] = useState<Member | null>(null); const [teams, setTeams] = useState<Team[]>([]);
+  const [teamId, setTeamId] = useState(''); const [result, setResult] = useState<any>(null); const [submitting, setSubmitting] = useState(false);
+  const find = async () => {
+    setError(null);
+    try {
+      if (!org) await lookup();
+      const r = await api.publicMember(code, externalId.trim());
+      setMember(r.member); setTeams(r.teams); setTeamId(r.teams[0]?.id ?? '');
+      if (!r.teams.length) setError(new Error('You are not assigned to a team/shift yet. Ask HR/your manager to assign you.'));
+    } catch (e) { setError(e); }
+  };
+  const submit = async (e: FormEvent) => {
+    e.preventDefault(); if (!member || !teamId) return;
+    setSubmitting(true); setError(null); setResult(null);
+    try {
+      const fix = await getLocation();
+      const assertion = await memberAssertion(member);
+      const r = await api.clock({ memberId: member.id, teamId, ...fix, deviceSignal: deviceSignal(), assertion });
+      setResult(r); toast.success(r.kind === 'clock_in' ? 'Clocked in' : 'Clocked out');
+    } catch (err) { if (err instanceof ApiError && err.data?.decision) setResult(err.data); setError(err); }
+    finally { setSubmitting(false); }
+  };
+  return (
+    <div className="mx-auto max-w-2xl space-y-5">
+      <div><h1 className="text-3xl font-black">Staff clock in / out</h1><p className="mt-1 text-neutral-500">Passkey + workplace geofence. The server marks on-time or late against your shift.</p></div>
+      <Card><div className="space-y-4">
+        <ErrorBox error={error} />
+        <div className="flex gap-2"><input className={inputCls} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Organisation invite code" /><button className={btnSecondary} disabled={busy} onClick={() => void lookup()}>{busy ? 'Checking…' : 'Find'}</button></div>
+        {org && <p className="text-sm font-bold text-emerald-900">{org.name}</p>}
+        <div className="flex gap-2"><input className={inputCls} value={externalId} onChange={(e) => setExternalId(e.target.value)} placeholder="Staff ID" /><button className={btnSecondary} onClick={() => void find()}>Load my shift</button></div>
+        {member && <form onSubmit={submit} className="space-y-4">
+          <p className="text-sm"><strong>{member.name}</strong> · {member.external_id} {member.passkey_enrolled ? '· passkey enrolled' : '· no passkey yet (will be flagged)'}</p>
+          <Field label="Team / shift"><select required className={inputCls} value={teamId} onChange={(e) => setTeamId(e.target.value)}>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}{t.shift_start ? ` · ${t.shift_start}-${t.shift_end ?? ''}` : ''}</option>)}</select></Field>
+          <button className={`${btnPrimary} w-full`} disabled={submitting || !teamId}><Clock3 className="h-4 w-4" />{submitting ? 'Verifying…' : 'Verify passkey, location and clock'}</button>
+        </form>}
+      </div></Card>
+      {result && <Card title="Clock result"><div className="space-y-2">
+        <p className="font-black capitalize">{String(result.kind ?? result.decision ?? '').replace('_', ' ')}</p>
+        {result.status && <StatusBadge status={result.status} />}<Reasons reasons={result.reasons} />
+      </div></Card>}
+    </div>
+  );
+}
+
+export function MemberId() {
+  const saved = useMemo(() => { try { return JSON.parse(localStorage.getItem('attendix-member') ?? '{}'); } catch { return {}; } }, []);
+  const { code, setCode, org, error, setError, busy, lookup } = useOrganisationLookup(saved.inviteCode ?? '');
+  const [externalId, setExternalId] = useState(saved.externalId ?? '');
+  const [data, setData] = useState<any>(null); const [loading, setLoading] = useState(false);
+  const load = async () => {
+    setLoading(true); setError(null);
+    try { if (!org) await lookup(); setData(await api.publicMember(code, externalId.trim())); }
+    catch (e) { setError(e); } finally { setLoading(false); }
+  };
+  useEffect(() => { if (saved.inviteCode && saved.externalId) void load(); /* eslint-disable-next-line */ }, []);
+  const member: Member | undefined = data?.member;
+  const qrValue = member && org ? JSON.stringify({ attendix: 'member', organisationId: org.id, inviteCode: code.toUpperCase(), memberId: member.id, externalId: member.external_id }) : '';
+  return (
+    <div className="mx-auto max-w-2xl space-y-5">
+      <div><h1 className="text-3xl font-black">Digital ID</h1><p className="mt-1 text-neutral-500">Your personal QR for lecturer/manager-confirmed sign-in when you have no device. That path is always flagged/manual with a reason.</p></div>
+      <Card><div className="space-y-3"><ErrorBox error={error} />
+        <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+          <input className={inputCls} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Invite code" />
+          <input className={inputCls} value={externalId} onChange={(e) => setExternalId(e.target.value)} placeholder="Matric / staff ID" />
+          <button className={btnPrimary} disabled={busy || loading} onClick={() => void load()}>{loading ? 'Loading…' : 'Show ID'}</button>
+        </div></div></Card>
+      {loading && <Loading />}
+      {member && org && <>
+        <section className="overflow-hidden rounded-3xl bg-emerald-950 p-6 text-white shadow-lg">
+          <div className="flex flex-wrap items-center justify-between gap-5">
+            <div>
+              <p className="text-xs font-black uppercase tracking-[0.25em] text-emerald-300">Attendix · {org.name}</p>
+              <h2 className="mt-2 text-3xl font-black">{member.name}</h2>
+              <p className="mt-1 font-mono text-emerald-100">{member.external_id}</p>
+              <p className="mt-2 text-sm text-emerald-100/80">{member.department_name ?? ''} {member.programme ?? ''} {member.year_of_study ?? ''}</p>
+              <p className="mt-3 inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-xs font-bold"><ShieldCheck className="h-4 w-4" />{member.passkey_enrolled ? 'Passkey enrolled' : 'Passkey not enrolled yet'}</p>
+            </div>
+            <div className="rounded-2xl bg-white p-3"><QRCodeSVG value={qrValue} size={170} /></div>
+          </div>
+        </section>
+        <Card title="My attendance" subtitle="Latest records from the server">
+          {data.attendance?.length ? <div className="space-y-2">{data.attendance.slice(0, 20).map((a: any) => (
+            <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-neutral-100 px-3 py-2">
+              <span className="text-sm"><strong className="capitalize">{String(a.kind).replace('_', ' ')}</strong> · {fmtDateTime(a.timestamp)}</span><StatusBadge status={a.status} />
+            </div>))}</div> : <Empty text="No attendance records yet." />}
+        </Card>
+      </>}
+    </div>
+  );
+}
+
+export function Help() {
+  return <div className="mx-auto max-w-3xl space-y-5">
+    <h1 className="text-3xl font-black">Help</h1>
+    {[
+      ['I do not have an invite code', 'Ask your admin, lecturer or HR for the organisation invite code shown on their dashboard. You need it for registration, check-in, clock-in and digital ID.'],
+      ['My passkey will not enrol', 'Use a current phone browser over HTTPS, with fingerprint/face/PIN enabled on the phone. Registration still saves without a passkey, but sign-in without one is flagged for review.'],
+      ['I am inside the hall but blocked for location', 'Allow precise location, move near a window/open area, and retry. Attendix allows 300 metres plus your GPS accuracy; the result shows the measured distance.'],
+      ['The session code expired', 'Codes rotate every 30 seconds so a photographed QR dies quickly. Use the fresh code on the lecturer screen.'],
+      ['I have no phone with me', 'Show your digital ID QR (or printed ID) to the lecturer/manager. They confirm they physically saw you and enter a reason; it is recorded as manual/flagged, never silently verified.'],
+      ['An insight flagged me', 'Insights flag possible patterns for human review. They do not prove proxy sign-in and never punish automatically. Your lecturer/manager reviews the evidence and decides.'],
+    ].map(([title, text]) => <div key={title}><Card title={title}><p className="text-sm text-neutral-600">{text}</p></Card></div>)}
+  </div>;
+}
+
+export function Methodology() {
+  return <div className="mx-auto max-w-3xl space-y-5">
+    <h1 className="text-3xl font-black">Methodology</h1>
+    <Card title="Four signals, checked together">
+      <ol className="list-decimal space-y-2 pl-5 text-sm text-neutral-600">
+        <li><strong>Who:</strong> WebAuthn passkey (fingerprint/face/device PIN). Biometrics never leave the phone; the server verifies a cryptographic assertion against the stored public key.</li>
+        <li><strong>Where:</strong> GPS distance from the session/team venue using the Haversine formula, allowed radius 300 metres plus GPS accuracy tolerance.</li>
+        <li><strong>When / which session:</strong> rotating 30-second session code/QR; only the current and previous window validate.</li>
+        <li><strong>How:</strong> hashed device signal, duplicate checks, same-device and burst patterns scored by a server-side rule engine.</li>
+      </ol>
+    </Card>
+    <Card title="Decisions">
+      <p className="text-sm text-neutral-600">Hard rules block (expired code, session not live, outside geofence, not enrolled/assigned, duplicate). Soft signals add risk points; 40+ is flagged for lecturer/manager review. Every attempt — verified, flagged or blocked — is stored with reasons and written to the audit log.</p>
+    </Card>
+    <Card title="Artificial Intelligence insights">
+      <p className="text-sm text-neutral-600">Deterministic anomaly detection looks for same-device patterns, possible proxy pairs, geofence-edge drift, sudden behaviour change and time clustering. Each insight cites evidence records and uses possible/review wording. An optional server-side language model may reword summaries; when it does, the panel labels it model-generated. Insights never prove cheating and never punish automatically.</p>
+    </Card>
+    <Card title="Architecture">
+      <p className="text-sm text-neutral-600">React frontend on Cloudflare Pages, Workers API enforcing every rule server-side, D1 database. One product, two interfaces: institution (departments/courses/sessions) and company/parastatal (units/teams/shifts/clock-in-out), selected by organisation type at setup.</p>
+    </Card>
+  </div>;
+}

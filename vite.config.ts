@@ -4,15 +4,13 @@ import path from 'path';
 import {defineConfig, loadEnv} from 'vite';
 
 export default defineConfig(({mode}) => {
-  const env = loadEnv(mode, '.', '');
+  loadEnv(mode, '.', '');
   return {
     plugins: [react(), tailwindcss()],
     define: {
       // No AI/API secrets in the frontend bundle. The Gemini key lives only
       // in the Workers API environment (see wrangler.toml).
       'process.env.GEMINI_API_KEY': JSON.stringify(''),
-      'process.env.VITE_SUPABASE_URL': JSON.stringify(env.VITE_SUPABASE_URL || process.env.VITE_SUPABASE_URL || ''),
-      'process.env.VITE_SUPABASE_ANON_KEY': JSON.stringify(env.VITE_SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || ''),
     },
     resolve: {
       alias: {
