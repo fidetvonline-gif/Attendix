@@ -1,12 +1,32 @@
 import { BrowserRouter as Router, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { Fingerprint, LogOut } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Component, Suspense, lazy, type ReactNode } from 'react';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { Loading } from '@/components/common';
 import { CheckIn, ClockIn, Help, Home, Login, MemberId, Register, Setup } from './pages/Public';
-import { Methodology } from './pages/Methodology';
+const Methodology = lazy(() => import('./pages/Methodology').then((m) => ({ default: m.Methodology })));
 import { Audit, CompanyBoard, Courses, Dashboard, History, InsightsPage, Members, Reports, SessionLive, Sessions, staffNav, Structure, Teams } from './pages/Staff';
+
+
+class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  declare props: { children: ReactNode };
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="mx-auto max-w-xl rounded-3xl border border-slate-200 bg-white/90 p-8 text-center shadow-sm">
+        <h1 className="text-2xl font-black">Something did not load</h1>
+        <p className="mt-2 text-slate-600">A fresh copy of Attendix may fix it. Your data is safe.</p>
+        <button className="mt-5 rounded-2xl bg-indigo-600 px-5 py-2.5 font-bold text-white"
+          onClick={() => { sessionStorage.removeItem('attendix-boot-retry'); location.reload(); }}>
+          Reload Attendix
+        </button>
+      </div>
+    );
+  }
+}
 
 function Header() {
   const { user, organisation, logout } = useAuth();
@@ -79,7 +99,7 @@ function AppContent() {
     <div className="relative flex min-h-screen flex-col overflow-x-hidden bg-[oklch(0.99_0.005_240)] font-sans text-slate-900"><div aria-hidden className="pointer-events-none absolute -top-40 left-1/2 h-[560px] w-[820px] max-w-[110vw] -translate-x-1/2 rounded-full bg-indigo-600/10 blur-[120px]" />
       <Header />
       <main className="relative mx-auto w-full max-w-7xl flex-1 px-4 py-8 pb-16">
-        <Routes>
+        <ErrorBoundary><Routes>
           <Route path="/" element={<Home />} />
           <Route path="/setup" element={<Setup />} />
           <Route path="/login" element={<Login />} />
@@ -89,7 +109,7 @@ function AppContent() {
           <Route path="/member/id" element={<MemberId />} />
           <Route path="/student/courses" element={<MemberId />} />
           <Route path="/help" element={<Help />} />
-          <Route path="/methodology" element={<Methodology />} />
+          <Route path="/methodology" element={<Suspense fallback={<Loading text="Loading methodology…" />}><Methodology /></Suspense>} />
 
           <Route path="/app" element={<StaffGuard><Dashboard /></StaffGuard>} />
           <Route path="/app/courses" element={<StaffGuard type="institution"><Courses /></StaffGuard>} />
@@ -116,7 +136,7 @@ function AppContent() {
           <Route path="/lecturer/analytics/:classId" element={<Navigate to="/app/reports" replace />} />
           <Route path="/admin/dashboard" element={<Navigate to="/app" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        </Routes></ErrorBoundary>
       </main>
       <footer className="relative border-t border-white/40 bg-white/70 py-8 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 text-sm text-slate-500">

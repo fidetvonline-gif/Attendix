@@ -14,6 +14,23 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // Boot guard: if a stale cached index points at a removed hashed
+      // bundle, the module fails and the page would stay blank. Reload
+      // once with a cache-busting query, then show a plain message.
+      window.__attendixBootTimer = setTimeout(function () {
+        var root = document.getElementById('root');
+        if (root && root.childElementCount > 0) return;
+        if (!sessionStorage.getItem('attendix-boot-retry')) {
+          sessionStorage.setItem('attendix-boot-retry', '1');
+          var url = new URL(location.href);
+          url.searchParams.set('fresh', Date.now().toString());
+          location.replace(url.toString());
+        } else if (root) {
+          root.innerHTML = '<div style="font-family:system-ui;padding:2rem;text-align:center"><h1>Attendix did not load</h1><p>Please check your connection and reload.</p><button onclick="sessionStorage.removeItem(\'attendix-boot-retry\');location.reload()">Reload</button></div>';
+        }
+      }, 6000);
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

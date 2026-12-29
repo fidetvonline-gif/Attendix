@@ -8,3 +8,7 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 );
+
+// App mounted: cancel the index.html boot guard.
+clearTimeout((window as unknown as { __attendixBootTimer?: number }).__attendixBootTimer);
+sessionStorage.removeItem('attendix-boot-retry');
