@@ -9,7 +9,14 @@ selected by organisation type at setup.
 ## 1. Institution interface
 
 Flow preserved from the original Attendix, upgraded with regulator data:
-student registers once — invite code, then find your institution from the
+institution creates its account with its profile code (NBTE register code;
+universities select by name from the NUC list and use its stable list id),
+the institution name shows for confirmation, and duplicates are refused
+server-side (unique profile code + regulator, migration 0004). Existing
+institution accounts link their profile code once from the dashboard.
+Student registers once — search school name, click the institution (invite
+code remains a secondary entry); if the institution has no Attendix account
+yet, registration says so clearly. Institutions come from the
 NBTE public register (all 3,668 institutions; accredited programmes
 harvested for all 208 polytechnics, 5,166 programmes) or the NUC-approved
 universities list, labelled by regulator. Approved departments are derived
@@ -105,7 +112,8 @@ testing still needs the preview domain (Phase 3).
   most tables). PBKDF2 password hashing, signed HttpOnly session cookie,
   role checks on every staff route, organisation invite codes for member
   entry, no secrets in the frontend bundle.
-- Database: D1 — organisations (institution|company, invite code), users,
+- Database: D1 — organisations (institution|company, invite code,
+  institution profile code + regulator, unique per institution), users,
   members (students/employees unified), departments, courses, enrollments,
   teams, team_members, sessions, attendance
   (verified/flagged/blocked/manual/present/late + risk + reasons),

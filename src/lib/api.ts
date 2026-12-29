@@ -68,6 +68,8 @@ export const api = {
   courseAttendance: () => request<{ courseAttendance: any[] }>('/reports/course-attendance'),
   attendanceCsvUrl: '/api/reports/attendance?format=csv',
   monthlyCsvUrl: (month: string) => `/api/reports/monthly?month=${encodeURIComponent(month)}&format=csv`,
+  resolveInstitution: (regulator: string, profileCode: string) => request<{ registered: boolean; profileCode: string; regulator: string; organisation: Organisation | null }>(`/public/institutions/${encodeURIComponent(regulator)}/${encodeURIComponent(profileCode)}`),
+  linkInstitutionProfile: (body: unknown) => post<{ organisation: Organisation }>('/organisation/profile-link', body),
   publicOrganisation: (code: string) => request<{ organisation: Organisation }>(`/public/organisations/${encodeURIComponent(code)}`),
   publicCourses: (code: string) => request<{ organisation: Organisation; courses: Course[] }>(`/public/organisations/${encodeURIComponent(code)}/courses`),
   publicTeams: (code: string) => request<{ organisation: Organisation; teams: Team[] }>(`/public/organisations/${encodeURIComponent(code)}/teams`),

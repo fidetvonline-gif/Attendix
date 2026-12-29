@@ -11,6 +11,7 @@ import { api, ApiError } from '@/lib/api';
 import {
   loadInstitutionIndex, loadDepartments, loadCurriculum, searchInstitutions,
   levelsForProgramme, sessionOptions, curriculumCourses,
+  findInstitutionByProfileCode, profileCodeOf,
 } from '@/lib/institutions';
 import type { InstitutionOption, ProgrammeOption } from '@/lib/institutions';
 import { useAuth } from '@/lib/auth';
@@ -82,18 +83,56 @@ export function Setup() {
   const [type, setType] = useState<'institution' | 'company'>('institution');
   const [form, setForm] = useState({ name: '', adminName: '', email: '', password: '', latitude: '', longitude: '' });
   const [error, setError] = useState<unknown>(null); const [busy, setBusy] = useState(false);
+  // Institution profile-code flow: enter code -> institution name shows.
+  const [regulator, setRegulator] = useState<'NBTE' | 'NUC'>('NBTE');
+  const [profileCode, setProfileCode] = useState('');
+  const [institution, setInstitution] = useState<InstitutionOption | null>(null);
+  const [alreadyRegistered, setAlreadyRegistered] = useState(false);
+  const [instIndex, setInstIndex] = useState<InstitutionOption[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [verifying, setVerifying] = useState(false);
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
+  useEffect(() => { loadInstitutionIndex().then(({ institutions }) => setInstIndex(institutions)).catch(() => {}); }, []);
+  const searchResults = useMemo(() => searchInstitutions(instIndex, searchQuery, 12), [instIndex, searchQuery]);
+  const verifyInstitution = async (inst: InstitutionOption | null, code: string) => {
+    setInstitution(inst); setAlreadyRegistered(false);
+    if (!inst) { setError(new Error('Profile code not found in the NBTE/NUC institution database. Check the code, or search by institution name below to find it.')); return; }
+    setError(null); setVerifying(true);
+    try {
+      const r = await api.resolveInstitution(inst.regulator, profileCodeOf(inst));
+      setAlreadyRegistered(r.registered);
+      if (r.registered) setError(new Error(`${inst.n} already has an Attendix account. One institution, one account — sign in as its admin instead of creating a duplicate.`));
+    } catch { /* resolution check is advisory; server enforces duplicates */ }
+    finally { setVerifying(false); }
+    void code;
+  };
+  const verifyByCode = () => {
+    const inst = findInstitutionByProfileCode(instIndex, regulator, profileCode) as InstitutionOption | null;
+    void verifyInstitution(inst, profileCode);
+  };
+  const pickFromSearch = (inst: InstitutionOption) => {
+    setRegulator(inst.regulator); setProfileCode(profileCodeOf(inst)); setSearchQuery('');
+    void verifyInstitution(inst, profileCodeOf(inst));
+  };
   const useMyLocation = async () => {
     try { const fix = await getLocation(); setForm((f) => ({ ...f, latitude: String(fix.latitude), longitude: String(fix.longitude) })); toast.success('Main location captured'); }
     catch (e) { toast.error(e instanceof Error ? e.message : 'Location failed'); }
   };
   const submit = async (e: FormEvent) => {
-    e.preventDefault(); setBusy(true); setError(null);
+    e.preventDefault();
+    if (type === 'institution' && !institution) { setError(new Error('Enter your institution profile code and verify it first — your institution name will show before you proceed.')); return; }
+    if (type === 'institution' && alreadyRegistered) { setError(new Error('This institution already has an Attendix account. Sign in as its admin.')); return; }
+    setBusy(true); setError(null);
     try {
       const r = await setup({
-        name: form.name, type, radiusM: 300,
+        name: type === 'institution' ? institution!.n : form.name, type, radiusM: 300,
         latitude: form.latitude ? Number(form.latitude) : undefined,
         longitude: form.longitude ? Number(form.longitude) : undefined,
+        ...(type === 'institution' && institution ? {
+          profileCode: profileCodeOf(institution), profileRegulator: institution.regulator,
+          institutionName: institution.n, institutionType: institution.t,
+          institutionState: institution.s, institutionOwnership: institution.o,
+        } : {}),
         admin: { name: form.adminName, email: form.email, password: form.password },
       });
       toast.success(`Organisation created. Invite code: ${r.organisation.invite_code ?? ''}`);
@@ -115,7 +154,42 @@ export function Setup() {
       <Card>
         <form onSubmit={submit} className="space-y-4">
           <ErrorBox error={error} />
-          <Field label={type === 'institution' ? 'Institution name' : 'Organisation name'}><input required className={inputCls} value={form.name} onChange={(e) => set('name', e.target.value)} placeholder={type === 'institution' ? 'Federal Polytechnic Ukana' : 'Example Ministry / Company'} /></Field>
+          {type === 'institution' ? <>
+            <div>
+              <p className="text-sm font-black">1. Institution profile code</p>
+              <p className="mt-1 text-xs text-neutral-500">Polytechnics and technical institutions: your NBTE register profile code (e.g. Federal Polytechnic, Ukana is 100253). Universities: search by name below and select your university — its code will fill in. One institution, one Attendix account; duplicates are not created.</p>
+              <div className="mt-3 flex gap-2">
+                <select className="rounded-xl border border-neutral-300 px-2 text-sm font-bold" value={regulator}
+                  onChange={(e) => { setRegulator(e.target.value as 'NBTE' | 'NUC'); setInstitution(null); }}>
+                  <option value="NBTE">NBTE</option><option value="NUC">NUC</option>
+                </select>
+                <input className={inputCls} value={profileCode} placeholder={regulator === 'NBTE' ? 'NBTE profile code e.g. 100253' : 'University code (or search by name below)'}
+                  onChange={(e) => { setProfileCode(e.target.value); setInstitution(null); setAlreadyRegistered(false); }} />
+                <button type="button" className={btnPrimary} disabled={verifying || !instIndex.length} onClick={verifyByCode}>{verifying ? 'Checking…' : 'Verify'}</button>
+              </div>
+              {institution && <p className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-900">
+                <CheckCircle2 className="h-5 w-5 shrink-0" />
+                <span>{institution.n}<br /><span className="font-normal text-emerald-800">{institution.t} · {institution.o}{institution.s ? ` · ${institution.s}` : ''} · {institution.regulator} profile code {profileCodeOf(institution)}{institution.c ? ` · ${institution.c} approved programmes` : ''}</span></span>
+              </p>}
+              <div className="mt-3">
+                <Field label="Don't know the code? Search by institution name">
+                  <input className={inputCls} value={searchQuery} placeholder="Search institution name…"
+                    onChange={(e) => setSearchQuery(e.target.value)} />
+                </Field>
+                {searchQuery.trim().length >= 2 && <div className="mt-2 max-h-56 space-y-1 overflow-y-auto">
+                  {searchResults.length ? searchResults.map((inst) => (
+                    <button key={`${inst.regulator}-${inst.id}`} type="button" onClick={() => pickFromSearch(inst)}
+                      className="block w-full rounded-xl border border-neutral-200 px-3 py-2 text-left text-sm hover:border-emerald-700 hover:bg-emerald-50">
+                      <strong>{inst.n}</strong><br />
+                      <span className="text-neutral-500">{inst.t} · {inst.o}{inst.s ? ` · ${inst.s}` : ''} · {inst.regulator} code {profileCodeOf(inst)}</span>
+                    </button>)) : <Empty text="No institution matches that search. Check the spelling." />}
+                </div>}
+              </div>
+            </div>
+            <p className="text-sm font-black">2. Admin account</p>
+          </> : (
+            <Field label="Organisation name"><input required className={inputCls} value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="Example Ministry / Company" /></Field>
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Admin full name"><input required className={inputCls} value={form.adminName} onChange={(e) => set('adminName', e.target.value)} /></Field>
             <Field label="Admin email"><input required type="email" className={inputCls} value={form.email} onChange={(e) => set('email', e.target.value)} /></Field>
@@ -127,7 +201,8 @@ export function Setup() {
             <button type="button" className={btnSecondary} onClick={useMyLocation}><MapPin className="h-4 w-4" /> Use my location</button>
           </div>
           <p className="text-xs text-neutral-500">Default geofence radius: <strong>300 metres</strong> (plus GPS accuracy tolerance).</p>
-          <button className={`${btnPrimary} w-full`} disabled={busy}>{busy ? 'Creating…' : 'Create organisation and continue'}</button>
+          <button className={`${btnPrimary} w-full`} disabled={busy || (type === 'institution' && (!institution || alreadyRegistered))}>{busy ? 'Creating…' : type === 'institution' ? 'Create institution account and continue' : 'Create organisation and continue'}</button>
+          {alreadyRegistered && <p className="text-center text-sm text-neutral-500">Already set up? <Link className="font-bold text-emerald-800" to="/login">Staff sign in</Link></p>}
         </form>
       </Card>
     </div>
@@ -157,7 +232,7 @@ export function Login() {
   );
 }
 
-function useOrganisationLookup(initialCode: string) {
+function useOrganisationLookup(initialCode: string, autoSaved = true) {
   const [code, setCode] = useState(initialCode);
   const [org, setOrg] = useState<Organisation | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -169,14 +244,18 @@ function useOrganisationLookup(initialCode: string) {
     catch (e) { setOrg(null); setError(e); return null; }
     finally { setBusy(false); }
   };
-  useEffect(() => { const saved = initialCode || localStorage.getItem('attendix-invite-code') || ''; if (saved) { setCode(saved); void lookup(saved); } /* eslint-disable-next-line */ }, []);
+  useEffect(() => { const saved = initialCode || (autoSaved ? localStorage.getItem('attendix-invite-code') || '' : ''); if (saved) { setCode(saved); void lookup(saved); } /* eslint-disable-next-line */ }, []);
   return { code, setCode, org, setOrg, error, setError, busy, lookup };
 }
 
 export function Register() {
   const [params] = useSearchParams();
   const expectedType = params.get('type');
-  const { code, setCode, org, error, setError, busy, lookup } = useOrganisationLookup(params.get('invite') ?? '');
+  const institutionFlow = expectedType !== 'company';
+  const { code, setCode, org, setOrg, error, setError, busy, lookup } = useOrganisationLookup(params.get('invite') ?? '', !institutionFlow);
+  const [entryMode, setEntryMode] = useState<'school' | 'invite'>(params.get('invite') ? 'invite' : 'school');
+  const [schoolNotRegistered, setSchoolNotRegistered] = useState<InstitutionOption | null>(null);
+  const [resolvingSchool, setResolvingSchool] = useState(false);
   const [courses, setCourses] = useState<Course[]>([]); const [teams, setTeams] = useState<Team[]>([]);
   const [form, setForm] = useState({ name: '', externalId: '', departmentName: '', programme: '', yearOfStudy: '', sessionYear: '', semester: '', teamId: '' });
   const [courseIds, setCourseIds] = useState<string[]>([]);
@@ -191,11 +270,16 @@ export function Register() {
   const [curriculum, setCurriculum] = useState<any>(null);
   const [curriculumSelected, setCurriculumSelected] = useState<string[]>([]);
   useEffect(() => {
+    if (institutionFlow) {
+      loadInstitutionIndex().then(({ institutions, nbteMeta }) => { setInstIndex(institutions); setInstMeta(nbteMeta); }).catch(() => {});
+      loadCurriculum().then(setCurriculum).catch(() => {});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
     if (!org) return;
     if (org.type === 'institution') {
       api.publicCourses(code).then((r) => setCourses(r.courses)).catch(() => setCourses([]));
-      loadInstitutionIndex().then(({ institutions, nbteMeta }) => { setInstIndex(institutions); setInstMeta(nbteMeta); }).catch(() => {});
-      loadCurriculum().then(setCurriculum).catch(() => {});
     } else api.publicTeams(code).then((r) => setTeams(r.teams)).catch(() => setTeams([]));
   }, [org, code]);
   const instResults = useMemo(() => searchInstitutions(instIndex, instQuery, 30), [instIndex, instQuery]);
@@ -205,6 +289,22 @@ export function Register() {
     setCurriculumSelected([]);
     const { departments: depts, sourceNote } = await loadDepartments(inst);
     setDepartments(depts); setDeptNote(sourceNote);
+  };
+  // Student entry: search school name, click the institution. If it has an
+  // Attendix account, proceed into its registration; otherwise explain.
+  const chooseSchool = async (inst: InstitutionOption) => {
+    setResolvingSchool(true); setError(null); setSchoolNotRegistered(null);
+    try {
+      const r = await api.resolveInstitution(inst.regulator, profileCodeOf(inst));
+      if (r.registered && r.organisation?.invite_code) {
+        setCode(r.organisation.invite_code);
+        const found = await lookup(r.organisation.invite_code);
+        if (found) await chooseInstitution(inst);
+      } else {
+        setOrg(null); setInstitution(null); setSchoolNotRegistered(inst); setInstQuery(inst.n);
+      }
+    } catch (e) { setError(e); }
+    finally { setResolvingSchool(false); }
   };
   const deptProgrammes = departments.find((d) => d.department === form.departmentName)?.programmes ?? [];
   const levelOptions = form.programme ? levelsForProgramme(form.programme, institution?.t ?? '') : [];
@@ -262,6 +362,39 @@ export function Register() {
     <div className="mx-auto max-w-2xl space-y-5">
       <div><h1 className="text-3xl font-black">{expectedType === 'company' ? 'Staff registration' : 'Student registration'}</h1>
       <p className="mt-1 text-neutral-500">Register once, enrol your fingerprint/face passkey, then sign attendance from your own phone.</p></div>
+      {institutionFlow && entryMode === 'school' ? (
+      <Card title="1. Find your school" subtitle="Search your school name and click your institution — no code needed.">
+        <input className={inputCls} value={instQuery} placeholder="Search school name… e.g. Federal Polytechnic Ukana, University of Lagos"
+          onChange={(e) => { setInstQuery(e.target.value); setSchoolNotRegistered(null); }} />
+        <p className="mt-1 text-xs text-neutral-500">
+          {instIndex.length ? `${instIndex.length.toLocaleString()} institutions — NBTE register and NUC-approved universities${instMeta?.harvestedAt ? `, as at ${instMeta.harvestedAt}` : ''}.` : 'Loading institution database…'}
+        </p>
+        <div className="mt-3"><ErrorBox error={error} /></div>
+        {!org && instQuery.trim().length >= 2 && !schoolNotRegistered && (
+          <div className="mt-2 max-h-72 space-y-1 overflow-y-auto">
+            {instResults.length ? instResults.map((inst) => (
+              <button key={`${inst.regulator}-${inst.id}`} type="button" disabled={resolvingSchool} onClick={() => void chooseSchool(inst)}
+                className="block w-full rounded-xl border border-neutral-200 px-3 py-2 text-left text-sm hover:border-emerald-700 hover:bg-emerald-50">
+                <strong>{inst.n}</strong><br />
+                <span className="text-neutral-500">{inst.t} · {inst.o}{inst.s ? ` · ${inst.s}` : ''} · {inst.regulator}</span>
+              </button>)) : <Empty text="No institution matches that search. Check the spelling of your school name." />}
+          </div>
+        )}
+        {resolvingSchool && <p className="mt-2 text-sm text-neutral-500">Checking your institution on Attendix…</p>}
+        {schoolNotRegistered && (
+          <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <p><strong>{schoolNotRegistered.n}</strong> has not created its Attendix account yet, so student registration is not open for it here.</p>
+            <p className="mt-1">Ask your institution admin, lecturer or SUG to set up the institution account with its {schoolNotRegistered.regulator} profile code ({profileCodeOf(schoolNotRegistered)}), then come back and search your school again.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Link className={btnSecondary} to="/setup">Register this institution</Link>
+              <button type="button" className={btnSecondary} onClick={() => { setSchoolNotRegistered(null); setInstQuery(''); }}>Search another school</button>
+            </div>
+          </div>
+        )}
+        {org && <p className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-900"><CheckCircle2 className="h-5 w-5" />{org.name} · Institution interface</p>}
+        <p className="mt-3 text-sm text-neutral-500">Have an invite code from your lecturer/admin? <button type="button" className="font-bold text-emerald-800" onClick={() => setEntryMode('invite')}>Use invite code instead</button></p>
+      </Card>
+      ) : (
       <Card title="1. Find your organisation" subtitle="Use the invite code from your admin, lecturer or HR.">
         <div className="flex gap-2">
           <input className={inputCls} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="e.g. FEDP-AB12C" />
@@ -269,7 +402,9 @@ export function Register() {
         </div>
         <div className="mt-3"><ErrorBox error={error} /></div>
         {org && <p className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-900"><CheckCircle2 className="h-5 w-5" />{org.name} · {org.type === 'institution' ? 'Institution interface' : 'Company / parastatal interface'}</p>}
+        {institutionFlow && <p className="mt-3 text-sm text-neutral-500">No code? <button type="button" className="font-bold text-emerald-800" onClick={() => setEntryMode('school')}>Search your school name instead</button></p>}
       </Card>
+      )}
       {org && !done && (
         <Card title={org.type === 'institution' ? '2. Your student details & courses' : '2. Your staff details & team'}>
           <form onSubmit={submit} className="space-y-4">
@@ -283,13 +418,13 @@ export function Register() {
             </div>
             {org.type === 'institution' && <>
               <div>
-                <Field label="Find your institution">
+                {!institution && <Field label="Find your institution">
                   <input className={inputCls} value={instQuery} placeholder="Search polytechnics, universities, colleges… e.g. Federal Polytechnic Ukana"
                     onChange={(e) => { setInstQuery(e.target.value); setInstitution(null); }} />
-                </Field>
-                <p className="mt-1 text-xs text-neutral-500">
+                </Field>}
+                {!institution && <p className="mt-1 text-xs text-neutral-500">
                   {instIndex.length ? `${instIndex.length.toLocaleString()} institutions — NBTE register (polytechnics & technical institutions) and NUC-approved universities${instMeta?.harvestedAt ? `, as at ${instMeta.harvestedAt}` : ''}.` : 'Loading institution database…'}
-                </p>
+                </p>}
                 {!institution && instQuery.trim().length >= 2 && (
                   <div className="mt-2 max-h-64 space-y-1 overflow-y-auto">
                     {instResults.length ? instResults.map((inst) => (
@@ -572,7 +707,8 @@ export function Help() {
   return <div className="mx-auto max-w-3xl space-y-5">
     <h1 className="text-3xl font-black">Help</h1>
     {[
-      ['I do not have an invite code', 'Ask your admin, lecturer or HR for the organisation invite code shown on their dashboard. You need it for registration, check-in, clock-in and digital ID.'],
+      ['I do not have an invite code', 'Students: search your school name on the registration page and click your institution — no code needed. If your institution has not created its Attendix account yet, ask your admin/lecturer/SUG to set it up with the institution profile code. Staff: ask HR for the organisation invite code.'],
+      ['How does an institution create its account?', 'Go to Set up your organisation, choose Institution, enter the institution profile code (NBTE register code for polytechnics/technical institutions; universities search by name and select). Your institution name shows for confirmation before the admin account is created. One institution, one Attendix account — duplicates are refused.'],
       ['My passkey will not enrol', 'Use a current phone browser over HTTPS, with fingerprint/face/PIN enabled on the phone. Registration still saves without a passkey, but sign-in without one is flagged for review.'],
       ['I am inside the hall but blocked for location', 'Allow precise location, move near a window/open area, and retry. Attendix allows 300 metres plus your GPS accuracy; the result shows the measured distance.'],
       ['The session code expired', 'Codes rotate every 30 seconds so a photographed QR dies quickly. Use the fresh code on the lecturer screen.'],

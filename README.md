@@ -21,15 +21,25 @@ Public/member screens (no staff account needed, organisation invite code):
 
 - Home with institution and company entry points
 - Organisation setup with type selection; staff sign-in with role-based,
-  organisation-type-aware routing and guards
+  organisation-type-aware routing and guards. Institution accounts are
+  created with the institution profile code (NBTE register code, e.g.
+  Federal Polytechnic, Ukana = 100253; universities select by name from the
+  NUC list, whose stable list id is their code in our dataset): the
+  institution name/type/state shows for confirmation, and one Attendix
+  organisation per profile code + regulator is enforced server-side
+  (migration 0004 unique index) — duplicates are refused. Existing
+  institution accounts link their profile code once from the dashboard.
 - Student/staff self-registration, passkey enrolment, registration PDF.
-  Student flow: invite code → find your institution (all 3,668 NBTE-register
+  Student flow: search school name → click your institution (all 3,668 NBTE-register
   institutions plus NUC-approved universities, labelled by regulator) →
   approved department → approved programme (accreditation status shown) →
   level (ND1/ND2, HND1/HND2, or 100–500 Level for universities) → session →
   semester → registered courses from the NBTE curriculum where sourced
   (20 programmes), otherwise institution courses, honestly labelled.
   Curriculum courses create/find real course records and enrollments.
+  If the institution has no Attendix account yet, registration explains
+  that clearly and points to institution setup. Invite code remains as a
+  secondary entry ("Have an invite code?").
   Data: `public/data/nbte/` + `public/data/nuc/`, refresh with
   `node scripts/harvest-nbte.mjs` (polite, cached, resumable)
 - Student check-in: camera QR scan or session ID + rotating 6-digit code,
@@ -62,8 +72,8 @@ every screen now reads/writes through `/api`.
   (SPA fallback via `public/_redirects`)
 - API: Cloudflare Workers via Pages Functions (`functions/api/[[path]].js`
   -> `worker/api.js`), all attendance rules enforced server-side
-- Database: Cloudflare D1 (`migrations/0001_init.sql`,
-  `migrations/0002_invite_code.sql`)
+- Database: Cloudflare D1 (`migrations/0001_init.sql` …
+  `migrations/0004_institution_profile.sql`)
 - Auth: PBKDF2-hashed passwords + signed HttpOnly session cookie for
   admin/lecturer/manager; WebAuthn passkeys for members
   (`worker/lib/webauthn.js`, ES256/RS256 assertion verification)

@@ -8,6 +8,8 @@ import {
   MapPin, Play, Plus, ScanLine, Sparkles, Square, Trash2, Users,
 } from 'lucide-react';
 import { api } from '@/lib/api';
+import { loadInstitutionIndex, findInstitutionByProfileCode, profileCodeOf, searchInstitutions } from '@/lib/institutions';
+import type { InstitutionOption } from '@/lib/institutions';
 import { useAuth } from '@/lib/auth';
 import { fmtDateTime, getLocation } from '@/lib/device';
 import { btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, Field, inputCls, Loading, Reasons, Stat, StatusBadge, useAsync, usePolling } from '@/components/common';
@@ -29,7 +31,8 @@ export function Dashboard() {
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><p className="text-xs font-black uppercase tracking-widest text-emerald-800">{institution ? 'Institution interface' : 'Company / parastatal interface'}</p>
       <h1 className="text-3xl font-black">{organisation?.name}</h1>
-      <p className="text-neutral-500">Welcome, {user?.name} ({user?.role}). Invite code: <strong className="font-mono text-neutral-900">{organisation?.invite_code ?? '—'}</strong></p></div>
+      <p className="text-neutral-500">Welcome, {user?.name} ({user?.role}). Invite code: <strong className="font-mono text-neutral-900">{organisation?.invite_code ?? '—'}</strong>
+      {institution && organisation?.profile_code && <> · {organisation.profile_regulator} profile code: <strong className="font-mono text-neutral-900">{organisation.profile_code}</strong></>}</p></div>
       <div className="flex gap-2">
         {institution ? <Link className={btnPrimary} to="/app/sessions"><Play className="h-4 w-4" /> Start session</Link>
           : <Link className={btnPrimary} to="/app/board"><ClipboardList className="h-4 w-4" /> Live board</Link>}
@@ -37,6 +40,7 @@ export function Dashboard() {
       </div>
     </div>
     <ErrorBox error={error} />
+    {institution && !organisation?.profile_code && user?.role === 'admin' && <LinkInstitutionProfile />}
     {s && <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <Stat label={memberWord(institution)} value={s.members} />
       {institution ? <><Stat label="Courses" value={s.courses} /><Stat label="Live sessions" value={s.activeSessions} /></>
@@ -55,6 +59,69 @@ export function Dashboard() {
       <InsightsPanel compact initial={insights} />
     </div>
   </div>;
+}
+
+/** Existing institution accounts link their NBTE/NUC profile code once,
+ *  so students can find the school by name and duplicates are prevented. */
+function LinkInstitutionProfile() {
+  const { organisation, refresh } = useAuth();
+  const [regulator, setRegulator] = useState<'NBTE' | 'NUC'>('NBTE');
+  const [code, setCode] = useState('');
+  const [index, setIndex] = useState<InstitutionOption[]>([]);
+  const [found, setFound] = useState<InstitutionOption | null>(null);
+  const [query, setQuery] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  useEffect(() => { loadInstitutionIndex().then(({ institutions }) => setIndex(institutions)).catch(() => {}); }, []);
+  const results = useMemo(() => searchInstitutions(index, query, 8), [index, query]);
+  const verify = () => {
+    const inst = findInstitutionByProfileCode(index, regulator, code) as InstitutionOption | null;
+    setFound(inst);
+    setError(inst ? null : new Error('Profile code not found. Check the code, or search by institution name to find it.'));
+  };
+  const pick = (inst: InstitutionOption) => { setRegulator(inst.regulator); setCode(profileCodeOf(inst)); setFound(inst); setQuery(''); setError(null); };
+  const link = async () => {
+    if (!found) return;
+    setBusy(true); setError(null);
+    try {
+      await api.linkInstitutionProfile({
+        profileCode: profileCodeOf(found), profileRegulator: found.regulator,
+        institutionName: found.n, institutionType: found.t,
+        institutionState: found.s, institutionOwnership: found.o,
+      });
+      toast.success(`Linked ${found.n} (${found.regulator} profile code ${profileCodeOf(found)}). Students can now find your school by name.`);
+      await refresh();
+    } catch (e) { setError(e); } finally { setBusy(false); }
+  };
+  return <Card title="Link your institution profile code"
+    subtitle={`${organisation?.name ?? 'Your institution'} was set up before profile codes. Link it once so students find your school by name and no duplicate account can be created.`}>
+    <div className="space-y-3">
+      <ErrorBox error={error} />
+      <div className="flex gap-2">
+        <select className="rounded-xl border border-neutral-300 px-2 text-sm font-bold" value={regulator}
+          onChange={(e) => { setRegulator(e.target.value as 'NBTE' | 'NUC'); setFound(null); }}>
+          <option value="NBTE">NBTE</option><option value="NUC">NUC</option>
+        </select>
+        <input className={inputCls} value={code} placeholder="Institution profile code e.g. 100253"
+          onChange={(e) => { setCode(e.target.value); setFound(null); }} />
+        <button type="button" className={btnSecondary} disabled={!index.length} onClick={verify}>Verify</button>
+      </div>
+      <Field label="Or search by institution name">
+        <input className={inputCls} value={query} placeholder="Search institution name…" onChange={(e) => setQuery(e.target.value)} />
+      </Field>
+      {query.trim().length >= 2 && <div className="max-h-48 space-y-1 overflow-y-auto">
+        {results.map((inst) => (
+          <button key={`${inst.regulator}-${inst.id}`} type="button" onClick={() => pick(inst)}
+            className="block w-full rounded-xl border border-neutral-200 px-3 py-2 text-left text-sm hover:border-emerald-700 hover:bg-emerald-50">
+            <strong>{inst.n}</strong> <span className="text-neutral-500">· {inst.t} · {inst.regulator} code {profileCodeOf(inst)}</span>
+          </button>))}
+      </div>}
+      {found && <div className="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-900">
+        {found.n} · {found.t} · {found.o}{found.s ? ` · ${found.s}` : ''} · {found.regulator} profile code {profileCodeOf(found)}
+        <div className="mt-3"><button type="button" className={btnPrimary} disabled={busy} onClick={() => void link()}>{busy ? 'Linking…' : 'Link this profile to my account'}</button></div>
+      </div>}
+    </div>
+  </Card>;
 }
 
 export function InsightsPanel({ compact = false, initial }: { compact?: boolean; initial?: any }) {
@@ -613,6 +680,7 @@ export function Reports() {
 
 const AUDIT_LABELS: Record<string, string> = {
   'organisation.created': 'Organisation created',
+  'organisation.profile_linked': 'Institution profile linked',
   'auth.login': 'Staff signed in',
   'auth.login_failed': 'Failed sign-in attempt',
   'auth.logout': 'Staff signed out',

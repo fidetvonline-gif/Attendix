@@ -51,25 +51,99 @@ export async function handleApi(request, env) {
     if (path === 'health' && method === 'GET') return json({ ok: true, service: 'attendix-api' });
 
     // ---------- organisation setup (chooses the interface) ----------
+    // Institution accounts are created with the institution profile code
+    // (NBTE register code, or stable NUC list id for universities). One
+    // Attendix organisation per profile code + regulator: no duplicates.
     if (path === 'organisations' && method === 'POST') {
-      const { name, type, admin, latitude, longitude, radiusM } = body;
+      const { type, admin, latitude, longitude, radiusM } = body;
+      const profile = type === 'institution' ? readProfile(body) : null;
+      if (profile?.error) return fail(400, profile.error);
+      const name = String(body.name || profile?.institutionName || '').trim();
       if (!name || !['institution', 'company'].includes(type)) return fail(400, 'name and type (institution|company) required');
       if (!admin?.name || !admin?.email || !admin?.password) return fail(400, 'admin name, email and password required');
+      let profileLinked = false;
+      if (profile) {
+        const existing = await orgByProfile(db, profile.regulator, profile.code);
+        if (existing === 'unmigrated') {
+          // Migration 0004 not applied yet: create the account, profile
+          // linking completes once the migration lands (admin can link).
+        } else if (existing) {
+          return fail(409, `${existing.name} already has an Attendix account for profile code ${profile.code}. Sign in as its admin, or ask the institution admin for access — duplicate institution accounts are not created.`);
+        } else profileLinked = true;
+      }
       const orgId = randomId();
       const adminId = randomId();
       const inviteCode = makeInviteCode(name);
-      await db.batch([
-        db.prepare('INSERT INTO organisations (id,name,type,latitude,longitude,radius_m,invite_code) VALUES (?,?,?,?,?,?,?)')
-          .bind(orgId, name, type, latitude ?? null, longitude ?? null, radiusM ?? DEFAULT_RADIUS_M, inviteCode),
-        db.prepare('INSERT INTO users (id,organisation_id,name,email,password_hash,role) VALUES (?,?,?,?,?,?)')
-          .bind(adminId, orgId, admin.name, admin.email.toLowerCase(), await hashPassword(admin.password), 'admin'),
-      ]);
+      const insertUser = db.prepare('INSERT INTO users (id,organisation_id,name,email,password_hash,role) VALUES (?,?,?,?,?,?)')
+        .bind(adminId, orgId, admin.name, admin.email.toLowerCase(), await hashPassword(admin.password), 'admin');
+      try {
+        await db.batch([
+          profileLinked
+            ? db.prepare(`INSERT INTO organisations (id,name,type,latitude,longitude,radius_m,invite_code,
+                profile_code,profile_regulator,institution_type,institution_state,institution_ownership)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
+              .bind(orgId, name, type, latitude ?? null, longitude ?? null, radiusM ?? DEFAULT_RADIUS_M, inviteCode,
+                profile.code, profile.regulator, profile.institutionType, profile.institutionState, profile.institutionOwnership)
+            : db.prepare('INSERT INTO organisations (id,name,type,latitude,longitude,radius_m,invite_code) VALUES (?,?,?,?,?,?,?)')
+              .bind(orgId, name, type, latitude ?? null, longitude ?? null, radiusM ?? DEFAULT_RADIUS_M, inviteCode),
+          insertUser,
+        ]);
+      } catch (err) {
+        if (/unique|constraint/i.test(err.message ?? '')) {
+          return fail(409, 'This institution profile code already has an Attendix account. Sign in as its admin — duplicate institution accounts are not created.');
+        }
+        throw err;
+      }
       await audit('organisation.created', 'organisation', orgId,
-        { name, type, inviteCode, adminName: admin.name, adminEmail: admin.email.toLowerCase() },
+        { name, type, inviteCode, adminName: admin.name, adminEmail: admin.email.toLowerCase(),
+          profileCode: profile?.code ?? null, profileRegulator: profile?.regulator ?? null, profileLinked },
         { organisationId: orgId, actorId: adminId });
       const token = await signSession({ sub: adminId, organisationId: orgId, role: 'admin', name: admin.name }, env.SESSION_SECRET);
-      return json({ organisation: { id: orgId, name, type, invite_code: inviteCode }, user: { id: adminId, name: admin.name, role: 'admin' } },
+      return json({ organisation: { id: orgId, name, type, invite_code: inviteCode,
+          profile_code: profileLinked ? profile.code : null,
+          profile_regulator: profileLinked ? profile.regulator : null,
+          institution_type: profile?.institutionType ?? null,
+          institution_state: profile?.institutionState ?? null },
+        user: { id: adminId, name: admin.name, role: 'admin' },
+        profileLinked: profile ? profileLinked : undefined },
         201, { 'set-cookie': sessionCookie(token) });
+    }
+
+    // Link an existing organisation to its institution profile code
+    // (e.g. an institution account created before profile codes existed).
+    if (path === 'organisation/profile-link' && method === 'POST') {
+      const denied = requireRole('admin'); if (denied) return denied;
+      const org = await orgById(db, auth.organisationId);
+      if (!org || org.type !== 'institution') return fail(400, 'Only institution accounts link a profile code');
+      const profile = readProfile(body);
+      if (!profile || profile.error) return fail(400, profile?.error ?? 'profileCode and profileRegulator (NBTE|NUC) required');
+      const existing = await orgByProfile(db, profile.regulator, profile.code);
+      if (existing === 'unmigrated') return fail(503, 'Profile linking is not available yet — database migration 0004 must be applied first.');
+      if (existing && existing.id !== org.id) {
+        return fail(409, `${existing.name} already holds profile code ${profile.code} on Attendix. One institution, one account — contact that admin instead of creating a duplicate.`);
+      }
+      await db.prepare(`UPDATE organisations SET profile_code=?, profile_regulator=?,
+          institution_type=COALESCE(?,institution_type), institution_state=COALESCE(?,institution_state),
+          institution_ownership=COALESCE(?,institution_ownership) WHERE id=?`)
+        .bind(profile.code, profile.regulator, profile.institutionType, profile.institutionState,
+          profile.institutionOwnership, org.id).run();
+      await audit('organisation.profile_linked', 'organisation', org.id,
+        { profileCode: profile.code, profileRegulator: profile.regulator, institutionName: profile.institutionName });
+      return json({ organisation: await orgById(db, org.id) });
+    }
+
+    // Public: does this institution (by profile code) have an Attendix
+    // account students can register into? Only public fields returned.
+    if (segments[0] === 'public' && segments[1] === 'institutions' && segments[2] && segments[3] && method === 'GET') {
+      const regulator = segments[2].toUpperCase();
+      const code = decodeURIComponent(segments[3]).trim().toLowerCase();
+      if (!['NBTE', 'NUC'].includes(regulator)) return fail(400, 'Regulator must be NBTE or NUC');
+      const org = await orgByProfile(db, regulator, code);
+      if (org === 'unmigrated' || !org) {
+        return json({ registered: false, profileCode: code, regulator, organisation: null });
+      }
+      return json({ registered: true, profileCode: code, regulator,
+        organisation: { id: org.id, name: org.name, type: org.type, invite_code: org.invite_code } });
     }
 
     // ---------- auth ----------
@@ -85,7 +159,7 @@ export async function handleApi(request, env) {
           { organisationId: user.organisation_id, actorId: user.id });
         return fail(401, 'Invalid email or password');
       }
-      const org = await db.prepare('SELECT id,name,type,invite_code,radius_m FROM organisations WHERE id=?').bind(user.organisation_id).first();
+      const org = await orgById(db, user.organisation_id);
       await audit('auth.login', 'user', user.id,
         { email: email.toLowerCase(), name: user.name, role: user.role },
         { organisationId: user.organisation_id, actorId: user.id });
@@ -100,7 +174,7 @@ export async function handleApi(request, env) {
     }
     if (path === 'auth/me' && method === 'GET') {
       const denied = requireRole(); if (denied) return denied;
-      const org = await db.prepare('SELECT id,name,type,radius_m,invite_code,latitude,longitude FROM organisations WHERE id=?').bind(auth.organisationId).first();
+      const org = await orgById(db, auth.organisationId);
       return json({ user: { id: auth.sub, name: auth.name, role: auth.role }, organisation: org });
     }
 
@@ -919,10 +993,49 @@ function makeInviteCode(name) {
   const suffix = b64url(crypto.getRandomValues(new Uint8Array(4))).replace(/[^a-z0-9]/gi, '').slice(0, 5).toUpperCase();
   return `${prefix}-${suffix}`;
 }
+const ORG_COLUMNS = 'id,name,type,radius_m,invite_code,latitude,longitude';
+const ORG_PROFILE_COLUMNS = `${ORG_COLUMNS},profile_code,profile_regulator,institution_type,institution_state,institution_ownership`;
+async function orgSelect(db, where, ...params) {
+  try {
+    return await db.prepare(`SELECT ${ORG_PROFILE_COLUMNS} FROM organisations WHERE ${where}`).bind(...params).first();
+  } catch {
+    // Migration 0004 not applied yet: profile fields simply absent.
+    return db.prepare(`SELECT ${ORG_COLUMNS} FROM organisations WHERE ${where}`).bind(...params).first();
+  }
+}
 async function orgByInvite(db, code) {
   if (!code) return null;
-  return db.prepare('SELECT id,name,type,radius_m,invite_code,latitude,longitude FROM organisations WHERE invite_code=? OR id=?')
-    .bind(String(code).trim().toUpperCase(), String(code).trim()).first();
+  return orgSelect(db, 'invite_code=? OR id=?', String(code).trim().toUpperCase(), String(code).trim());
+}
+async function orgById(db, id) {
+  return orgSelect(db, 'id=?', id);
+}
+/** Organisation holding a profile code, null if none, 'unmigrated' if 0004 pending. */
+async function orgByProfile(db, regulator, code) {
+  try {
+    return await db.prepare(`SELECT ${ORG_PROFILE_COLUMNS} FROM organisations
+      WHERE profile_regulator=? AND lower(profile_code)=?`)
+      .bind(regulator, String(code).trim().toLowerCase()).first() ?? null;
+  } catch {
+    return 'unmigrated';
+  }
+}
+/** Validate institution profile fields from a setup/link request body. */
+function readProfile(body) {
+  const code = String(body.profileCode ?? '').trim().toLowerCase();
+  const regulator = String(body.profileRegulator ?? '').trim().toUpperCase();
+  if (!code && !regulator) return null;
+  if (!code || !['NBTE', 'NUC'].includes(regulator)) {
+    return { error: 'Enter the institution profile code and regulator (NBTE or NUC), or search by institution name to find the code.' };
+  }
+  if (code.length > 120) return { error: 'Profile code is too long — check the code and try again.' };
+  return {
+    code, regulator,
+    institutionName: String(body.institutionName ?? '').trim().slice(0, 200) || null,
+    institutionType: String(body.institutionType ?? '').trim().slice(0, 80) || null,
+    institutionState: String(body.institutionState ?? '').trim().slice(0, 80) || null,
+    institutionOwnership: String(body.institutionOwnership ?? '').trim().slice(0, 80) || null,
+  };
 }
 function rpId(env, request) {
   return env.RP_ID || new URL(request.url).hostname;

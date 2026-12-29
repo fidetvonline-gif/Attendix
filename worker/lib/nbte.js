@@ -118,3 +118,18 @@ export function curriculumCourses(curriculum, programmeName, level, semester) {
   if (!courses?.length) return null;
   return { courses, sourceTitle: entry.sourceTitle ?? programmeName, sourceUrl: entry.sourceUrl ?? null };
 }
+
+/** Institution profile code: NBTE register id, or stable NUC list id. */
+export function normalizeProfileCode(code = '') {
+  return String(code).trim().toLowerCase();
+}
+export function profileCodeOf(inst) {
+  return String(inst?.id ?? inst?.i ?? '').trim();
+}
+export function findInstitutionByProfileCode(index = [], regulator, code) {
+  const wanted = normalizeProfileCode(code);
+  if (!wanted) return null;
+  return index.find((inst) =>
+    (!regulator || inst.regulator === regulator)
+    && normalizeProfileCode(profileCodeOf(inst)) === wanted) ?? null;
+}

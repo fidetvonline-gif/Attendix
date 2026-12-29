@@ -4,9 +4,9 @@
 //  - NUC (universities)
 // See scripts/harvest-nbte.mjs and public/data/*/meta or source fields.
 // @ts-ignore - shared pure helpers also used by the Workers API and tests
-import { groupProgrammesByDepartment, levelsForProgramme, searchInstitutions, sessionOptions, curriculumCourses } from '../../worker/lib/nbte.js';
+import { groupProgrammesByDepartment, levelsForProgramme, searchInstitutions, sessionOptions, curriculumCourses, findInstitutionByProfileCode, profileCodeOf } from '../../worker/lib/nbte.js';
 
-export { groupProgrammesByDepartment, levelsForProgramme, searchInstitutions, sessionOptions, curriculumCourses };
+export { groupProgrammesByDepartment, levelsForProgramme, searchInstitutions, sessionOptions, curriculumCourses, findInstitutionByProfileCode, profileCodeOf };
 
 export interface InstitutionOption {
   id: string;
