@@ -63,7 +63,7 @@ export const api = {
   attendance: (params: Record<string, string | undefined> = {}) => request<{ attendance: AttendanceRecord[] }>(`/attendance${qs(params)}`),
   insights: () => request<{ insights: Insight[]; modelGenerated: boolean; note: string }>('/insights'),
   dismissInsight: (id: string, note?: string) => post(`/insights/${id}/dismiss`, { note }),
-  audit: () => request<{ audit: any[] }>('/audit'),
+  audit: (params: Record<string, string | undefined> = {}) => request<{ audit: any[] }>(`/audit${qs(params)}`),
   monthly: (month: string) => request<{ month: string; summary: any[] }>(`/reports/monthly?month=${encodeURIComponent(month)}`),
   courseAttendance: () => request<{ courseAttendance: any[] }>('/reports/course-attendance'),
   attendanceCsvUrl: '/api/reports/attendance?format=csv',

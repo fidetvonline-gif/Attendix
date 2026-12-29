@@ -36,9 +36,14 @@ export async function handleApi(request, env) {
     if (roles.length && !roles.includes(auth.role)) return fail(403, 'Not allowed for your role');
     return null;
   };
-  const audit = (action, entityType, entityId, details) =>
+  // Audit every meaningful state change. Details carry names/titles/codes
+  // for readability — never passwords, secrets or tokens. Audit failures
+  // must never break the main action, hence the catch.
+  const audit = (action, entityType, entityId, details, opts = {}) =>
     db.prepare('INSERT INTO audit_log (id, organisation_id, actor_id, action, entity_type, entity_id, details) VALUES (?,?,?,?,?,?,?)')
-      .bind(randomId(), auth?.organisationId ?? body.organisationId ?? null, auth?.sub ?? null,
+      .bind(randomId(),
+        opts.organisationId ?? auth?.organisationId ?? body.organisationId ?? null,
+        opts.actorId !== undefined ? opts.actorId : (auth?.sub ?? null),
         action, entityType, entityId, JSON.stringify(details ?? {})).run().catch(() => {});
 
   try {
@@ -59,6 +64,9 @@ export async function handleApi(request, env) {
         db.prepare('INSERT INTO users (id,organisation_id,name,email,password_hash,role) VALUES (?,?,?,?,?,?)')
           .bind(adminId, orgId, admin.name, admin.email.toLowerCase(), await hashPassword(admin.password), 'admin'),
       ]);
+      await audit('organisation.created', 'organisation', orgId,
+        { name, type, inviteCode, adminName: admin.name, adminEmail: admin.email.toLowerCase() },
+        { organisationId: orgId, actorId: adminId });
       const token = await signSession({ sub: adminId, organisationId: orgId, role: 'admin', name: admin.name }, env.SESSION_SECRET);
       return json({ organisation: { id: orgId, name, type, invite_code: inviteCode }, user: { id: adminId, name: admin.name, role: 'admin' } },
         201, { 'set-cookie': sessionCookie(token) });
@@ -71,14 +79,23 @@ export async function handleApi(request, env) {
       const user = organisationId
         ? await db.prepare('SELECT * FROM users WHERE organisation_id=? AND email=?').bind(organisationId, email.toLowerCase()).first()
         : await db.prepare('SELECT * FROM users WHERE email=?').bind(email.toLowerCase()).first();
-      if (!user || !(await verifyPassword(password, user.password_hash))) return fail(401, 'Invalid email or password');
+      if (!user || !(await verifyPassword(password, user.password_hash))) {
+        if (user) await audit('auth.login_failed', 'user', user.id,
+          { email: email.toLowerCase(), name: user.name },
+          { organisationId: user.organisation_id, actorId: user.id });
+        return fail(401, 'Invalid email or password');
+      }
       const org = await db.prepare('SELECT id,name,type,invite_code,radius_m FROM organisations WHERE id=?').bind(user.organisation_id).first();
+      await audit('auth.login', 'user', user.id,
+        { email: email.toLowerCase(), name: user.name, role: user.role },
+        { organisationId: user.organisation_id, actorId: user.id });
       const token = await signSession(
         { sub: user.id, organisationId: user.organisation_id, role: user.role, name: user.name }, env.SESSION_SECRET);
       return json({ user: { id: user.id, name: user.name, role: user.role }, organisation: org },
         200, { 'set-cookie': sessionCookie(token) });
     }
     if (path === 'auth/logout' && method === 'POST') {
+      if (auth) await audit('auth.logout', 'user', auth.sub, { name: auth.name, role: auth.role });
       return json({ ok: true }, 200, { 'set-cookie': clearSessionCookie() });
     }
     if (path === 'auth/me' && method === 'GET') {
@@ -93,6 +110,7 @@ export async function handleApi(request, env) {
       const id = randomId();
       await db.prepare('INSERT INTO departments (id,organisation_id,name,kind) VALUES (?,?,?,?)')
         .bind(id, auth.organisationId, body.name, body.kind ?? 'department').run();
+      await audit('department.created', 'department', id, { name: body.name, kind: body.kind ?? 'department' });
       return json({ id }, 201);
     }
     if (path === 'departments' && method === 'GET') {
@@ -113,6 +131,8 @@ export async function handleApi(request, env) {
           body.courseName, body.departmentName ?? null, body.sessionYear ?? null,
           body.semester ?? null, body.programme ?? null, body.yearOfStudy ?? null,
           body.sessionYearStart ?? null, body.sessionYearEnd ?? null).run();
+      await audit('course.created', 'course', id,
+        { courseName: body.courseName, departmentName: body.departmentName ?? null, programme: body.programme ?? null });
       return json({ id }, 201);
     }
     if (path === 'courses' && method === 'GET') {
@@ -131,6 +151,8 @@ export async function handleApi(request, env) {
           body.managerId ?? (auth.role === 'manager' ? auth.sub : null), body.name,
           body.shiftStart ?? null, body.shiftEnd ?? null, body.graceMinutes ?? 10,
           body.latitude ?? null, body.longitude ?? null, body.radiusM ?? DEFAULT_RADIUS_M).run();
+      await audit('team.created', 'team', id,
+        { name: body.name, shiftStart: body.shiftStart ?? null, shiftEnd: body.shiftEnd ?? null });
       return json({ id }, 201);
     }
     if (path === 'teams' && method === 'GET') {
@@ -160,7 +182,7 @@ export async function handleApi(request, env) {
         db.prepare('INSERT OR IGNORE INTO team_members (id,member_id,team_id) VALUES (?,?,?)')
           .bind(randomId(), id, teamId));
       await db.batch(statements);
-      await audit('member.created', 'member', id, { externalId });
+      await audit('member.created', 'member', id, { name, externalId, courseCount: courseIds.length, teamAssigned: !!teamId, source: 'staff' });
       return json({ id }, 201);
     }
     if (path === 'members' && method === 'GET') {
@@ -177,6 +199,8 @@ export async function handleApi(request, env) {
       await db.batch((body.courseIds ?? []).map((courseId) =>
         db.prepare('INSERT OR IGNORE INTO enrollments (id,member_id,course_id) VALUES (?,?,?)')
           .bind(randomId(), member.id, courseId)));
+      await audit('enrollment.added', 'member', member.id,
+        { memberName: member.name, externalId: member.external_id, courseCount: (body.courseIds ?? []).length });
       return json({ ok: true });
     }
     if (segments[0] === 'members' && segments[2] === 'team' && method === 'POST') {
@@ -185,6 +209,9 @@ export async function handleApi(request, env) {
       if (!member) return fail(404, 'Member not found');
       await db.prepare('INSERT OR IGNORE INTO team_members (id,member_id,team_id) VALUES (?,?,?)')
         .bind(randomId(), member.id, body.teamId).run();
+      const team = await db.prepare('SELECT name FROM teams WHERE id=?').bind(body.teamId).first();
+      await audit('team_member.added', 'member', member.id,
+        { memberName: member.name, externalId: member.external_id, teamName: team?.name ?? null });
       return json({ ok: true });
     }
 
@@ -202,7 +229,7 @@ export async function handleApi(request, env) {
         .bind(id, auth.organisationId, body.courseId, auth.sub, body.title ?? course.course_name,
           body.latitude ?? null, body.longitude ?? null, body.locationAccuracy ?? null,
           body.radiusM ?? DEFAULT_RADIUS_M, secret).run();
-      await audit('session.started', 'session', id, { courseId: body.courseId });
+      await audit('session.started', 'session', id, { courseName: course.course_name, title: body.title ?? course.course_name, radiusM: body.radiusM ?? DEFAULT_RADIUS_M });
       return json({ id, code: await rotatingCode(secret), radiusM: body.radiusM ?? DEFAULT_RADIUS_M }, 201);
     }
     if (segments[0] === 'sessions' && segments[2] === 'code' && method === 'GET') {
@@ -213,9 +240,10 @@ export async function handleApi(request, env) {
     }
     if (segments[0] === 'sessions' && segments[2] === 'end' && method === 'POST') {
       const denied = requireRole('admin', 'lecturer'); if (denied) return denied;
+      const session = await sessionInOrg(db, segments[1], auth.organisationId);
       await db.prepare("UPDATE sessions SET is_active=0, end_time=datetime('now') WHERE id=? AND organisation_id=?")
         .bind(segments[1], auth.organisationId).run();
-      await audit('session.ended', 'session', segments[1], {});
+      await audit('session.ended', 'session', segments[1], { title: session?.title ?? null });
       return json({ ok: true });
     }
     if (segments[0] === 'sessions' && segments[2] === 'attendance' && method === 'GET') {
@@ -293,7 +321,10 @@ export async function handleApi(request, env) {
       if (result.decision === 'verified' && deviceHash && !member.device_signal_hash) {
         await db.prepare('UPDATE members SET device_signal_hash=? WHERE id=?').bind(deviceHash, memberId).run();
       }
-      await audit('attendance.checkin', 'attendance', id, { decision: result.decision, reasons: result.reasons });
+      await audit('attendance.checkin', 'attendance', id,
+        { memberName: member.name, externalId: member.external_id, sessionTitle: session.title ?? null,
+          decision: result.decision, riskScore: result.riskScore, reasons: result.reasons, passkeyVerified },
+        { organisationId: session.organisation_id });
       return json({ id, ...result, distanceM: distanceM === null ? null : Math.round(distanceM) },
         result.decision === 'blocked' ? 422 : 201);
     }
@@ -309,7 +340,9 @@ export async function handleApi(request, env) {
           reasons,is_manual_override,override_reason) VALUES (?,?,?,?,?,'manual',40,?,1,?)`)
         .bind(id, auth.organisationId, body.sessionId, body.memberId, 'session',
           JSON.stringify(['Manual sign-in confirmed by lecturer/manager — review']), body.reason).run();
-      await audit('attendance.manual', 'attendance', id, { reason: body.reason });
+      const manualMember = await memberInOrg(db, body.memberId, auth.organisationId);
+      await audit('attendance.manual', 'attendance', id,
+        { memberName: manualMember?.name ?? null, externalId: manualMember?.external_id ?? null, reason: body.reason });
       return json({ id, status: 'manual' }, 201);
     }
     if (segments[0] === 'attendance' && segments[2] === 'review' && method === 'POST') {
@@ -317,7 +350,7 @@ export async function handleApi(request, env) {
       const decision = body.decision === 'accept' ? 'verified' : 'blocked';
       await db.prepare('UPDATE attendance SET status=?, reviewed_by=?, review_decision=?, review_note=? WHERE id=? AND organisation_id=?')
         .bind(decision, auth.sub, body.decision, body.note ?? null, segments[1], auth.organisationId).run();
-      await audit('attendance.review', 'attendance', segments[1], { decision: body.decision });
+      await audit('attendance.review', 'attendance', segments[1], { decision: body.decision, note: body.note ?? null });
       return json({ ok: true, status: decision });
     }
 
@@ -366,7 +399,9 @@ export async function handleApi(request, env) {
           flagged ? 40 : 0, JSON.stringify(flagged ? ['Passkey (fingerprint/face) not verified'] : []),
           latitude ?? null, longitude ?? null, gpsAccuracyM ?? null, distanceM,
           deviceSignal ? await sha256Hex(String(deviceSignal)) : null, passkeyVerified ? 1 : 0).run();
-      await audit('attendance.clock', 'attendance', id, { kind, status });
+      await audit('attendance.clock', 'attendance', id,
+        { memberName: member.name, externalId: member.external_id, teamName: team.name, kind, status: flagged ? 'flagged' : status, passkeyVerified },
+        { organisationId: team.organisation_id });
       return json({ id, kind, status: flagged ? 'flagged' : status }, 201);
     }
 
@@ -410,6 +445,9 @@ export async function handleApi(request, env) {
         if (team) statements.push(db.prepare('INSERT OR IGNORE INTO team_members (id,member_id,team_id) VALUES (?,?,?)').bind(randomId(), id, teamId));
       }
       await db.batch(statements);
+      await audit('member.created', 'member', id,
+        { name, externalId, courseCount: courseIds.length, teamAssigned: !!teamId, source: 'public-self-registration' },
+        { organisationId: org.id, actorId: null });
       return json({ member: { id, name, external_id: externalId, passkey_enrolled: 0 }, organisation: org }, 201);
     }
     if (segments[0] === 'public' && segments[1] === 'organisations' && segments[3] === 'member' && method === 'GET') {
@@ -440,13 +478,15 @@ export async function handleApi(request, env) {
         await db.prepare('INSERT INTO users (id,organisation_id,name,email,password_hash,role) VALUES (?,?,?,?,?,?)')
           .bind(id, auth.organisationId, name, email.toLowerCase(), await hashPassword(password), role).run();
       } catch { return fail(409, 'A staff account with that email already exists in this organisation'); }
-      await audit('user.created', 'user', id, { role });
+      await audit('user.created', 'user', id, { name, email: email.toLowerCase(), role });
       return json({ id }, 201);
     }
     if (segments[0] === 'users' && segments[1] && method === 'DELETE') {
       const denied = requireRole('admin'); if (denied) return denied;
       if (segments[1] === auth.sub) return fail(400, 'You cannot delete your own account');
+      const target = await db.prepare('SELECT name,email,role FROM users WHERE id=? AND organisation_id=?').bind(segments[1], auth.organisationId).first();
       await db.prepare('DELETE FROM users WHERE id=? AND organisation_id=?').bind(segments[1], auth.organisationId).run();
+      await audit('user.deleted', 'user', segments[1], { name: target?.name ?? null, email: target?.email ?? null, role: target?.role ?? null });
       return json({ ok: true });
     }
 
@@ -538,8 +578,21 @@ export async function handleApi(request, env) {
     }
     if (path === 'audit' && method === 'GET') {
       const denied = requireRole('admin','lecturer','manager'); if (denied) return denied;
-      const { results } = await db.prepare('SELECT id,actor_id,action,entity_type,entity_id,details,created_at FROM audit_log WHERE organisation_id=? ORDER BY created_at DESC LIMIT 200').bind(auth.organisationId).all();
-      return json({ audit: results });
+      const actionPrefix = url.searchParams.get('action');
+      const search = url.searchParams.get('q');
+      const limit = Math.min(Math.max(parseInt(url.searchParams.get('limit') ?? '200', 10) || 200, 1), 500);
+      let sql = `SELECT a.id,a.actor_id,u.name AS actor_name,u.role AS actor_role,a.action,
+                        a.entity_type,a.entity_id,a.details,a.created_at
+                 FROM audit_log a LEFT JOIN users u ON u.id=a.actor_id
+                 WHERE a.organisation_id=?`;
+      const params = [auth.organisationId];
+      if (actionPrefix) { sql += ' AND a.action LIKE ?'; params.push(`${actionPrefix}%`); }
+      if (search) { sql += ' AND (a.action LIKE ? OR a.details LIKE ? OR a.entity_type LIKE ? OR u.name LIKE ?)';
+        params.push(`%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`); }
+      sql += ' ORDER BY a.created_at DESC, a.rowid DESC LIMIT ?';
+      params.push(limit);
+      const { results } = await db.prepare(sql).bind(...params).all();
+      return json({ audit: results.map((r) => ({ ...r, actor_name: r.actor_name ?? 'System / member' })) });
     }
     if (path === 'reports/monthly' && method === 'GET') {
       const denied = requireRole('admin','manager'); if (denied) return denied;
@@ -554,6 +607,8 @@ export async function handleApi(request, env) {
            MAX(CASE WHEN a.kind='clock_out' THEN a.timestamp END) AS last_clock_out
          FROM members m LEFT JOIN attendance a ON a.member_id=m.id AND strftime('%Y-%m',a.timestamp)=?
          WHERE m.organisation_id=? GROUP BY m.id ORDER BY m.name`).bind(month, auth.organisationId).all();
+      await audit(url.searchParams.get('format') === 'csv' ? 'report.exported' : 'report.generated', 'report', null,
+        { report: 'monthly-payroll', month, format: url.searchParams.get('format') ?? 'json', rows: results.length });
       if (url.searchParams.get('format') === 'csv') {
         return new Response(toCsv(['member_id','name','external_id','department_name','present_days','late_days','flagged_days','clock_outs','first_clock_in','last_clock_out'], results),
           { headers: { 'content-type': 'text/csv', 'content-disposition': `attachment; filename="attendix-payroll-${month}.csv"` } });
@@ -569,13 +624,16 @@ export async function handleApi(request, env) {
              WHERE s2.course_id=c.id AND a.member_id=m.id AND a.status IN ('verified','present','manual','flagged')) AS attended_sessions
          FROM enrollments e JOIN courses c ON c.id=e.course_id JOIN members m ON m.id=e.member_id
          WHERE c.organisation_id=? ORDER BY c.course_name,m.name`).bind(auth.organisationId).all();
+      await audit('report.generated', 'report', null, { report: 'course-attendance', rows: results.length });
       return json({ courseAttendance: results });
     }
 
     // ---------- Phase 2: structure/member maintenance ----------
     if (segments[0] === 'departments' && segments[1] && method === 'DELETE') {
       const denied = requireRole('admin'); if (denied) return denied;
+      const dept = await db.prepare('SELECT name,kind FROM departments WHERE id=? AND organisation_id=?').bind(segments[1], auth.organisationId).first();
       await db.prepare('DELETE FROM departments WHERE id=? AND organisation_id=?').bind(segments[1], auth.organisationId).run();
+      await audit('department.deleted', 'department', segments[1], { name: dept?.name ?? null, kind: dept?.kind ?? null });
       return json({ ok: true });
     }
     if (segments[0] === 'courses' && segments[1] && method === 'PATCH') {
@@ -585,11 +643,15 @@ export async function handleApi(request, env) {
           semester=COALESCE(?,semester),session_year=COALESCE(?,session_year) WHERE id=? AND organisation_id=?`)
         .bind(body.courseName ?? null, body.departmentName ?? null, body.lecturerId ?? null, body.programme ?? null,
           body.yearOfStudy ?? null, body.semester ?? null, body.sessionYear ?? null, segments[1], auth.organisationId).run();
+      await audit('course.updated', 'course', segments[1],
+        { courseName: body.courseName ?? null, departmentName: body.departmentName ?? null });
       return json({ ok: true });
     }
     if (segments[0] === 'courses' && segments[1] && method === 'DELETE') {
       const denied = requireRole('admin','lecturer'); if (denied) return denied;
+      const course = await db.prepare('SELECT course_name FROM courses WHERE id=? AND organisation_id=?').bind(segments[1], auth.organisationId).first();
       await db.prepare('DELETE FROM courses WHERE id=? AND organisation_id=?').bind(segments[1], auth.organisationId).run();
+      await audit('course.deleted', 'course', segments[1], { courseName: course?.course_name ?? null });
       return json({ ok: true });
     }
     if (segments[0] === 'teams' && segments[1] && method === 'PATCH') {
@@ -600,11 +662,15 @@ export async function handleApi(request, env) {
         .bind(body.name ?? null, body.shiftStart ?? null, body.shiftEnd ?? null, body.graceMinutes ?? null,
           body.managerId ?? null, body.latitude ?? null, body.longitude ?? null, body.radiusM ?? null,
           segments[1], auth.organisationId).run();
+      await audit('team.updated', 'team', segments[1],
+        { name: body.name ?? null, shiftStart: body.shiftStart ?? null, shiftEnd: body.shiftEnd ?? null });
       return json({ ok: true });
     }
     if (segments[0] === 'teams' && segments[1] && method === 'DELETE') {
       const denied = requireRole('admin','manager'); if (denied) return denied;
+      const team = await db.prepare('SELECT name FROM teams WHERE id=? AND organisation_id=?').bind(segments[1], auth.organisationId).first();
       await db.prepare('DELETE FROM teams WHERE id=? AND organisation_id=?').bind(segments[1], auth.organisationId).run();
+      await audit('team.deleted', 'team', segments[1], { name: team?.name ?? null });
       return json({ ok: true });
     }
     if (segments[0] === 'members' && segments[1] && !segments[2] && method === 'PATCH') {
@@ -626,11 +692,18 @@ export async function handleApi(request, env) {
         if (body.teamIds.length) await db.batch(body.teamIds.map((teamId) =>
           db.prepare('INSERT OR IGNORE INTO team_members (id,member_id,team_id) VALUES (?,?,?)').bind(randomId(), member.id, teamId)));
       }
+      await audit('member.updated', 'member', member.id,
+        { memberName: body.name ?? member.name, externalId: member.external_id, status: body.status ?? null,
+          enrollmentsChanged: Array.isArray(body.courseIds), courseCount: Array.isArray(body.courseIds) ? body.courseIds.length : null,
+          teamsChanged: Array.isArray(body.teamIds), teamCount: Array.isArray(body.teamIds) ? body.teamIds.length : null });
       return json({ ok: true });
     }
     if (segments[0] === 'members' && segments[1] && !segments[2] && method === 'DELETE') {
       const denied = requireRole('admin'); if (denied) return denied;
+      const member = await memberInOrg(db, segments[1], auth.organisationId);
       await db.prepare('DELETE FROM members WHERE id=? AND organisation_id=?').bind(segments[1], auth.organisationId).run();
+      await audit('member.deleted', 'member', segments[1],
+        { memberName: member?.name ?? null, externalId: member?.external_id ?? null });
       return json({ ok: true });
     }
 
@@ -643,6 +716,8 @@ export async function handleApi(request, env) {
          FROM attendance a JOIN members m ON m.id=a.member_id
          WHERE a.organisation_id=? ORDER BY a.timestamp DESC LIMIT 5000`)
         .bind(auth.organisationId).all();
+      await audit(url.searchParams.get('format') === 'csv' ? 'report.exported' : 'report.generated', 'report', null,
+        { report: 'attendance', format: url.searchParams.get('format') ?? 'json', rows: results.length });
       if (url.searchParams.get('format') === 'csv') {
         return new Response(toCsv(
           ['timestamp', 'member_name', 'external_id', 'kind', 'status', 'risk_score', 'distance_m', 'reasons'], results),
@@ -768,6 +843,9 @@ export async function handleApi(request, env) {
             verified.signCount, JSON.stringify(body.response?.transports ?? [])),
         db.prepare('UPDATE members SET credential_id=? WHERE id=?').bind(verified.credentialId, member.id),
       ]);
+      await audit('member.passkey_enrolled', 'member', member.id,
+        { memberName: member.name, externalId: member.external_id },
+        { organisationId: member.organisation_id, actorId: null });
       return json({ ok: true, credentialId: verified.credentialId, userVerified: verified.userVerified });
     }
     if (path === 'webauthn/auth/options' && method === 'POST') {

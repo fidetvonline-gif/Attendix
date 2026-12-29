@@ -463,7 +463,7 @@ export function buildAnalyticsInsights(input) {
         kind: 'data_quality_signals',
         severity: 'info',
         title: 'Verification signals are limited in current records',
-        summary: `${manual} of ${records.length} records are manual, ${noDevice} have no device signal, and ${passkey} were passkey-verified; ${noCredential} of ${members.length} ${memberWord} have no passkey enrolled. Proxy-pattern detection needs device and passkey signals, so treat the absence of anomaly insights as limited evidence, not proof that no proxy sign-in occurred.`,
+        summary: `${manual} of ${records.length} records are manual, ${noDevice} have no device signal, and ${passkey} were passkey-verified; ${members.length - noCredential} of ${members.length} ${memberWord} have a passkey enrolled. Proxy-pattern detection needs device and passkey signals, so treat the absence of anomaly insights as limited evidence, not proof that no proxy sign-in occurred.`,
         evidence: {
           attendanceRecords: records.length, manualRecords: manual, recordsWithoutDeviceSignal: noDevice,
           passkeyVerifiedRecords: passkey, membersWithoutPasskey: noCredential, members: members.length,

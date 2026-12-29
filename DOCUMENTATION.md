@@ -48,7 +48,15 @@ Hard rules block: expired/invalid code, session not live, outside
 Soft signals add risk: same device for another member, passkey not
 verified, new device, weak GPS, burst pattern. Score 40+ is flagged for
 human review. Every attempt is stored with reasons and audit-logged;
-manual overrides require a reason.
+manual overrides require a reason. The audit log records every meaningful
+state change (organisation creation, staff sign-in success/failure and
+sign-out, department/course/team/member/staff-account create-update-delete,
+enrollment and team assignment, public self-registration, passkey
+enrolment, session start/end, check-in/clock/manual/review, report
+generation/export, insight dismissal) with actor name, entity and readable
+non-sensitive details — never passwords or secrets. `GET /api/audit`
+supports `action` prefix, `q` search and `limit` (max 500); the Audit log
+screen shows human-readable labels with category filter, search and refresh.
 
 Deterministic anomaly detection flags same-device patterns across sessions,
 possible proxy pairs, geofence-edge drift, sudden behaviour change and time

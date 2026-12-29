@@ -610,16 +610,110 @@ export function Reports() {
   </div>;
 }
 
+const AUDIT_LABELS: Record<string, string> = {
+  'organisation.created': 'Organisation created',
+  'auth.login': 'Staff signed in',
+  'auth.login_failed': 'Failed sign-in attempt',
+  'auth.logout': 'Staff signed out',
+  'department.created': 'Department / unit created',
+  'department.deleted': 'Department / unit deleted',
+  'course.created': 'Course created',
+  'course.updated': 'Course updated',
+  'course.deleted': 'Course deleted',
+  'team.created': 'Team / shift created',
+  'team.updated': 'Team / shift updated',
+  'team.deleted': 'Team / shift deleted',
+  'member.created': 'Member registered',
+  'member.updated': 'Member updated',
+  'member.deleted': 'Member deleted',
+  'member.passkey_enrolled': 'Passkey enrolled',
+  'enrollment.added': 'Course enrollment added',
+  'team_member.added': 'Team assignment added',
+  'session.started': 'Session started',
+  'session.ended': 'Session ended',
+  'attendance.checkin': 'Student check-in',
+  'attendance.clock': 'Staff clock-in / out',
+  'attendance.manual': 'Manual sign-in',
+  'attendance.review': 'Attendance reviewed',
+  'user.created': 'Staff account created',
+  'user.deleted': 'Staff account deleted',
+  'insight.dismissed': 'Insight dismissed',
+  'report.generated': 'Report generated',
+  'report.exported': 'Report exported (CSV)',
+};
+const auditLabel = (action: string) =>
+  AUDIT_LABELS[action] ?? action.replace(/[._]/g, ' ').replace(/^./, (c) => c.toUpperCase());
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function auditDetails(raw: unknown): string {
+  let details: any = raw;
+  if (typeof raw === 'string') { try { details = JSON.parse(raw); } catch { return raw; } }
+  if (!details || typeof details !== 'object') return '';
+  const parts: string[] = [];
+  for (const [key, value] of Object.entries(details)) {
+    if (value === null || value === undefined || value === '') continue;
+    const label = key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());
+    if (Array.isArray(value)) { if (value.length) parts.push(`${label}: ${value.join(', ')}`); continue; }
+    if (typeof value === 'boolean') { parts.push(`${label}: ${value ? 'yes' : 'no'}`); continue; }
+    if (typeof value === 'string' && UUID_RE.test(value)) continue; // names are shown instead of raw IDs
+    parts.push(`${label}: ${value}`);
+  }
+  return parts.join(' · ');
+}
+
 export function Audit() {
-  const { data, error, loading } = useAsync(() => api.audit(), []);
+  const [entries, setEntries] = useState<any[]>([]);
+  const [error, setError] = useState<unknown>(null);
+  const [loading, setLoading] = useState(true);
+  const [category, setCategory] = useState('');
+  const [search, setSearch] = useState('');
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await api.audit({ action: category || undefined, q: search.trim() || undefined, limit: '200' });
+      setEntries(data.audit); setError(null);
+    } catch (e) { setError(e); } finally { setLoading(false); }
+  }, [category, search]);
+  useEffect(() => { void load(); }, [load]);
   return <div className="space-y-5">
-    <div><h1 className="text-3xl font-black">Audit log</h1><p className="text-neutral-500">Read-only record of sessions, sign-ins, reviews, overrides and dismissals.</p></div>
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div><h1 className="text-3xl font-black">Audit log</h1>
+      <p className="text-neutral-500">Read-only record of who did what: sign-ins, registrations, sessions, attendance decisions, changes, exports and dismissals.</p></div>
+      <button className={btnSecondary} onClick={() => void load()}>Refresh</button>
+    </div>
+    <div className="flex flex-wrap gap-2">
+      <select className={inputCls + ' max-w-xs'} value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Filter by action type">
+        <option value="">All action types</option>
+        <option value="auth.">Sign-ins</option>
+        <option value="organisation.">Organisation</option>
+        <option value="member.">Members</option>
+        <option value="session.">Sessions</option>
+        <option value="attendance.">Attendance</option>
+        <option value="course.">Courses</option>
+        <option value="team">Teams</option>
+        <option value="department.">Departments / units</option>
+        <option value="user.">Staff accounts</option>
+        <option value="enrollment.">Enrollments</option>
+        <option value="report.">Reports & exports</option>
+        <option value="insight.">Insights</option>
+      </select>
+      <input className={inputCls + ' max-w-xs'} value={search} onChange={(e) => setSearch(e.target.value)}
+        placeholder="Search name, action, details…" aria-label="Search audit log" />
+    </div>
     <ErrorBox error={error} />
-    <Card>{loading ? <Loading /> : data?.audit.length ? <div className="space-y-2">{data.audit.map((a: any) => (
-      <div key={a.id} className="rounded-xl border border-neutral-100 px-3 py-2 text-sm">
-        <strong>{a.action}</strong> <span className="text-neutral-400">· {a.entity_type} · {fmtDateTime(a.created_at)}</span>
-        <p className="break-all text-xs text-neutral-500">{a.details}</p>
-      </div>))}</div> : <Empty text="No audit entries yet." />}</Card>
+    <Card>{loading ? <Loading text="Loading audit log…" /> : entries.length ? <div className="space-y-2">{entries.map((a: any) => (
+      <div key={a.id} className="rounded-xl border border-neutral-100 px-3 py-2.5 text-sm">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <strong>{auditLabel(a.action)}</strong>
+          <span className="text-xs text-neutral-400">{fmtDateTime(a.created_at)}</span>
+        </div>
+        <p className="text-xs text-neutral-500">
+          By <strong className="text-neutral-700">{a.actor_name ?? 'System / member'}</strong>
+          {a.actor_role ? ` (${a.actor_role})` : ''} · {String(a.entity_type ?? '').replace(/_/g, ' ')}
+        </p>
+        {auditDetails(a.details) && <p className="mt-1 break-words text-xs text-neutral-500">{auditDetails(a.details)}</p>}
+      </div>))}</div> : <Empty text={category || search
+        ? 'No audit entries match this filter. Clear the filter or search to see everything.'
+        : 'No audit entries yet. Sign-ins, registrations, sessions, attendance decisions, record changes, exports and insight dismissals will be recorded here automatically.'} />}</Card>
   </div>;
 }
 
