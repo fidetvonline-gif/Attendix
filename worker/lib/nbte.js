@@ -133,3 +133,38 @@ export function findInstitutionByProfileCode(index = [], regulator, code) {
     (!regulator || inst.regulator === regulator)
     && normalizeProfileCode(profileCodeOf(inst)) === wanted) ?? null;
 }
+
+/** Merge NBTE/NUC breakdown departments with existing org departments. */
+export function mergeDepartmentOptions(breakdown = [], orgDepartments = []) {
+  const byName = new Map();
+  for (const d of breakdown) {
+    const name = typeof d === 'string' ? d : d?.department;
+    if (!name) continue;
+    byName.set(name.toLowerCase(), {
+      name, programmes: d?.programmes ?? [], programmeCount: d?.programmes?.length ?? 0,
+      source: 'regulator', orgId: null,
+    });
+  }
+  for (const d of orgDepartments) {
+    const name = typeof d === 'string' ? d : d?.name;
+    if (!name) continue;
+    const existing = byName.get(name.toLowerCase());
+    if (existing) { existing.orgId = d?.id ?? null; existing.source = 'both'; }
+    else byName.set(name.toLowerCase(), {
+      name, programmes: [], programmeCount: 0, source: 'organisation', orgId: d?.id ?? null,
+    });
+  }
+  return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Course code and title together: "COM 111 — Introduction to Computing". */
+export function courseDisplayLabel(course = {}) {
+  const code = String(course.course_code ?? course.code ?? '').trim();
+  const name = String(course.course_name ?? course.title ?? course.name ?? '').trim();
+  if (!code) return name;
+  if (!name) return code;
+  if (name.toLowerCase().startsWith(code.toLowerCase())) {
+    return name.replace(new RegExp(`^${code.replace(/[.*+?^${'{}'}()|[\\]\\\\]/g, '\\$&')}\\s*[—-]?\\s*`, 'i'), `${code} — `);
+  }
+  return `${code} — ${name}`;
+}

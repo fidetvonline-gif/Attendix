@@ -4,9 +4,9 @@
 //  - NUC (universities)
 // See scripts/harvest-nbte.mjs and public/data/*/meta or source fields.
 // @ts-ignore - shared pure helpers also used by the Workers API and tests
-import { groupProgrammesByDepartment, levelsForProgramme, searchInstitutions, sessionOptions, curriculumCourses, findInstitutionByProfileCode, profileCodeOf } from '../../worker/lib/nbte.js';
+import { groupProgrammesByDepartment, levelsForProgramme, searchInstitutions, sessionOptions, curriculumCourses, findInstitutionByProfileCode, profileCodeOf, mergeDepartmentOptions, courseDisplayLabel } from '../../worker/lib/nbte.js';
 
-export { groupProgrammesByDepartment, levelsForProgramme, searchInstitutions, sessionOptions, curriculumCourses, findInstitutionByProfileCode, profileCodeOf };
+export { groupProgrammesByDepartment, levelsForProgramme, searchInstitutions, sessionOptions, curriculumCourses, findInstitutionByProfileCode, profileCodeOf, mergeDepartmentOptions, courseDisplayLabel };
 
 export interface InstitutionOption {
   id: string;
@@ -98,4 +98,26 @@ export async function loadDepartments(inst: InstitutionOption): Promise<{
 
 export async function loadCurriculum(): Promise<any> {
   return loadJson('/data/nbte/curriculum.json');
+}
+
+/** NBTE/NUC department breakdown for the signed-in organisation, via its profile code. */
+export async function loadOrgDepartments(organisation: any): Promise<{
+  departments: { department: string; programmes: ProgrammeOption[] }[];
+  sourceNote: string;
+}> {
+  if (!organisation?.profile_code || !organisation?.profile_regulator) {
+    return {
+      departments: [],
+      sourceNote: 'Link your institution profile code in Settings to load NBTE/NUC departments and approved programmes. Manual entry is available below.',
+    };
+  }
+  return loadDepartments({
+    id: String(organisation.profile_code),
+    n: organisation.name ?? '',
+    t: organisation.institution_type ?? (organisation.profile_regulator === 'NUC' ? 'University' : 'Polytechnic'),
+    o: organisation.institution_ownership ?? '',
+    s: organisation.institution_state ?? '',
+    c: 0,
+    regulator: organisation.profile_regulator,
+  });
 }

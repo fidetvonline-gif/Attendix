@@ -23,6 +23,16 @@ const json = (data, status = 200, headers = {}) =>
     headers: { 'content-type': 'application/json', ...headers },
   });
 const fail = (status, error) => json({ error }, status);
+// course_code/credit_units arrived in migration 0003; fall back gracefully before it.
+const stripCourseCode = (sql) => sql.replace(/,c\.course_code/g, '').replace(/course_code,credit_units,/g, '');
+async function allWithCourseCode(db, sql, ...params) {
+  try { return await db.prepare(sql).bind(...params).all(); }
+  catch { return db.prepare(stripCourseCode(sql)).bind(...params).all(); }
+}
+async function firstWithCourseCode(db, sql, ...params) {
+  try { return await db.prepare(sql).bind(...params).first(); }
+  catch { return db.prepare(stripCourseCode(sql)).bind(...params).first(); }
+}
 
 export async function handleApi(request, env) {
   const url = new URL(request.url);
@@ -221,7 +231,7 @@ export async function handleApi(request, env) {
 
     // ---------- structure: departments / courses / teams ----------
     if (path === 'departments' && method === 'POST') {
-      const denied = requireRole('admin'); if (denied) return denied;
+      const denied = requireRole('admin', 'lecturer', 'manager'); if (denied) return denied;
       const id = randomId();
       await db.prepare('INSERT INTO departments (id,organisation_id,name,kind) VALUES (?,?,?,?)')
         .bind(id, auth.organisationId, body.name, body.kind ?? 'department').run();
@@ -238,17 +248,46 @@ export async function handleApi(request, env) {
       const denied = requireRole('admin', 'lecturer'); if (denied) return denied;
       if (!body.courseName) return fail(400, 'courseName required');
       const id = randomId();
-      await db.prepare(`INSERT INTO courses (id,organisation_id,department_id,lecturer_id,course_name,
-          department_name,session_year,semester,programme,year_of_study,session_year_start,session_year_end)
-          VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
-        .bind(id, auth.organisationId, body.departmentId ?? null,
-          body.lecturerId ?? (auth.role === 'lecturer' ? auth.sub : null),
-          body.courseName, body.departmentName ?? null, body.sessionYear ?? null,
-          body.semester ?? null, body.programme ?? null, body.yearOfStudy ?? null,
-          body.sessionYearStart ?? null, body.sessionYearEnd ?? null).run();
+      // Department chosen from NBTE/NUC breakdown: find-or-create in the org.
+      let departmentId = body.departmentId ?? null;
+      if (!departmentId && body.departmentName) {
+        const existingDept = await db.prepare(
+          'SELECT id FROM departments WHERE organisation_id=? AND lower(name)=lower(?)')
+          .bind(auth.organisationId, body.departmentName).first();
+        if (existingDept) departmentId = existingDept.id;
+        else {
+          departmentId = randomId();
+          await db.prepare('INSERT INTO departments (id,organisation_id,name,kind) VALUES (?,?,?,?)')
+            .bind(departmentId, auth.organisationId, body.departmentName, 'department').run();
+          await audit('department.created', 'department', departmentId,
+            { name: body.departmentName, kind: 'department', source: 'NBTE/NUC breakdown' });
+        }
+      }
+      const lecturerId = body.lecturerId ?? (auth.role === 'lecturer' ? auth.sub : null);
+      try {
+        await db.prepare(`INSERT INTO courses (id,organisation_id,department_id,lecturer_id,course_name,
+            department_name,session_year,semester,programme,year_of_study,session_year_start,session_year_end,
+            course_code,credit_units,source)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+          .bind(id, auth.organisationId, departmentId, lecturerId,
+            body.courseName, body.departmentName ?? null, body.sessionYear ?? null,
+            body.semester ?? null, body.programme ?? null, body.yearOfStudy ?? null,
+            body.sessionYearStart ?? null, body.sessionYearEnd ?? null,
+            body.courseCode ?? null,
+            Number.isFinite(Number(body.creditUnits)) && body.creditUnits !== '' && body.creditUnits != null ? Number(body.creditUnits) : null,
+            body.source ?? null).run();
+      } catch {
+        await db.prepare(`INSERT INTO courses (id,organisation_id,department_id,lecturer_id,course_name,
+            department_name,session_year,semester,programme,year_of_study,session_year_start,session_year_end)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
+          .bind(id, auth.organisationId, departmentId, lecturerId,
+            body.courseName, body.departmentName ?? null, body.sessionYear ?? null,
+            body.semester ?? null, body.programme ?? null, body.yearOfStudy ?? null,
+            body.sessionYearStart ?? null, body.sessionYearEnd ?? null).run();
+      }
       await audit('course.created', 'course', id,
-        { courseName: body.courseName, departmentName: body.departmentName ?? null, programme: body.programme ?? null });
-      return json({ id }, 201);
+        { courseName: body.courseName, courseCode: body.courseCode ?? null, departmentName: body.departmentName ?? null, programme: body.programme ?? null });
+      return json({ id, departmentId }, 201);
     }
     if (path === 'courses' && method === 'GET') {
       const denied = requireRole(); if (denied) return denied;
@@ -272,10 +311,22 @@ export async function handleApi(request, env) {
       if (rows.length > MAX_BULK_COURSE_ROWS) {
         return fail(400, `Too many rows — import at most ${MAX_BULK_COURSE_ROWS} courses at a time`);
       }
-      const department = body.departmentId
+      let department = body.departmentId
         ? await db.prepare('SELECT * FROM departments WHERE id=? AND organisation_id=?')
           .bind(body.departmentId, auth.organisationId).first()
         : null;
+      if (!department && body.departmentName) {
+        department = await db.prepare(
+          'SELECT * FROM departments WHERE organisation_id=? AND lower(name)=lower(?)')
+          .bind(auth.organisationId, body.departmentName).first();
+        if (!department) {
+          department = { id: randomId(), name: body.departmentName };
+          await db.prepare('INSERT INTO departments (id,organisation_id,name,kind) VALUES (?,?,?,?)')
+            .bind(department.id, auth.organisationId, department.name, 'department').run();
+          await audit('department.created', 'department', department.id,
+            { name: department.name, kind: 'department', source: 'NBTE/NUC breakdown' });
+        }
+      }
       if (body.departmentId && !department) return fail(404, 'Selected department not found');
       if (!department && rows.some((r) => !String(r?.department ?? '').trim())) {
         return fail(400, 'Select a department first, or fill the department column for every row');
@@ -829,7 +880,7 @@ export async function handleApi(request, env) {
     if (segments[0] === 'public' && segments[1] === 'organisations' && segments[3] === 'courses' && method === 'GET') {
       const org = await orgByInvite(db, decodeURIComponent(segments[2]));
       if (!org) return fail(404, 'Organisation not found');
-      const { results } = await db.prepare('SELECT id,course_name,department_name,programme,year_of_study,semester,session_year FROM courses WHERE organisation_id=? ORDER BY course_name').bind(org.id).all();
+      const { results } = await allWithCourseCode(db, 'SELECT id,course_name,course_code,credit_units,department_name,programme,year_of_study,semester,session_year FROM courses WHERE organisation_id=? ORDER BY course_name', org.id);
       return json({ organisation: org, courses: results });
     }
     if (segments[0] === 'public' && segments[1] === 'organisations' && segments[3] === 'teams' && method === 'GET') {
@@ -1027,23 +1078,23 @@ export async function handleApi(request, env) {
     }
     if (path === 'sessions' && method === 'GET') {
       const denied = requireRole('admin','lecturer','manager'); if (denied) return denied;
-      const { results } = await db.prepare(
+      const { results } = await allWithCourseCode(db,
         `SELECT s.id,s.course_id,s.title,s.start_time,s.end_time,s.is_active,s.radius_m,s.latitude,s.longitude,
-                c.course_name,
+                c.course_name,c.course_code,
                 (SELECT COUNT(*) FROM attendance a WHERE a.session_id=s.id AND a.status IN ('verified','present')) AS verified_count,
                 (SELECT COUNT(*) FROM attendance a WHERE a.session_id=s.id AND a.status='flagged') AS flagged_count,
                 (SELECT COUNT(*) FROM attendance a WHERE a.session_id=s.id AND a.status='blocked') AS blocked_count,
                 (SELECT COUNT(*) FROM enrollments e WHERE e.course_id=s.course_id) AS enrolled_count
          FROM sessions s LEFT JOIN courses c ON c.id=s.course_id
-         WHERE s.organisation_id=? ORDER BY s.start_time DESC LIMIT 200`).bind(auth.organisationId).all();
+         WHERE s.organisation_id=? ORDER BY s.start_time DESC LIMIT 200`, auth.organisationId);
       return json({ sessions: results });
     }
     if (segments[0] === 'sessions' && segments[1] && !segments[2] && method === 'GET') {
       const denied = requireRole('admin','lecturer','manager'); if (denied) return denied;
-      const session = await db.prepare(
-        `SELECT s.id,s.course_id,s.title,s.start_time,s.end_time,s.is_active,s.radius_m,s.latitude,s.longitude,c.course_name
-         FROM sessions s LEFT JOIN courses c ON c.id=s.course_id WHERE s.id=? AND s.organisation_id=?`)
-        .bind(segments[1], auth.organisationId).first();
+      const session = await firstWithCourseCode(db,
+        `SELECT s.id,s.course_id,s.title,s.start_time,s.end_time,s.is_active,s.radius_m,s.latitude,s.longitude,c.course_name,c.course_code
+         FROM sessions s LEFT JOIN courses c ON c.id=s.course_id WHERE s.id=? AND s.organisation_id=?`,
+        segments[1], auth.organisationId);
       if (!session) return fail(404, 'Session not found');
       const { results: enrolled } = await db.prepare(
         'SELECT m.id,m.name,m.external_id,m.department_name FROM enrollments e JOIN members m ON m.id=e.member_id WHERE e.course_id=? ORDER BY m.name')
@@ -1062,7 +1113,7 @@ export async function handleApi(request, env) {
       const search = url.searchParams.get('search');
       let sql = `SELECT a.id,a.session_id,a.team_id,a.member_id,a.kind,a.status,a.risk_score,a.reasons,a.timestamp,
                         a.distance_m,a.passkey_verified,a.is_manual_override,a.override_reason,a.review_decision,a.review_note,
-                        m.name AS member_name,m.external_id,m.department_name,c.course_name,t.name AS team_name
+                        m.name AS member_name,m.external_id,m.department_name,c.course_name,c.course_code,t.name AS team_name
                  FROM attendance a JOIN members m ON m.id=a.member_id
                  LEFT JOIN sessions s ON s.id=a.session_id LEFT JOIN courses c ON c.id=s.course_id
                  LEFT JOIN teams t ON t.id=a.team_id WHERE a.organisation_id=?`;
@@ -1073,7 +1124,7 @@ export async function handleApi(request, env) {
       if (to) { sql += ' AND date(a.timestamp)<=date(?)'; params.push(to); }
       if (search) { sql += ' AND (m.name LIKE ? OR m.external_id LIKE ?)'; params.push(`%${search}%`, `%${search}%`); }
       sql += ' ORDER BY a.timestamp DESC LIMIT 1000';
-      const { results } = await db.prepare(sql).bind(...params).all();
+      const { results } = await allWithCourseCode(db, sql, ...params);
       return json({ attendance: results });
     }
     if (path === 'enrollments' && method === 'GET') {
@@ -1141,13 +1192,13 @@ export async function handleApi(request, env) {
     }
     if (path === 'reports/course-attendance' && method === 'GET') {
       const denied = requireRole('admin','lecturer'); if (denied) return denied;
-      const { results } = await db.prepare(
-        `SELECT c.id AS course_id,c.course_name,m.id AS member_id,m.name,m.external_id,
+      const { results } = await allWithCourseCode(db,
+        `SELECT c.id AS course_id,c.course_name,c.course_code,m.id AS member_id,m.name,m.external_id,
            (SELECT COUNT(*) FROM sessions s WHERE s.course_id=c.id) AS total_sessions,
            (SELECT COUNT(DISTINCT a.session_id) FROM attendance a JOIN sessions s2 ON s2.id=a.session_id
              WHERE s2.course_id=c.id AND a.member_id=m.id AND a.status IN ('verified','present','manual','flagged')) AS attended_sessions
          FROM enrollments e JOIN courses c ON c.id=e.course_id JOIN members m ON m.id=e.member_id
-         WHERE c.organisation_id=? ORDER BY c.course_name,m.name`).bind(auth.organisationId).all();
+         WHERE c.organisation_id=? ORDER BY c.course_name,m.name`, auth.organisationId);
       await audit('report.generated', 'report', null, { report: 'course-attendance', rows: results.length });
       return json({ courseAttendance: results });
     }
@@ -1162,11 +1213,39 @@ export async function handleApi(request, env) {
     }
     if (segments[0] === 'courses' && segments[1] && method === 'PATCH') {
       const denied = requireRole('admin','lecturer'); if (denied) return denied;
-      await db.prepare(`UPDATE courses SET course_name=COALESCE(?,course_name),department_name=COALESCE(?,department_name),
-          lecturer_id=COALESCE(?,lecturer_id),programme=COALESCE(?,programme),year_of_study=COALESCE(?,year_of_study),
-          semester=COALESCE(?,semester),session_year=COALESCE(?,session_year) WHERE id=? AND organisation_id=?`)
-        .bind(body.courseName ?? null, body.departmentName ?? null, body.lecturerId ?? null, body.programme ?? null,
-          body.yearOfStudy ?? null, body.semester ?? null, body.sessionYear ?? null, segments[1], auth.organisationId).run();
+      let departmentId = body.departmentId ?? null;
+      if (!departmentId && body.departmentName) {
+        const existingDept = await db.prepare(
+          'SELECT id FROM departments WHERE organisation_id=? AND lower(name)=lower(?)')
+          .bind(auth.organisationId, body.departmentName).first();
+        if (existingDept) departmentId = existingDept.id;
+        else {
+          departmentId = randomId();
+          await db.prepare('INSERT INTO departments (id,organisation_id,name,kind) VALUES (?,?,?,?)')
+            .bind(departmentId, auth.organisationId, body.departmentName, 'department').run();
+          await audit('department.created', 'department', departmentId,
+            { name: body.departmentName, kind: 'department', source: 'NBTE/NUC breakdown' });
+        }
+      }
+      try {
+        await db.prepare(`UPDATE courses SET course_name=COALESCE(?,course_name),department_name=COALESCE(?,department_name),
+            department_id=COALESCE(?,department_id),
+            lecturer_id=COALESCE(?,lecturer_id),programme=COALESCE(?,programme),year_of_study=COALESCE(?,year_of_study),
+            semester=COALESCE(?,semester),session_year=COALESCE(?,session_year),
+            course_code=COALESCE(?,course_code),credit_units=COALESCE(?,credit_units),source=COALESCE(?,source)
+            WHERE id=? AND organisation_id=?`)
+          .bind(body.courseName ?? null, body.departmentName ?? null, departmentId, body.lecturerId ?? null, body.programme ?? null,
+            body.yearOfStudy ?? null, body.semester ?? null, body.sessionYear ?? null,
+            body.courseCode ?? null,
+            Number.isFinite(Number(body.creditUnits)) && body.creditUnits !== '' && body.creditUnits != null ? Number(body.creditUnits) : null,
+            body.source ?? null, segments[1], auth.organisationId).run();
+      } catch {
+        await db.prepare(`UPDATE courses SET course_name=COALESCE(?,course_name),department_name=COALESCE(?,department_name),
+            lecturer_id=COALESCE(?,lecturer_id),programme=COALESCE(?,programme),year_of_study=COALESCE(?,year_of_study),
+            semester=COALESCE(?,semester),session_year=COALESCE(?,session_year) WHERE id=? AND organisation_id=?`)
+          .bind(body.courseName ?? null, body.departmentName ?? null, body.lecturerId ?? null, body.programme ?? null,
+            body.yearOfStudy ?? null, body.semester ?? null, body.sessionYear ?? null, segments[1], auth.organisationId).run();
+      }
       await audit('course.updated', 'course', segments[1],
         { courseName: body.courseName ?? null, departmentName: body.departmentName ?? null });
       return json({ ok: true });

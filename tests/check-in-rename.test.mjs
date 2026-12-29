@@ -18,7 +18,7 @@ test('no user-facing clock-in wording remains in src', () => {
     assert.ok(!/clock/i.test(visible), `${f} still contains clock wording`);
   }
   for (const f of ['README.md', 'DOCUMENTATION.md']) {
-    const visible = read(f).replace(/manual-clock(-scan)?/g, '');
+    const visible = read(f).replace(/manual-clock(-scan)?|clock_in|clock_out|\/clock-in/g, '');
     assert.ok(!/clock[- ]?(in|out)/i.test(visible), `${f} still contains clock-in/out wording`);
   }
 });

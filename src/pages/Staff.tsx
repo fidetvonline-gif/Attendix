@@ -8,7 +8,7 @@ import {
   MapPin, Pencil, Play, Plus, Printer, ScanLine, Settings as SettingsIcon, ShieldCheck, Sparkles, Square, Trash2, Upload, Users, X,
 } from 'lucide-react';
 import { api } from '@/lib/api';
-import { loadInstitutionIndex, loadCurriculum, curriculumCourses, levelsForProgramme, findInstitutionByProfileCode, profileCodeOf, searchInstitutions } from '@/lib/institutions';
+import { loadInstitutionIndex, loadCurriculum, curriculumCourses, levelsForProgramme, findInstitutionByProfileCode, profileCodeOf, searchInstitutions, loadOrgDepartments, mergeDepartmentOptions, courseDisplayLabel, sessionOptions } from '@/lib/institutions';
 import {
   parseCourseCsv, validateCourseRows, existingCourseCodes,
   buildCourseTemplate, courseTemplateFilename, MAX_BULK_COURSE_ROWS,
@@ -22,6 +22,66 @@ import type { AttendanceRecord, Course, Member, SessionRecord, Team } from '@/li
 const isInstitution = () => useAuth().organisation?.type === 'institution';
 const memberWord = (institution: boolean) => institution ? 'Students' : 'Employees';
 const memberSingular = (institution: boolean) => institution ? 'Student' : 'Employee';
+
+
+/** NBTE/NUC department breakdown for this institution (by profile code),
+ *  merged with departments already created in the organisation. */
+function useOrgBreakdown(orgDepartments: { id: string; name: string }[] = []) {
+  const { organisation } = useAuth();
+  const institution = organisation?.type === 'institution';
+  const [breakdown, setBreakdown] = useState<{ department: string; programmes: any[] }[]>([]);
+  const [sourceNote, setSourceNote] = useState('');
+  useEffect(() => {
+    if (!institution) { setBreakdown([]); setSourceNote(''); return; }
+    let alive = true;
+    loadOrgDepartments(organisation).then((r) => {
+      if (!alive) return;
+      setBreakdown(r.departments); setSourceNote(r.sourceNote);
+    }).catch(() => {});
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [institution, organisation?.profile_code, organisation?.profile_regulator]);
+  const merged = useMemo(
+    () => mergeDepartmentOptions(breakdown, orgDepartments) as any[],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [breakdown, JSON.stringify(orgDepartments.map((d) => `${d.id}:${d.name}`))]);
+  const programmesOf = (departmentName: string) =>
+    breakdown.find((d) => d.department.toLowerCase() === departmentName.trim().toLowerCase())?.programmes ?? [];
+  return { breakdown, merged, sourceNote, programmesOf, institution };
+}
+
+/** Department select from the NBTE/NUC breakdown, with labelled manual fallback. */
+function NbteDepartmentField({ label = 'Department', value, onChange, orgDepartments = [] }: {
+  label?: string; value: string; onChange: (name: string) => void;
+  orgDepartments?: { id: string; name: string }[];
+}) {
+  const { merged, sourceNote } = useOrgBreakdown(orgDepartments);
+  const [manual, setManual] = useState(false);
+  const known = merged.some((d: any) => d.name === value);
+  const showManual = manual || !merged.length || (!!value && !known);
+  return (
+    <Field label={label}>
+      {!!merged.length && (
+        <select className={inputCls} value={showManual ? '__manual' : value}
+          onChange={(e) => {
+            if (e.target.value === '__manual') { setManual(true); onChange(''); }
+            else { setManual(false); onChange(e.target.value); }
+          }}>
+          <option value="">Select department…</option>
+          {merged.map((d: any) => (
+            <option key={d.name} value={d.name}>
+              {d.name}{d.programmeCount ? ` (${d.programmeCount} approved programme${d.programmeCount === 1 ? '' : 's'})` : ''}
+            </option>))}
+          <option value="__manual">Manual entry (not in NBTE/NUC list)</option>
+        </select>)}
+      {showManual && (
+        <input className={`${inputCls} ${merged.length ? 'mt-2' : ''}`} value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="Manual department entry" />)}
+      {!!sourceNote && <span className="mt-1 block text-xs font-normal normal-case tracking-normal text-ink-secondary">{sourceNote}</span>}
+    </Field>
+  );
+}
 
 export function Dashboard() {
   const { organisation, user } = useAuth();
@@ -199,6 +259,8 @@ export function AnalysisPage() {
   const [scopeId, setScopeId] = useState('');
   const [threshold, setThreshold] = useState(75);
   const [options, setOptions] = useState<{ id: string; name: string }[]>([]);
+  const [orgDepartments, setOrgDepartments] = useState<{ id: string; name: string }[]>([]);
+  const { merged: mergedDepartments, sourceNote: deptSourceNote } = useOrgBreakdown(orgDepartments);
   const [analysis, setAnalysis] = useState<any>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -207,19 +269,33 @@ export function AnalysisPage() {
     setScopeId(''); setAnalysis(null);
     const load = async () => {
       try {
-        if (scope === 'course') setOptions((await api.courses()).courses.map((c: any) => ({ id: c.id, name: c.course_name })));
+        if (scope === 'course') setOptions((await api.courses()).courses.map((c: any) => ({ id: c.id, name: courseDisplayLabel(c) })));
         else if (scope === 'team') setOptions((await api.teams()).teams.map((t: any) => ({ id: t.id, name: t.name })));
-        else setOptions((await api.departments()).departments.map((d: any) => ({ id: d.id, name: d.name })));
+        else { const depts = (await api.departments()).departments; setOrgDepartments(depts); setOptions(depts.map((d: any) => ({ id: d.id, name: d.name }))); }
       } catch (e) { setError(e); }
     };
     void load();
   }, [scope]);
 
+  const displayOptions = scope === 'department' && institution
+    ? mergedDepartments.map((d: any) => ({
+        id: d.orgId ?? `nbte:${d.name}`,
+        name: `${d.name}${d.programmeCount ? ` (${d.programmeCount} approved programmes)` : ''}`,
+      }))
+    : options;
   const run = async () => {
     if (!scopeId) { toast.error(`Choose a ${scopes.find((s) => s.value === scope)?.label.toLowerCase()} first`); return; }
     setBusy(true);
-    try { setAnalysis((await api.analysis(scope, scopeId, threshold)).analysis); setError(null); }
-    catch (e) { setError(e); } finally { setBusy(false); }
+    try {
+      let id = scopeId;
+      if (scope === 'department' && id.startsWith('nbte:')) {
+        // Department from NBTE/NUC breakdown: add to org, then analyse it.
+        const created = await api.createDepartment({ name: id.slice(5), kind: 'department' });
+        id = created.id; setScopeId(id);
+        setOrgDepartments((await api.departments()).departments);
+      }
+      setAnalysis((await api.analysis(scope, id, threshold)).analysis); setError(null);
+    } catch (e) { setError(e); } finally { setBusy(false); }
   };
   const a = analysis; const s = a?.summary;
   const people = institution ? 'students' : 'employees';
@@ -253,7 +329,7 @@ export function AnalysisPage() {
           {scopes.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></Field>
         <Field label={scopes.find((o) => o.value === scope)?.label ?? 'Group'}>
           <select className={inputCls} value={scopeId} onChange={(e) => setScopeId(e.target.value)}>
-            <option value="">Select…</option>{options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+            <option value="">Select…</option>{displayOptions.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </select></Field>
         <Field label="Threshold % (exam eligibility)">
           <input type="number" min={1} max={100} className={inputCls} value={threshold}
@@ -261,7 +337,8 @@ export function AnalysisPage() {
         <button className={btnPrimary} disabled={busy} onClick={() => void run()}>
           <BarChart3 className="h-4 w-4" /> {busy ? 'Analysing…' : 'Analyse'}</button>
       </div>
-      {!options.length && <p className="mt-3 text-sm text-ink-secondary">No {scopes.find((o) => o.value === scope)?.label.toLowerCase()} records yet — create one first, then return here.</p>}
+      {!displayOptions.length && <p className="mt-3 text-sm text-ink-secondary">No {scopes.find((o) => o.value === scope)?.label.toLowerCase()} records yet — create one first, then return here.</p>}
+      {scope === 'department' && institution && !!deptSourceNote && <p className="mt-3 text-sm text-ink-secondary">{deptSourceNote}</p>}
     </Card>
     {a && s && <>
       <h2 className="text-xl font-black">{a.scopeName} <span className="text-sm font-semibold text-ink-secondary">· threshold {a.threshold}%</span></h2>
@@ -330,6 +407,7 @@ export function Structure() {
   const [dept, setDept] = useState({ name: '', kind: institution ? 'department' : 'unit' });
   const [editingDept, setEditingDept] = useState<any>(null);
   const [staff, setStaff] = useState({ name: '', email: '', password: '', role: institution ? 'lecturer' : 'manager' });
+  const { merged: mergedDepartments, sourceNote: deptSourceNote } = useOrgBreakdown(departments);
   const load = useCallback(async () => {
     try {
       setDepartments((await api.departments()).departments);
@@ -348,7 +426,7 @@ export function Structure() {
           else { await api.createDepartment(dept); toast.success('Added'); }
           setDept({ ...dept, name: '' }); await load();
         } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed'); } }}>
-          <input required className={inputCls} value={dept.name} onChange={(e) => setDept({ ...dept, name: e.target.value })} placeholder={institution ? 'Computer Science' : 'Registry Unit'} />
+          <input required className={inputCls} value={dept.name} onChange={(e) => setDept({ ...dept, name: e.target.value })} placeholder={institution ? 'Manual department entry' : 'Registry Unit'} />
           <select className="rounded-xl border border-line px-2 text-sm" value={dept.kind} onChange={(e) => setDept({ ...dept, kind: e.target.value })}>
             <option value="department">Department</option><option value="unit">Unit</option><option value="branch">Branch</option><option value="faculty">Faculty</option>
           </select>
@@ -385,6 +463,35 @@ export function Structure() {
         </> : <Empty text="Only admins can manage staff accounts." />}
       </Card>
     </div>
+    {institution && <Card title={`${organisation?.profile_regulator ?? 'NBTE/NUC'} department breakdown`}
+      subtitle={deptSourceNote || 'Approved programmes grouped into departments for this institution.'}>
+      {mergedDepartments.length ? <div className="grid gap-3 md:grid-cols-2">
+        {mergedDepartments.map((d: any) => (
+          <article key={d.name} className="rounded-md border border-line p-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h3 className="font-black">{d.name}</h3>
+                <p className="text-sm text-ink-secondary">
+                  {d.programmeCount ? `${d.programmeCount} approved programme${d.programmeCount === 1 ? '' : 's'}` : 'Organisation department'}
+                  {d.orgId ? ' · added' : ''}
+                </p>
+              </div>
+              {d.orgId
+                ? <span className="rounded-full bg-present-bg px-2.5 py-1 text-xs font-black text-present-text">Added</span>
+                : <button className={btnSecondary} onClick={async () => {
+                    try { await api.createDepartment({ name: d.name, kind: 'department' }); toast.success(`${d.name} added`); await load(); }
+                    catch (err) { toast.error(err instanceof Error ? err.message : 'Failed'); }
+                  }}><Plus className="h-4 w-4" /> Add department</button>}
+            </div>
+            {!!d.programmes?.length && <details className="mt-2">
+              <summary className="cursor-pointer text-sm font-bold text-brand">Approved programmes</summary>
+              <ul className="mt-1 space-y-0.5 text-sm text-ink-secondary">
+                {d.programmes.map((prog: any) => <li key={prog.name}>• {prog.name}{prog.accreditation ? ` · ${prog.accreditation}` : ''}</li>)}
+              </ul>
+            </details>}
+          </article>))}
+      </div> : <Empty text="No NBTE/NUC breakdown loaded. Link the institution profile code in Settings, or add departments manually above." />}
+    </Card>}
   </div>;
 }
 
@@ -392,7 +499,8 @@ function BulkCourseUpload({ departments, courses, users, isAdmin, reload }: {
   departments: { id: string; name: string }[]; courses: Course[];
   users: { email?: string; role: string }[]; isAdmin: boolean; reload: () => Promise<void>;
 }) {
-  const [departmentId, setDepartmentId] = useState('');
+  const [departmentName, setDepartmentName] = useState('');
+  const { merged: mergedDepartments, sourceNote: deptSourceNote } = useOrgBreakdown(departments);
   const [newDepartment, setNewDepartment] = useState('');
   const [fileName, setFileName] = useState('');
   const [rows, setRows] = useState<any[]>([]);
@@ -400,7 +508,8 @@ function BulkCourseUpload({ departments, courses, users, isAdmin, reload }: {
   const [unknownColumns, setUnknownColumns] = useState<string[]>([]);
   const [importing, setImporting] = useState(false);
   const [report, setReport] = useState<any>(null);
-  const department = departments.find((d) => d.id === departmentId);
+  const department = mergedDepartments.find((d: any) => d.name === departmentName)
+    ? { id: mergedDepartments.find((d: any) => d.name === departmentName).orgId ?? '', name: departmentName } : undefined;
   const lecturerEmails = useMemo(() => new Set(users
     .filter((u) => ['lecturer', 'admin'].includes(u.role) && u.email)
     .map((u) => u.email!.toLowerCase())), [users]);
@@ -436,14 +545,14 @@ function BulkCourseUpload({ departments, courses, users, isAdmin, reload }: {
     if (!newDepartment.trim()) return;
     try {
       const r = await api.createDepartment({ name: newDepartment.trim() });
-      setNewDepartment(''); await reload(); setDepartmentId(r.id);
+      setNewDepartment(''); await reload(); setDepartmentName(newDepartment.trim()); void r;
       toast.success('Department created');
     } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed'); }
   };
   const importRows = async () => {
     setImporting(true);
     try {
-      const r = await api.bulkImportCourses({ departmentId: departmentId || undefined, rows });
+      const r = await api.bulkImportCourses({ departmentId: department?.id || undefined, departmentName: department?.name, rows });
       setReport(r);
       toast.success(`Imported ${r.created} course${r.created === 1 ? '' : 's'} (${r.skipped} skipped, ${r.failed} failed)`);
       setRows([]); setFileName('');
@@ -457,10 +566,11 @@ function BulkCourseUpload({ departments, courses, users, isAdmin, reload }: {
       <p className="text-sm text-ink-secondary">Load many courses at once: select the department, download the template, fill it in Excel or Google Sheets, then upload it back. Rows naming another department in the file are honoured, so one file can cover several departments. Courses whose code already exists are skipped, never overwritten.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Step 1 — Select department">
-          <select className={inputCls} value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
+          <select className={inputCls} value={departmentName} onChange={(e) => setDepartmentName(e.target.value)}>
             <option value="">Select department…</option>
-            {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+            {mergedDepartments.map((d: any) => <option key={d.name} value={d.name}>{d.name}{d.programmeCount ? ` (${d.programmeCount} approved programmes)` : ''}</option>)}
           </select>
+          {!!deptSourceNote && <span className="mt-1 block text-xs font-normal normal-case tracking-normal text-ink-secondary">{deptSourceNote}</span>}
         </Field>
         <div className="flex items-end">
           <button type="button" className={btnSecondary} disabled={!department} onClick={downloadTemplate}>
@@ -468,11 +578,11 @@ function BulkCourseUpload({ departments, courses, users, isAdmin, reload }: {
           </button>
         </div>
       </div>
-      {!departments.length && <div className="rounded-xl border border-late bg-late-bg p-3 text-sm text-late-text">
-        No departments yet. {isAdmin ? 'Create the first department here, then download its template.' : 'Ask your institution admin to create departments first (Departments & staff page).'}
+      {!mergedDepartments.length && <div className="rounded-xl border border-late bg-late-bg p-3 text-sm text-late-text">
+        No NBTE/NUC department breakdown loaded yet. {isAdmin ? 'Create a department manually here, then download its template.' : 'Ask your institution admin to link the institution profile code, or create departments first (Departments & staff page).'}
       </div>}
       {isAdmin && <div className="flex flex-wrap gap-2">
-        <input className={`${inputCls} max-w-xs`} value={newDepartment} onChange={(e) => setNewDepartment(e.target.value)} placeholder="New department name" />
+        <input className={`${inputCls} max-w-xs`} value={newDepartment} onChange={(e) => setNewDepartment(e.target.value)} placeholder="Manual department entry" />
         <button type="button" className={btnSecondary} onClick={createDepartment}><Plus className="h-4 w-4" /> Create department</button>
       </div>}
       <div
@@ -495,14 +605,13 @@ function BulkCourseUpload({ departments, courses, users, isAdmin, reload }: {
         <div className="max-h-80 overflow-auto rounded-xl border border-line">
           <table className="w-full min-w-[760px] text-left text-sm">
             <thead><tr className="border-b bg-canvas text-xs uppercase text-ink-secondary">
-              <th className="px-3 py-2">Row</th><th>Code</th><th>Title</th><th>Units</th><th>Level</th><th>Semester</th><th>Department</th><th>Status</th>
+              <th className="px-3 py-2">Row</th><th>Course code — title</th><th>Units</th><th>Level</th><th>Semester</th><th>Department</th><th>Status</th>
             </tr></thead>
             <tbody>{preview.map((p, i) => {
               const r = rows[i];
               return <tr key={p.rowNumber} className="border-b border-line align-top">
                 <td className="px-3 py-2">{p.rowNumber}</td>
-                <td className="font-mono font-bold">{r.course_code || '—'}</td>
-                <td>{r.course_title || '—'}</td>
+                <td className="font-semibold">{r.course_code || r.course_title ? `${r.course_code || ''}${r.course_code && r.course_title ? ' — ' : ''}${r.course_title || ''}` : '—'}</td>
                 <td>{r.credit_units || '—'}</td><td>{p.course?.level ?? r.level ?? '—'}</td>
                 <td>{p.course?.semester ?? r.semester ?? '—'}</td>
                 <td>{p.course?.department ?? r.department ?? department?.name ?? '—'}</td>
@@ -530,39 +639,140 @@ function BulkCourseUpload({ departments, courses, users, isAdmin, reload }: {
 }
 
 export function Courses() {
-  const { user } = useAuth();
+  const { user, organisation } = useAuth();
   const { data, error, loading, reload } = useAsync(async () => {
     const [courses, departments, users, sessions] = await Promise.all([
       api.courses(), api.departments(), api.users().catch(() => ({ users: [] })), api.sessions(),
     ]);
     return { courses: courses.courses, departments: departments.departments, users: users.users, sessions: sessions.sessions };
   }, []);
-  const [form, setForm] = useState({ courseName: '', departmentName: '', programme: '', yearOfStudy: '', semester: '', sessionYear: '', lecturerId: '' });
+  const { merged, sourceNote, programmesOf } = useOrgBreakdown(data?.departments ?? []);
+  const [curriculum, setCurriculum] = useState<any>(null);
+  useEffect(() => { loadCurriculum().then(setCurriculum).catch(() => {}); }, []);
+  const emptyForm = { courseCode: '', courseTitle: '', creditUnits: '', source: '', departmentName: '', programme: '', yearOfStudy: '', semester: '', sessionYear: sessionOptions()[1] ?? '', lecturerId: '' };
+  const [form, setForm] = useState(emptyForm);
   const [editing, setEditing] = useState<Course | null>(null);
+  const [manualDept, setManualDept] = useState(false);
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
+  const programmes = programmesOf(form.departmentName);
+  const levelOptions = form.programme
+    ? levelsForProgramme(form.programme, organisation?.institution_type ?? '')
+    : ['ND1', 'ND2', 'HND1', 'HND2', '100 Level', '200 Level', '300 Level', '400 Level', '500 Level'];
+  const curriculumResult = form.programme && form.yearOfStudy && form.semester
+    ? curriculumCourses(curriculum, form.programme, form.yearOfStudy, form.semester) : null;
+  const pickCurriculumCourse = (code: string) => {
+    const c = curriculumResult?.courses.find((x: any) => x.code === code);
+    if (!c) return;
+    setForm((f) => ({ ...f, courseCode: c.code, courseTitle: c.title,
+      creditUnits: c.creditUnits == null ? '' : String(c.creditUnits), source: 'NBTE curriculum' }));
+  };
+  const startEdit = (c: Course) => {
+    setEditing(c); setManualDept(false);
+    const label = courseDisplayLabel(c);
+    const [codePart, ...titleParts] = label.split(' — ');
+    setForm({
+      courseCode: c.course_code ?? (titleParts.length ? codePart : ''),
+      courseTitle: titleParts.length ? titleParts.join(' — ') : c.course_name,
+      creditUnits: c.credit_units == null ? '' : String(c.credit_units),
+      source: c.source ?? '',
+      departmentName: c.department_name ?? '', programme: c.programme ?? '',
+      yearOfStudy: c.year_of_study ?? '', semester: c.semester ?? '',
+      sessionYear: c.session_year ?? '', lecturerId: c.lecturer_id ?? '',
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    const courseName = form.courseCode.trim()
+      ? `${form.courseCode.trim()} — ${form.courseTitle.trim()}` : form.courseTitle.trim();
+    const body = {
+      courseName, courseCode: form.courseCode.trim() || undefined,
+      creditUnits: form.creditUnits || undefined, source: form.source || undefined,
+      departmentName: form.departmentName || undefined, programme: form.programme || undefined,
+      yearOfStudy: form.yearOfStudy || undefined, semester: form.semester || undefined,
+      sessionYear: form.sessionYear || undefined, lecturerId: form.lecturerId || undefined,
+    };
     try {
-      if (editing) await api.updateCourse(editing.id, form); else await api.createCourse(form);
+      if (editing) await api.updateCourse(editing.id, body); else await api.createCourse(body);
       toast.success(editing ? 'Course updated' : 'Course created');
-      setEditing(null); setForm({ courseName: '', departmentName: '', programme: '', yearOfStudy: '', semester: '', sessionYear: '', lecturerId: '' });
+      setEditing(null); setForm(emptyForm);
       await reload();
     } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed'); }
   };
   if (loading) return <Loading />;
+  const knownDept = merged.some((d: any) => d.name === form.departmentName);
+  const showManualDept = manualDept || !merged.length || (!!form.departmentName && !knownDept);
   return <div className="space-y-5">
-    <div><h1 className="text-3xl font-black">Courses</h1><p className="text-ink-secondary">Students only sign attendance for courses they registered for.</p></div>
+    <div><h1 className="text-3xl font-black">Courses</h1><p className="text-ink-secondary">Departments, programmes, levels and curriculum courses come from the {organisation?.profile_regulator ?? 'NBTE/NUC'} breakdown for {organisation?.name}. Students only sign attendance for courses they registered for.</p></div>
     <ErrorBox error={error} />
-    <Card title={editing ? `Edit ${editing.course_name}` : 'Add course'}>
+    <Card title={editing ? `Edit ${courseDisplayLabel(editing)}` : 'Add course'}>
       <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <Field label="Course name/code"><input required className={inputCls} value={form.courseName} onChange={(e) => set('courseName', e.target.value)} placeholder="COM 321 Web Development" /></Field>
-        <Field label="Department"><input className={inputCls} list="departments" value={form.departmentName} onChange={(e) => set('departmentName', e.target.value)} /><datalist id="departments">{data?.departments.map((d) => <option key={d.id} value={d.name} />)}</datalist></Field>
+        <Field label="Department">
+          {!!merged.length && <select className={inputCls} value={showManualDept ? '__manual' : form.departmentName}
+            onChange={(e) => {
+              if (e.target.value === '__manual') { setManualDept(true); setForm((f) => ({ ...f, departmentName: '', programme: '' })); }
+              else { setManualDept(false); setForm((f) => ({ ...f, departmentName: e.target.value, programme: '' })); }
+            }}>
+            <option value="">Select department…</option>
+            {merged.map((d: any) => <option key={d.name} value={d.name}>{d.name}{d.programmeCount ? ` (${d.programmeCount} approved programmes)` : ''}</option>)}
+            <option value="__manual">Manual entry (not in NBTE/NUC list)</option>
+          </select>}
+          {showManualDept && <input className={`${inputCls} ${merged.length ? 'mt-2' : ''}`} value={form.departmentName}
+            onChange={(e) => set('departmentName', e.target.value)} placeholder="Manual department entry" />}
+          {!!sourceNote && <span className="mt-1 block text-xs font-normal normal-case tracking-normal text-ink-secondary">{sourceNote}</span>}
+        </Field>
+        <Field label="Programme">
+          {programmes.length
+            ? <select className={inputCls} value={form.programme}
+                onChange={(e) => setForm((f) => ({ ...f, programme: e.target.value, yearOfStudy: '' }))}>
+                <option value="">Select approved programme…</option>
+                {programmes.map((p: any) => <option key={p.name} value={p.name}>{p.name}{p.accreditation ? ` · ${p.accreditation}` : ''}</option>)}
+              </select>
+            : <input className={inputCls} value={form.programme} onChange={(e) => set('programme', e.target.value)}
+                placeholder={form.departmentName ? 'Manual programme entry' : 'Select a department first'} />}
+        </Field>
+        <Field label="Level">
+          <select className={inputCls} value={form.yearOfStudy} onChange={(e) => set('yearOfStudy', e.target.value)}>
+            <option value="">Select level…</option>
+            {levelOptions.map((l: string) => <option key={l} value={l}>{l}</option>)}
+          </select>
+        </Field>
+        <Field label="Semester"><select className={inputCls} value={form.semester} onChange={(e) => set('semester', e.target.value)}><option value="">Select semester…</option><option>First</option><option>Second</option></select></Field>
+        <Field label="Session">
+          <select className={inputCls} value={form.sessionYear} onChange={(e) => set('sessionYear', e.target.value)}>
+            <option value="">Select session…</option>
+            {sessionOptions().map((s: string) => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </Field>
         <Field label="Lecturer"><select className={inputCls} value={form.lecturerId} onChange={(e) => set('lecturerId', e.target.value)}><option value="">Assign later / me</option>{data?.users.filter((u) => ['lecturer', 'admin'].includes(u.role)).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></Field>
-        <Field label="Programme"><input className={inputCls} value={form.programme} onChange={(e) => set('programme', e.target.value)} /></Field>
-        <Field label="Level"><input className={inputCls} value={form.yearOfStudy} onChange={(e) => set('yearOfStudy', e.target.value)} /></Field>
-        <Field label="Semester"><select className={inputCls} value={form.semester} onChange={(e) => set('semester', e.target.value)}><option value="">Select</option><option>First</option><option>Second</option></select></Field>
-        <Field label="Session year"><input className={inputCls} value={form.sessionYear} onChange={(e) => set('sessionYear', e.target.value)} placeholder="2026/2027" /></Field>
-        <div className="flex items-end gap-2"><button className={btnPrimary}>{editing ? 'Save course' : 'Add course'}</button>{editing && <button type="button" className={btnSecondary} onClick={() => setEditing(null)}>Cancel</button>}</div>
+        <div className="sm:col-span-2 lg:col-span-3">
+          <Field label="Course code — course title">
+            {curriculumResult?.courses?.length
+              ? <select className={inputCls} value={form.courseCode}
+                  onChange={(e) => pickCurriculumCourse(e.target.value)}>
+                  <option value="">Select from NBTE curriculum ({curriculumResult.sourceTitle})…</option>
+                  {curriculumResult.courses.map((c: any) => (
+                    <option key={c.code} value={c.code}>{c.code} — {c.title}{c.creditUnits != null ? ` (${c.creditUnits} units)` : ''}</option>))}
+                </select>
+              : <p className="text-sm font-normal normal-case tracking-normal text-ink-secondary">
+                  {form.programme && form.yearOfStudy && form.semester
+                    ? 'NBTE curriculum courses are not loaded for this programme/level/semester — enter the course code and title together below.'
+                    : 'Choose department, programme, level and semester to pick from the NBTE curriculum, or enter the course code and title together below.'}
+                </p>}
+            <div className="mt-2 flex items-center gap-2">
+              <input className={`${inputCls} max-w-[160px] font-mono`} value={form.courseCode}
+                onChange={(e) => setForm((f) => ({ ...f, courseCode: e.target.value, source: '' }))}
+                placeholder="COM 111" aria-label="Course code" />
+              <span className="font-black text-ink-secondary">—</span>
+              <input required className={inputCls} value={form.courseTitle}
+                onChange={(e) => setForm((f) => ({ ...f, courseTitle: e.target.value, source: '' }))}
+                placeholder="Introduction to Computing" aria-label="Course title" />
+              <input className={`${inputCls} max-w-[110px]`} type="number" min="1" max="12" value={form.creditUnits}
+                onChange={(e) => set('creditUnits', e.target.value)} placeholder="Units" aria-label="Credit units" />
+            </div>
+          </Field>
+        </div>
+        <div className="flex items-end gap-2"><button className={btnPrimary}>{editing ? 'Save course' : 'Add course'}</button>{editing && <button type="button" className={btnSecondary} onClick={() => { setEditing(null); setForm(emptyForm); }}>Cancel</button>}</div>
       </form>
     </Card>
     <BulkCourseUpload departments={data?.departments ?? []} courses={data?.courses ?? []}
@@ -571,14 +781,14 @@ export function Courses() {
       {data?.courses.length ? <div className="grid gap-3 md:grid-cols-2">{data.courses.map((c) => {
         const live = data.sessions.find((s) => s.course_id === c.id && s.is_active);
         return <article key={c.id} className="rounded-xl border border-line p-4">
-          <div className="flex items-start justify-between gap-2"><div><h3 className="font-black">{c.course_name}</h3>
-          <p className="text-sm text-ink-secondary">{c.department_name ?? ''} {c.programme ?? ''} {c.year_of_study ?? ''} {c.semester ?? ''}{c.credit_units ? ` · ${c.credit_units} units` : ''}{c.source ? ` · ${c.source}` : ''}</p></div>
+          <div className="flex items-start justify-between gap-2"><div><h3 className="font-black">{courseDisplayLabel(c)}</h3>
+          <p className="text-sm text-ink-secondary">{[c.department_name, c.programme, c.year_of_study, c.semester ? `${c.semester} semester` : '', c.session_year, c.credit_units ? `${c.credit_units} units` : '', c.source].filter(Boolean).join(' · ')}</p></div>
           {live && <span className="rounded-full bg-absent-bg px-2 py-1 text-xs font-black text-absent-text">LIVE</span>}</div>
           <div className="mt-3 flex flex-wrap gap-2">
             {live ? <Link className={btnPrimary} to={`/app/sessions/${live.id}`}>Open live session</Link>
               : <Link className={btnPrimary} to={`/app/sessions?course=${c.id}`}><Play className="h-4 w-4" /> Start session</Link>}
-            <button className={btnSecondary} onClick={() => { setEditing(c); setForm({ courseName: c.course_name, departmentName: c.department_name ?? '', programme: c.programme ?? '', yearOfStudy: c.year_of_study ?? '', semester: c.semester ?? '', sessionYear: c.session_year ?? '', lecturerId: c.lecturer_id ?? '' }); }}>Edit</button>
-            <button className={btnDanger} onClick={async () => { if (confirm(`Delete ${c.course_name}? Sessions/enrollments for it will be removed.`)) { await api.deleteCourse(c.id); await reload(); } }}><Trash2 className="h-4 w-4" /></button>
+            <button className={btnSecondary} onClick={() => startEdit(c)}>Edit</button>
+            <button className={btnDanger} onClick={async () => { if (confirm(`Delete ${courseDisplayLabel(c)}? Sessions/enrollments for it will be removed.`)) { await api.deleteCourse(c.id); await reload(); } }}><Trash2 className="h-4 w-4" /></button>
           </div>
         </article>;
       })}</div> : <Empty text="No courses yet. Add the first course above." />}
@@ -703,7 +913,7 @@ function ManageStudentCourses({ member, courses, enrollments, reload, onClose }:
               </div>
               {rows.length ? <div className="space-y-2">{rows.map((e) => (
                 <div key={e.course_id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line px-4 py-3">
-                  <span className="text-sm"><strong>{e.course_name}</strong>
+                  <span className="text-sm"><strong>{courseDisplayLabel(e)}</strong>
                     <span className="block text-xs text-ink-secondary">{[e.credit_units ? `${e.credit_units} credit units` : '', e.level, e.semester ? `${e.semester} semester` : '', e.source].filter(Boolean).join(' · ')}</span></span>
                   <span className="flex items-center gap-2"><StatusBadge status={e.status ?? 'registered'} />
                     <button className={btnDanger} disabled={busy} onClick={() => void apply(() => api.dropMemberCourse(member.id, e.course_id), 'Course dropped')}>Drop</button></span>
@@ -717,7 +927,7 @@ function ManageStudentCourses({ member, courses, enrollments, reload, onClose }:
                   <label key={c.id} className={`flex cursor-pointer gap-2 rounded-md border p-3 text-sm ${selected.includes(c.id) ? 'border-brand bg-brand-soft' : 'border-line'}`}>
                     <input type="checkbox" checked={selected.includes(c.id)}
                       onChange={(ev) => setSelected((ids) => ev.target.checked ? [...ids, c.id] : ids.filter((id) => id !== c.id))} />
-                    <span><strong>{c.course_name}</strong><span className="block text-xs text-ink-secondary">{[c.department_name, c.year_of_study, c.credit_units ? `${c.credit_units} units` : ''].filter(Boolean).join(' · ')}</span></span>
+                    <span><strong>{courseDisplayLabel(c)}</strong><span className="block text-xs text-ink-secondary">{[c.department_name, c.year_of_study, c.credit_units ? `${c.credit_units} units` : ''].filter(Boolean).join(' · ')}</span></span>
                   </label>)) : <Empty text="No matching institution courses. Create courses on the Courses page or use NBTE curriculum below." />}
               </div>
               <button className={`${btnPrimary} mt-3`} disabled={busy || !selected.length}
@@ -890,11 +1100,12 @@ export function Members() {
   const [manageTeams, setManageTeams] = useState<Member | null>(null);
   const [fTeam, setFTeam] = useState('');
   const { data, error, loading, reload } = useAsync(async () => {
-    const [members, courses, teams, enrollments, teamMembers] = await Promise.all([
-      api.members(), api.courses(), api.teams(), api.enrollments(), api.teamMembers(),
+    const [members, courses, teams, enrollments, teamMembers, departments] = await Promise.all([
+      api.members(), api.courses(), api.teams(), api.enrollments(), api.teamMembers(), api.departments().catch(() => ({ departments: [] })),
     ]);
-    return { members: members.members, courses: courses.courses, teams: teams.teams, enrollments: enrollments.enrollments, teamMembers: teamMembers.teamMembers };
+    return { members: members.members, courses: courses.courses, teams: teams.teams, enrollments: enrollments.enrollments, teamMembers: teamMembers.teamMembers, departments: departments.departments };
   }, []);
+  const { merged: mergedDepartments, programmesOf } = useOrgBreakdown(data?.departments ?? []);
   const emptyForm = { name: '', externalId: '', departmentName: '', programme: '', yearOfStudy: '', sessionYear: '', semester: '', institutionName: '' };
   const [form, setForm] = useState(emptyForm);
   const [courseIds, setCourseIds] = useState<string[]>([]); const [teamIds, setTeamIds] = useState<string[]>([]);
@@ -942,10 +1153,32 @@ export function Members() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="Full name"><input required className={inputCls} value={form.name} onChange={(e) => set('name', e.target.value)} /></Field>
           <Field label={institution ? 'Matric number' : 'Staff ID'}><input required className={inputCls} value={form.externalId} onChange={(e) => set('externalId', e.target.value)} /></Field>
-          <Field label={institution ? 'Department' : 'Department / unit'}><input className={inputCls} value={form.departmentName} onChange={(e) => set('departmentName', e.target.value)} /></Field>
-          {institution && <><Field label="Programme"><input className={inputCls} value={form.programme} onChange={(e) => set('programme', e.target.value)} /></Field>
-          <Field label="Level"><input className={inputCls} value={form.yearOfStudy} onChange={(e) => set('yearOfStudy', e.target.value)} placeholder="ND1 / HND2 / 300 Level" /></Field>
-          <Field label="Session"><input className={inputCls} value={form.sessionYear} onChange={(e) => set('sessionYear', e.target.value)} placeholder="2026/2027" /></Field>
+          {institution
+            ? <NbteDepartmentField value={form.departmentName} orgDepartments={data?.departments ?? []}
+                onChange={(name) => setForm((f) => ({ ...f, departmentName: name, programme: '' }))} />
+            : <Field label="Department / unit"><input className={inputCls} value={form.departmentName} onChange={(e) => set('departmentName', e.target.value)} /></Field>}
+          {institution && <><Field label="Programme">
+            {programmesOf(form.departmentName).length
+              ? <select className={inputCls} value={form.programme} onChange={(e) => setForm((f) => ({ ...f, programme: e.target.value, yearOfStudy: '' }))}>
+                  <option value="">Select approved programme…</option>
+                  {programmesOf(form.departmentName).map((prog: any) => <option key={prog.name} value={prog.name}>{prog.name}</option>)}
+                </select>
+              : <input className={inputCls} value={form.programme} onChange={(e) => set('programme', e.target.value)} placeholder="Manual programme entry" />}
+          </Field>
+          <Field label="Level">
+            <select className={inputCls} value={form.yearOfStudy} onChange={(e) => set('yearOfStudy', e.target.value)}>
+              <option value="">Select level…</option>
+              {(form.programme ? levelsForProgramme(form.programme, organisation?.institution_type ?? '')
+                : ['ND1', 'ND2', 'HND1', 'HND2', '100 Level', '200 Level', '300 Level', '400 Level', '500 Level'])
+                .map((l: string) => <option key={l} value={l}>{l}</option>)}
+            </select>
+          </Field>
+          <Field label="Session">
+            <select className={inputCls} value={form.sessionYear} onChange={(e) => set('sessionYear', e.target.value)}>
+              <option value="">Select session…</option>
+              {[...new Set([form.sessionYear, ...sessionOptions()].filter(Boolean))].map((s: string) => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </Field>
           <Field label="Semester"><select className={inputCls} value={form.semester} onChange={(e) => set('semester', e.target.value)}>
             <option value="">Select semester</option><option>First</option><option>Second</option></select></Field>
           <Field label="Institution"><input className={inputCls} value={form.institutionName} onChange={(e) => set('institutionName', e.target.value)} /></Field></>}
@@ -953,7 +1186,7 @@ export function Members() {
         {institution ? (!editing && <div><p className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-secondary">Registered courses</p>
           <div className="flex flex-wrap gap-2">{data?.courses.map((c) => (
             <label key={c.id} className={`cursor-pointer rounded-full border px-3 py-1.5 text-sm font-semibold ${courseIds.includes(c.id) ? 'border-brand bg-brand-soft' : 'border-line'}`}>
-              <input className="mr-1" type="checkbox" checked={courseIds.includes(c.id)} onChange={(e) => setCourseIds((ids) => e.target.checked ? [...ids, c.id] : ids.filter((id) => id !== c.id))} />{c.course_name}
+              <input className="mr-1" type="checkbox" checked={courseIds.includes(c.id)} onChange={(e) => setCourseIds((ids) => e.target.checked ? [...ids, c.id] : ids.filter((id) => id !== c.id))} />{courseDisplayLabel(c)}
             </label>))}</div></div>)
         : <div><p className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-secondary">Teams / shifts</p>
           <div className="flex flex-wrap gap-2">{data?.teams.map((t) => (
@@ -974,10 +1207,10 @@ export function Members() {
           <select className={inputCls} value={fTeam} onChange={(e) => setFTeam(e.target.value)}><option value="">All teams/shifts</option>{(data?.teams ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
         </>}
         {institution && <>
-          <select className={inputCls} value={fDept} onChange={(e) => setFDept(e.target.value)}><option value="">All departments</option>{distinct('department_name').map((v) => <option key={v} value={v}>{v}</option>)}</select>
-          <select className={inputCls} value={fProgramme} onChange={(e) => setFProgramme(e.target.value)}><option value="">All programmes</option>{distinct('programme').map((v) => <option key={v} value={v}>{v}</option>)}</select>
-          <select className={inputCls} value={fLevel} onChange={(e) => setFLevel(e.target.value)}><option value="">All levels</option>{distinct('year_of_study').map((v) => <option key={v} value={v}>{v}</option>)}</select>
-          <select className={inputCls} value={fSession} onChange={(e) => setFSession(e.target.value)}><option value="">All sessions</option>{distinct('session_year').map((v) => <option key={v} value={v}>{v}</option>)}</select>
+          <select className={inputCls} value={fDept} onChange={(e) => { setFDept(e.target.value); setFProgramme(''); }}><option value="">All departments</option>{[...new Set([...mergedDepartments.map((d: any) => d.name), ...distinct('department_name')])].sort().map((v) => <option key={v} value={v}>{v}</option>)}</select>
+          <select className={inputCls} value={fProgramme} onChange={(e) => setFProgramme(e.target.value)}><option value="">All programmes</option>{[...new Set([...(fDept ? programmesOf(fDept).map((prog: any) => prog.name) : mergedDepartments.flatMap((d: any) => (d.programmes ?? []).map((prog: any) => prog.name))), ...distinct('programme')])].sort().map((v) => <option key={v} value={v}>{v}</option>)}</select>
+          <select className={inputCls} value={fLevel} onChange={(e) => setFLevel(e.target.value)}><option value="">All levels</option>{[...new Set([...(fProgramme ? levelsForProgramme(fProgramme, organisation?.institution_type ?? '') : ['ND1', 'ND2', 'HND1', 'HND2', '100 Level', '200 Level', '300 Level', '400 Level', '500 Level']), ...distinct('year_of_study')])].map((v) => <option key={v} value={v}>{v}</option>)}</select>
+          <select className={inputCls} value={fSession} onChange={(e) => setFSession(e.target.value)}><option value="">All sessions</option>{[...new Set([...sessionOptions(), ...distinct('session_year')])].map((v) => <option key={v} value={v}>{v}</option>)}</select>
         </>}
       </div>
       {filtered.length ? <div className="overflow-x-auto"><table className="w-full min-w-[860px] text-left text-sm">
@@ -991,7 +1224,7 @@ export function Members() {
           <td className="py-3">{m.department_name ?? '—'}{institution && (m.programme || m.institution_name) && <span className="block text-xs text-ink-secondary">{[m.programme, m.year_of_study, m.session_year, m.semester ? `${m.semester} semester` : '', m.institution_name].filter(Boolean).join(' · ')}</span>}</td>
           <td className="py-3">{institution
             ? rows.length ? <span>{rows.length} course{rows.length === 1 ? '' : 's'}{units ? ` · ${units} units` : ''}{carry ? <span className="ml-1"><StatusBadge status="carryover" /></span> : null}
-                <span className="block max-w-xs truncate text-xs text-ink-secondary">{rows.map((e: any) => e.course_name).join(', ')}</span></span> : '—'
+                <span className="block max-w-xs truncate text-xs text-ink-secondary">{rows.map((e: any) => courseDisplayLabel(e)).join(', ')}</span></span> : '—'
             : data?.teamMembers.filter((t: any) => t.member_id === m.id).map((t: any) => t.team_name).join(', ') || '—'}</td>
           <td className="py-3">{m.passkey_enrolled ? <span className="font-bold text-present-text">Enrolled</span> : <span className="text-late-text">Not yet</span>}</td>
           <td className="py-3"><div className="flex flex-wrap justify-end gap-1.5">
@@ -1045,7 +1278,7 @@ export function Sessions() {
     <ErrorBox error={error} />
     <Card title="Start a session">
       {data?.courses.length ? <form onSubmit={start} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-        <Field label="Course"><select required className={inputCls} value={courseId} onChange={(e) => setCourseId(e.target.value)}>{data.courses.map((c) => <option key={c.id} value={c.id}>{c.course_name}</option>)}</select></Field>
+        <Field label="Course"><select required className={inputCls} value={courseId} onChange={(e) => setCourseId(e.target.value)}>{data.courses.map((c) => <option key={c.id} value={c.id}>{courseDisplayLabel(c)}</option>)}</select></Field>
         <Field label="Session title (optional)"><input className={inputCls} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Week 6 lecture" /></Field>
         <button className={btnPrimary} disabled={busy}><MapPin className="h-4 w-4" />{busy ? 'Starting…' : 'Use my location & start'}</button>
       </form> : <Empty text="Create a course first, then start its session here." />}
@@ -1053,8 +1286,8 @@ export function Sessions() {
     <Card title="Sessions">
       {data?.sessions.length ? <div className="space-y-2">{data.sessions.map((s) => (
         <div key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line px-4 py-3">
-          <div><p className="font-black">{s.title || s.course_name} {s.is_active ? <span className="ml-1 rounded-full bg-absent-bg px-2 py-0.5 text-xs font-black text-absent-text">LIVE</span> : null}</p>
-          <p className="text-sm text-ink-secondary">{s.course_name} · {fmtDateTime(s.start_time)} · {s.verified_count ?? 0} verified · {s.flagged_count ?? 0} flagged · {s.blocked_count ?? 0} blocked · {s.enrolled_count ?? 0} enrolled</p></div>
+          <div><p className="font-black">{s.title || courseDisplayLabel(s)} {s.is_active ? <span className="ml-1 rounded-full bg-absent-bg px-2 py-0.5 text-xs font-black text-absent-text">LIVE</span> : null}</p>
+          <p className="text-sm text-ink-secondary">{courseDisplayLabel(s)} · {fmtDateTime(s.start_time)} · {s.verified_count ?? 0} verified · {s.flagged_count ?? 0} flagged · {s.blocked_count ?? 0} blocked · {s.enrolled_count ?? 0} enrolled</p></div>
           <div className="flex gap-2"><Link className={btnPrimary} to={`/app/sessions/${s.id}`}>{s.is_active ? 'Open live board' : 'View report'}</Link>
           {s.is_active ? <button className={btnSecondary} onClick={async () => { await api.endSession(s.id); await reload(); }}>End</button> : null}</div>
         </div>))}</div> : <Empty text="No sessions yet." />}
@@ -1185,8 +1418,8 @@ export function SessionLive() {
     <ErrorBox error={error} />
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><p className="text-xs font-black uppercase tracking-widest text-ink-secondary">{session?.is_active ? 'Live session · updates every 4 seconds' : 'Ended session report'}</p>
-      <h1 className="text-3xl font-black">{session?.title || session?.course_name}</h1>
-      <p className="text-ink-secondary">{session?.course_name} · started {fmtDateTime(session?.start_time)} · radius {session?.radius_m ?? 300} m</p></div>
+      <h1 className="text-3xl font-black">{session?.title || (session ? courseDisplayLabel(session) : '')}</h1>
+      <p className="text-ink-secondary">{session ? courseDisplayLabel(session) : ''} · started {fmtDateTime(session?.start_time)} · radius {session?.radius_m ?? 300} m</p></div>
       {session?.is_active ? <button className={btnDanger} onClick={async () => { if (confirm('End this session?')) { await api.endSession(sessionId); await load(); } }}><Square className="h-4 w-4" /> End session</button> : null}
     </div>
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
@@ -1371,7 +1604,7 @@ export function History() {
         <thead><tr className="border-b text-xs uppercase text-ink-secondary"><th className="py-2">Member</th><th>When</th><th>{institution ? 'Course' : 'Team'}</th><th>Kind</th><th>Status</th><th>Distance</th><th>Risk</th><th></th></tr></thead>
         <tbody>{rows.map((a) => <tr key={a.id} className="border-b border-line align-top">
           <td className="py-2.5"><strong>{a.member_name}</strong><br /><span className="font-mono text-xs text-ink-secondary">{a.external_id}</span><Reasons reasons={a.reasons} /></td>
-          <td>{fmtDateTime(a.timestamp)}</td><td>{a.course_name ?? a.team_name ?? '—'}</td><td className="capitalize">{kindLabel(a.kind)}</td>
+          <td>{fmtDateTime(a.timestamp)}</td><td>{a.course_name ? courseDisplayLabel(a) : a.team_name ?? '—'}</td><td className="capitalize">{kindLabel(a.kind)}</td>
           <td><StatusBadge status={a.status} /></td><td>{a.distance_m == null ? '—' : `${Math.round(a.distance_m)} m`}</td><td>{a.risk_score ?? 0}</td>
           <td><FlagActions record={a} onDone={reload} /></td>
         </tr>)}</tbody></table></div> : <Empty text="No records match these filters." />}
@@ -1395,7 +1628,7 @@ export function Reports() {
       <Card>{course.loading ? <Loading /> : rows.length ? <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm">
         <thead><tr className="border-b text-xs uppercase text-ink-secondary"><th className="py-2">Course</th><th>Student</th><th>Matric</th><th>Attended</th><th>Sessions</th><th>Percentage</th></tr></thead>
         <tbody>{rows.map((r: any, i: number) => { const pct = r.total_sessions ? Math.round((r.attended_sessions / r.total_sessions) * 100) : 0; return (
-          <tr key={i} className="border-b border-line"><td className="py-2.5 font-bold">{r.course_name}</td><td>{r.name}</td><td className="font-mono">{r.external_id}</td>
+          <tr key={i} className="border-b border-line"><td className="py-2.5 font-bold">{courseDisplayLabel(r)}</td><td>{r.name}</td><td className="font-mono">{r.external_id}</td>
           <td>{r.attended_sessions}</td><td>{r.total_sessions}</td>
           <td><span className={`rounded-full px-2 py-1 text-xs font-black ${pct >= 75 ? 'bg-present-bg text-present-text' : 'bg-late-bg text-late-text'}`}>{pct}%</span></td></tr>); })}</tbody>
       </table></div> : <Empty text="No enrollments yet. Add courses and register students to see percentages." />}</Card>

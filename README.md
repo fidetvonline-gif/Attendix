@@ -209,3 +209,19 @@ release over the existing subdomain.
 - Settings: account/invite/profile code, change password, admin organisation name/geofence/location.
 - Company register now matches student register: bulk CSV employee upload (template/preview/dedupe/team auto-assign), unit/team filters, Manage teams (assign/remove all/reassign), ID & QR with team wording, manual check-in/out by manager with reason, team employee counts and unit link, department/unit editing.
 - Tester fixes: no-passkey check-in recorded flagged (passkey-enrolled members must verify), blocked check-in attempts recorded as evidence, flagged check-in review accepts to present, duplicate records return calm messages (no technical errors).
+- Check-in naming: company staff "check in/out" like students (no old clock wording
+  wording user-facing). One public Check-in menu item with Student / Staff
+  tabs (`/check-in?type=staff`); old `/clock-in` redirects there. Internal
+  DB kind values (`clock_in`/`clock_out`) and API endpoints (`/api/clock`,
+  `manual-clock`) stay stable for compatibility.
+- NBTE/NUC breakdown everywhere department is needed (institution): course
+  add/edit, bulk upload department select, student register form/filters,
+  departments page, analysis department select — departments/programmes/
+  levels/sessions derive from the institution's approved programmes by
+  profile code, merged with org departments, find-or-create on select/save,
+  labelled manual fallback. Course form flow: Department → Programme →
+  Level → Semester → Session → course code + title together, picked from
+  NBTE curriculum as "CODE — Title" (fills code/title/units) or entered
+  together manually; courses display as "CODE — Title" everywhere.
+  Departments page shows the breakdown with programme counts and one-click
+  Add department. Company units/teams unchanged.

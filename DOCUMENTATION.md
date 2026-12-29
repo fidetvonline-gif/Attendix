@@ -201,3 +201,21 @@ at adjustable threshold (default 75%) with liable-to-fail and not-attending
 lists, distribution, trend, manual-bypass reasons, deterministic advice for
 staff and students, CSV/print. Flagged records are not counted as confirmed
 attendance in analysis until reviewed.
+
+## NBTE/NUC breakdown + check-in naming (2026-12-29)
+Company attendance is "check in/out" everywhere user-facing (menu, pages,
+insights, audit labels, methodology, docs); one public Check-in item with
+Student/Staff tabs, `/clock-in` redirects to `/check-in?type=staff`.
+Internal `clock_in`/`clock_out` kind values and `/api/clock` /
+`manual-clock` endpoints remain for compatibility. Institution department
+selects (course form, bulk upload, student register form/filters,
+departments page, analysis) derive from the org's NBTE/NUC approved
+programmes grouped into departments via profile code
+(`loadOrgDepartments` + `mergeDepartmentOptions`), merged with org
+departments and find-or-created on select/save; manual entry is a labelled
+fallback. Course add/edit: Department → Programme → Level → Semester →
+Session → "CODE — Title" curriculum picker (fills code/title/units) or
+manual code+title together; `courseDisplayLabel` renders code+title
+together across courses, sessions, history, reports, register and student
+pages. Departments page lists the breakdown with programme counts and
+one-click add. Company interface unchanged.

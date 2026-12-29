@@ -10,7 +10,7 @@ import {
 import { api, ApiError } from '@/lib/api';
 import {
   loadInstitutionIndex, loadDepartments, loadCurriculum, searchInstitutions,
-  levelsForProgramme, sessionOptions, curriculumCourses,
+  levelsForProgramme, sessionOptions, curriculumCourses, courseDisplayLabel,
   findInstitutionByProfileCode, profileCodeOf,
 } from '@/lib/institutions';
 import type { InstitutionOption, ProgrammeOption } from '@/lib/institutions';
@@ -497,7 +497,7 @@ export function Register() {
                   {courses.length ? <div className="grid gap-2 sm:grid-cols-2">{courses.map((c) => (
                     <label key={c.id} className={`flex cursor-pointer gap-2 rounded-xl border p-3 text-sm ${courseIds.includes(c.id) ? 'border-brand bg-brand-soft' : 'border-line'}`}>
                       <input type="checkbox" checked={courseIds.includes(c.id)} onChange={(e) => setCourseIds((ids) => e.target.checked ? [...ids, c.id] : ids.filter((id) => id !== c.id))} />
-                      <span><strong>{c.course_name}</strong><br /><span className="text-ink-secondary">{c.department_name ?? ''} {c.year_of_study ?? ''}</span></span>
+                      <span><strong>{courseDisplayLabel(c)}</strong><br /><span className="text-ink-secondary">{c.department_name ?? ''} {c.year_of_study ?? ''}</span></span>
                     </label>))}</div> : <Empty text="No institution courses have been created yet. You can complete registration now and your lecturer/admin can enrol you into courses." />}
                 </>}
               </div>
@@ -581,7 +581,7 @@ export function CourseRegistration({ code, externalId, member }: { code: string;
         )}
         {rows.length ? <div className="space-y-2">{rows.map((e) => (
           <div key={e.course_id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line px-4 py-3">
-            <span className="text-sm"><strong>{e.course_name}</strong>
+            <span className="text-sm"><strong>{courseDisplayLabel(e)}</strong>
               <span className="block text-xs text-ink-secondary">{[e.credit_units ? `${e.credit_units} credit units` : '', e.level, e.semester ? `${e.semester} semester` : '', e.session_year, e.source].filter(Boolean).join(' · ')}</span></span>
             <span className="flex items-center gap-2"><StatusBadge status={e.status ?? 'registered'} />
               <button className={btnDanger} disabled={busy}
@@ -646,7 +646,7 @@ export function CourseRegistration({ code, externalId, member }: { code: string;
                   <label key={c.id} className={`flex cursor-pointer gap-2 rounded-md border bg-surface p-3 text-sm ${borrowSelected.includes(c.id) ? 'border-brand bg-brand-soft' : 'border-line'}`}>
                     <input type="checkbox" checked={borrowSelected.includes(c.id)}
                       onChange={(ev) => setBorrowSelected((ids) => ev.target.checked ? [...ids, c.id] : ids.filter((id) => id !== c.id))} />
-                    <span><strong>{c.course_name}</strong><span className="block text-xs text-ink-secondary">{[c.department_name, c.year_of_study, c.credit_units ? `${c.credit_units} units` : ''].filter(Boolean).join(' · ')}</span></span>
+                    <span><strong>{courseDisplayLabel(c)}</strong><span className="block text-xs text-ink-secondary">{[c.department_name, c.year_of_study, c.credit_units ? `${c.credit_units} units` : ''].filter(Boolean).join(' · ')}</span></span>
                   </label>)) : <Empty text="No institution courses available to borrow." />}
               </div>
               <button className={`${btnPrimary} mt-3`} disabled={busy || !borrowSelected.length}
