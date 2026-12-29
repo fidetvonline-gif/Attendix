@@ -777,7 +777,7 @@ export async function handleApi(request, env) {
       const signedInAsMember = auth && member.user_id && auth.sub === member.user_id;
       if (!passkeyVerified && !signedInAsMember && !['admin', 'manager'].includes(auth?.role ?? '')
           && member.credential_id) {
-        return fail(401, 'Passkey verification required — this employee has a passkey enrolled. Use the enrolled phone, or ask your manager for manual clock-in.');
+        return fail(401, 'Passkey verification required — this employee has a passkey enrolled. Use the enrolled phone, or ask your manager for manual check-in.');
       }
 
       const distanceM = (latitude != null && team.latitude != null)
@@ -1126,15 +1126,15 @@ export async function handleApi(request, env) {
            SUM(CASE WHEN a.kind='clock_in' AND a.status IN ('present','verified','manual') THEN 1 ELSE 0 END) AS present_days,
            SUM(CASE WHEN a.kind='clock_in' AND a.status='late' THEN 1 ELSE 0 END) AS late_days,
            SUM(CASE WHEN a.kind='clock_in' AND a.status='flagged' THEN 1 ELSE 0 END) AS flagged_days,
-           SUM(CASE WHEN a.kind='clock_out' THEN 1 ELSE 0 END) AS clock_outs,
-           MIN(CASE WHEN a.kind='clock_in' THEN a.timestamp END) AS first_clock_in,
-           MAX(CASE WHEN a.kind='clock_out' THEN a.timestamp END) AS last_clock_out
+           SUM(CASE WHEN a.kind='clock_out' THEN 1 ELSE 0 END) AS check_outs,
+           MIN(CASE WHEN a.kind='clock_in' THEN a.timestamp END) AS first_check_in,
+           MAX(CASE WHEN a.kind='clock_out' THEN a.timestamp END) AS last_check_out
          FROM members m LEFT JOIN attendance a ON a.member_id=m.id AND strftime('%Y-%m',a.timestamp)=?
          WHERE m.organisation_id=? GROUP BY m.id ORDER BY m.name`).bind(month, auth.organisationId).all();
       await audit(url.searchParams.get('format') === 'csv' ? 'report.exported' : 'report.generated', 'report', null,
         { report: 'monthly-payroll', month, format: url.searchParams.get('format') ?? 'json', rows: results.length });
       if (url.searchParams.get('format') === 'csv') {
-        return new Response(toCsv(['member_id','name','external_id','department_name','present_days','late_days','flagged_days','clock_outs','first_clock_in','last_clock_out'], results),
+        return new Response(toCsv(['member_id','name','external_id','department_name','present_days','late_days','flagged_days','check_outs','first_check_in','last_check_out'], results),
           { headers: { 'content-type': 'text/csv', 'content-disposition': `attachment; filename="attendix-payroll-${month}.csv"` } });
       }
       return json({ month, summary: results });

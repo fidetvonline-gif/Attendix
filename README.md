@@ -11,7 +11,7 @@ the lecturer or manager decides.
 One product, two interfaces: the organisation type chosen at setup
 (`institution` or `company`) selects the flow, terminology, navigation and
 reports — departments, course registration and course sessions for
-institutions; units, teams/shifts and clock-in/clock-out for companies and
+institutions; units, teams/shifts and check-in/check-out for companies and
 parastatals. The verification core (passkey + geofence + rotating code +
 device signal + audit log) is shared.
 
@@ -45,7 +45,7 @@ Public/member screens (no staff account needed, organisation invite code):
 - Student check-in: camera QR scan or session ID + rotating 6-digit code,
   passkey assertion, live geolocation, verified/flagged/blocked result with
   distance, risk score and reasons
-- Staff clock-in/out against assigned team/shift with late marking
+- Staff check-in/out against assigned team/shift with late marking
 - Digital ID card with personal QR and own attendance history
 - Help page and a complete Methodology technical paper (`/methodology`,
   modelled on the version 1 scholarly layout): abstract, architecture
@@ -73,9 +73,9 @@ attendance percentages, Artificial Intelligence insights, audit log.
 
 Company/parastatal staff screens: dashboard, units & staff accounts,
 teams/shifts CRUD with workplace location, employees with team assignment,
-live present/late/absent board (4-second polling), flagged clock-event
+live present/late/absent board (4-second polling), flagged check-in event
 review, attendance history + CSV, monthly payroll-ready summary + CSV,
-insights, audit log. Company manual clock mirrors this (manager card scan
+insights, audit log. Company manual check-in mirrors this (manager card scan
 or bypass with preset reason).
 
 **Analysis** (menu, both interfaces): analyse a course/class or department
@@ -162,7 +162,7 @@ Nothing is pushed or deployed yet.
 Honest pending items (Phase 3): create the remote D1 database and set
 secrets, deploy a Cloudflare preview, import the existing 51 rows into the
 preview/production organisation, recreate lecturer accounts, test passkey
-enrolment/check-in/clock-in on a real phone against the preview domain,
+enrolment/check-in on a real phone against the preview domain,
 Fidelis tests the preview, and only on his approval merge to main and
 release over the existing subdomain.
 
@@ -203,9 +203,9 @@ release over the existing subdomain.
   buttons, active states and links; status colours only on status badges.
 
 ## Menu & company parity (2026-12-29 tester pass)
-- Public menu: Register, Check-in, Clock-in, Digital ID, Help, Methodology (+ mobile menu, active states).
+- Public menu: Register, Check-in (student/staff tabs), Digital ID, Methodology, Help (+ mobile menu, active states).
 - Institution menu: Dashboard, Student Register, Courses, Sessions, Flag review, History, Course reports, Insights, Departments & staff, Audit log, Settings.
 - Company menu: Dashboard, Employees, Teams & shifts, Live board, Flag review, History, Payroll summary, Insights, Units & staff, Audit log, Settings.
 - Settings: account/invite/profile code, change password, admin organisation name/geofence/location.
-- Company register now matches student register: bulk CSV employee upload (template/preview/dedupe/team auto-assign), unit/team filters, Manage teams (assign/remove all/reassign), ID & QR with team wording, manual clock-in/out by manager with reason, team employee counts and unit link, department/unit editing.
-- Tester fixes: no-passkey check-in/clock recorded flagged (passkey-enrolled members must verify), blocked clock attempts recorded as evidence, flagged clock review accepts to present, duplicate records return calm messages (no technical errors).
+- Company register now matches student register: bulk CSV employee upload (template/preview/dedupe/team auto-assign), unit/team filters, Manage teams (assign/remove all/reassign), ID & QR with team wording, manual check-in/out by manager with reason, team employee counts and unit link, department/unit editing.
+- Tester fixes: no-passkey check-in recorded flagged (passkey-enrolled members must verify), blocked check-in attempts recorded as evidence, flagged check-in review accepts to present, duplicate records return calm messages (no technical errors).

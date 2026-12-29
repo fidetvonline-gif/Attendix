@@ -4,7 +4,7 @@ import { Fingerprint, LogOut, Menu, X } from 'lucide-react';
 import { Component, Suspense, lazy, useState, type ReactNode } from 'react';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { Loading } from '@/components/common';
-import { CheckIn, ClockIn, Help, Home, Login, MemberId, Register, Setup } from './pages/Public';
+import { CheckIn, Help, Home, Login, MemberId, Register, Setup } from './pages/Public';
 const Methodology = lazy(() => import('./pages/Methodology').then((m) => ({ default: m.Methodology })));
 import { AnalysisPage, Audit, CompanyBoard, Courses, Dashboard, History, InsightsPage, Members, Reports, SessionLive, Sessions, Settings, staffNav, Structure, Teams } from './pages/Staff';
 
@@ -31,10 +31,9 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
 const PUBLIC_NAV = [
   { to: '/register', label: 'Register' },
   { to: '/check-in', label: 'Check-in' },
-  { to: '/clock-in', label: 'Clock-in' },
   { to: '/member/id', label: 'Digital ID' },
-  { to: '/help', label: 'Help' },
   { to: '/methodology', label: 'Methodology' },
+  { to: '/help', label: 'Help' },
 ];
 
 function Header() {
@@ -74,7 +73,7 @@ function Header() {
         ) : (
           <div className="flex gap-2">
             <Link to="/login" className="rounded-md border border-line bg-surface px-4 py-2 text-sm font-bold shadow-sm">Staff sign in</Link>
-            <Link to="/setup" className="hidden rounded-md bg-brand px-4 py-2 text-sm font-bold text-brand-text sm:block">Set up</Link>
+            <Link to="/setup" className="hidden rounded-md bg-brand px-4 py-2 text-sm font-bold text-brand-text sm:block">Set up your organisation</Link>
           </div>
         )}
       </div>
@@ -141,7 +140,7 @@ function AppContent() {
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/check-in" element={<CheckIn />} />
-          <Route path="/clock-in" element={<ClockIn />} />
+          <Route path="/clock-in" element={<Navigate to="/check-in?type=staff" replace />} />
           <Route path="/member/id" element={<MemberId />} />
           <Route path="/student/courses" element={<MemberId />} />
           <Route path="/help" element={<Help />} />

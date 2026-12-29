@@ -316,7 +316,7 @@ export function Methodology() {
               institution accounts, and students select approved departments, programmes, levels and NBTE curriculum
               courses, including carryover and borrowed courses. One shared verification core serves two interfaces —
               institutions (departments, courses, sessions) and companies/parastatals (units, teams, shifts,
-              clock-in/clock-out) — hosted on Cloudflare Pages with a Workers API and D1 database. The case-study
+              check-in/check-out) — hosted on Cloudflare Pages with a Workers API and D1 database. The case-study
               institution is Federal Polytechnic, Ukana. Attendix demonstrates that verifiable attendance — who, where
               and when — can be achieved with devices members already own, at little or no hardware cost, while
               keeping final judgement with the lecturer or manager.
@@ -384,7 +384,7 @@ export function Methodology() {
               The organisation type chosen at setup — <em>institution</em> or <em>company</em> — selects the interface,
               terminology, navigation and reports from one shared core. Institutions work with departments, approved
               programmes, course registration and lecturer sessions; companies and parastatals work with units,
-              teams, shifts and clock-in/clock-out with late marking and a monthly payroll-ready summary. The
+              teams, shifts and check-in/check-out with late marking and a monthly payroll-ready summary. The
               verification pipeline, Artificial Intelligence insights and audit log are common to both.
             </P>
           </Section>
@@ -428,7 +428,7 @@ export function Methodology() {
             <P>
               Identity alone does not prove presence: a student could complete a biometric prompt from a hostel.
               Attendix therefore evaluates physical presence at the moment of sign-in. The session anchor is the
-              lecturer&apos;s location when the session starts (or the team workplace location for clock-in); the member
+              lecturer&apos;s location when the session starts (or the team workplace location for staff check-in); the member
               device reports its GPS coordinates and accuracy; and the server computes the great-circle distance
               between the two points with the Haversine formula.
             </P>
@@ -460,7 +460,7 @@ export function Methodology() {
               A session is opened by the lecturer for a course, from the lecturer&apos;s location. The system derives a
               six-digit session code from a per-session secret and the current 30-second time window using
               HMAC-SHA-256; the live board displays the code and a QR code that rotates with it. Only the current and
-              immediately previous windows validate, allowing for clock skew and scanning delay. A photographed QR
+              immediately previous windows validate, allowing for time skew and scanning delay. A photographed QR
               code therefore dies within about a minute, and the code proves the member is responding to the live
               session, not to a forwarded image.
             </P>
@@ -547,7 +547,7 @@ export function Methodology() {
               <P>
                 Alongside anomalies, the engine reports the operational picture lecturers and managers act on:
                 flagged records awaiting review; students below 50% attendance for their enrolled courses (possible
-                follow-up) and students at 75% or above; staff with no recent clock-in and late clock-in rates;
+                follow-up) and students at 75% or above; staff with no recent check-in and late check-in rates;
                 courses or teams with turnout below 50%; sessions left open more than 12 hours; an overall attendance
                 summary with status breakdown; recent-activity trends (7- and 30-day windows); and a signal-coverage
                 note when manual or device-less records dominate — because the absence of anomaly insights under weak
@@ -619,11 +619,11 @@ export function Methodology() {
             <P>
               Access is role-based and enforced server-side on every request: administrators manage structure and
               staff accounts; lecturers run sessions and review flags for their courses; managers run teams and
-              clock-in review; members act only on their own registration, ID and sign-in. Organisation scoping is
+              check-in review; members act only on their own registration, ID and sign-in. Organisation scoping is
               applied in the API queries themselves, so one institution cannot read another&apos;s records. The audit
               log records meaningful actions with actor name and role — logins (including failed attempts on existing
               accounts), organisation and profile-code linking, member registration, passkey enrolment, course
-              registration and carryover additions, session start/end, check-in/clock-in/manual/review decisions,
+              registration and carryover additions, session start/end, check-in/manual/review decisions,
               bulk imports, insight dismissals and report exports — with names and codes in the details, never
               passwords or secrets. Audit failures never break the main action, and the log is searchable and
               filterable by category.

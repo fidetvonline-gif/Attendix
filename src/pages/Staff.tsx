@@ -16,7 +16,7 @@ import {
 import type { InstitutionOption } from '@/lib/institutions';
 import { useAuth } from '@/lib/auth';
 import { fmtDateTime, getLocation } from '@/lib/device';
-import { btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, Field, inputCls, Loading, Reasons, Stat, StatusBadge, useAsync, usePolling } from '@/components/common';
+import { btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, Field, inputCls, kindLabel, Loading, Reasons, Stat, StatusBadge, useAsync, usePolling } from '@/components/common';
 import type { AttendanceRecord, Course, Member, SessionRecord, Team } from '@/lib/types';
 
 const isInstitution = () => useAuth().organisation?.type === 'institution';
@@ -50,7 +50,7 @@ export function Dashboard() {
     {s && <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <Stat label={memberWord(institution)} value={s.members} />
       {institution ? <><Stat label="Courses" value={s.courses} /><Stat label="Live sessions" value={s.activeSessions} /></>
-        : <><Stat label="Teams / shifts" value={s.teams} /><Stat label="Present today" value={s.presentToday} hint={`${s.lateToday} late · ${s.absentToday} not clocked in`} /></>}
+        : <><Stat label="Teams / shifts" value={s.teams} /><Stat label="Present today" value={s.presentToday} hint={`${s.lateToday} late · ${s.absentToday} not checked in`} /></>}
       <Stat label="Flagged for review" value={s.flagged} hint="Human decision required" />
       <Stat label="Attendance today" value={s.todayAttendance} />
     </div>}
@@ -58,9 +58,9 @@ export function Dashboard() {
       <Card title="Recent attendance" action={<Link className="text-sm font-bold text-brand-hover" to="/app/history">View history</Link>}>
         {data?.recent?.length ? <div className="space-y-2">{data.recent.map((a) => (
           <div key={a.id} className="flex items-center justify-between gap-2 rounded-xl border border-line px-3 py-2">
-            <span className="text-sm"><strong>{a.member_name}</strong> <span className="text-ink-secondary">{a.external_id}</span><br /><span className="text-xs text-ink-secondary capitalize">{a.kind.replace('_', ' ')} · {fmtDateTime(a.timestamp)}</span></span>
+            <span className="text-sm"><strong>{a.member_name}</strong> <span className="text-ink-secondary">{a.external_id}</span><br /><span className="text-xs text-ink-secondary capitalize">{kindLabel(a.kind)} · {fmtDateTime(a.timestamp)}</span></span>
             <StatusBadge status={a.status} />
-          </div>))}</div> : <Empty text={institution ? 'No attendance yet. Start a session to begin.' : 'No attendance yet. Employees clock in from the Clock-in page.'} />}
+          </div>))}</div> : <Empty text={institution ? 'No attendance yet. Start a session to begin.' : 'No attendance yet. Employees check in from the Check-in page.'} />}
       </Card>
       <InsightsPanel compact initial={insights} />
     </div>
@@ -602,7 +602,7 @@ export function Teams() {
   };
   if (loading) return <Loading />;
   return <div className="space-y-5">
-    <div><h1 className="text-3xl font-black">Teams & shifts</h1><p className="text-ink-secondary">Clock-in is checked against shift start + grace minutes, inside 300 metres.</p></div>
+    <div><h1 className="text-3xl font-black">Teams & shifts</h1><p className="text-ink-secondary">Check-in is checked against shift start + grace minutes, inside 300 metres.</p></div>
     <ErrorBox error={error} />
     <Card title={editing ? `Edit ${editing.name}` : 'Add team / shift'}>
       <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -1265,9 +1265,9 @@ export function CompanyBoard() {
     } catch (e) { setError(e); }
   }, []);
   usePolling(load, 4000, [load]);
-  const clockIns = attendance.filter((a) => a.kind === 'clock_in');
+  const checkIns = attendance.filter((a) => a.kind === 'clock_in');
   const byMember = new Map<string, AttendanceRecord>();
-  [...clockIns].reverse().forEach((a) => byMember.set(a.member_id, a));
+  [...checkIns].reverse().forEach((a) => byMember.set(a.member_id, a));
   const present = members.filter((m) => ['present', 'verified', 'manual'].includes(byMember.get(m.id)?.status ?? ''));
   const late = members.filter((m) => byMember.get(m.id)?.status === 'late');
   const flagged = attendance.filter((a) => a.status === 'flagged');
@@ -1286,9 +1286,9 @@ export function CompanyBoard() {
       <Stat label="Present" value={present.length} /><Stat label="Late" value={late.length} />
       <Stat label="Absent / not in" value={absent.length} /><Stat label="Flagged" value={flagged.length} />
     </div>
-    <div className="grid gap-5 lg:grid-cols-3">{list('Present', present)}{list('Late', late)}{list('Absent / not clocked in', absent)}</div>
+    <div className="grid gap-5 lg:grid-cols-3">{list('Present', present)}{list('Late', late)}{list('Absent / not checked in', absent)}</div>
     <Card title="Mark present — card scan or manual bypass"
-      subtitle="Employee clocks in on their own device, you scan their ID card, or you bypass manually. Card scan and bypass need a stated reason and are recorded manual — never silently verified.">
+      subtitle="Employee checks in on their own device, you scan their ID card, or you bypass manually. Card scan and bypass need a stated reason and are recorded manual — never silently verified.">
       <div className="mb-3 flex gap-2" role="tablist" aria-label="Manual marking method">
         <button type="button" role="tab" aria-selected={manualMode === 'scan'}
           className={manualMode === 'scan' ? btnPrimary : btnSecondary}
@@ -1301,13 +1301,13 @@ export function CompanyBoard() {
         e.preventDefault();
         try {
           const res = manualMode === 'scan'
-            ? await api.manualClockScan({ qrPayload: scannedCard, teamId: manual.teamId, kind: manual.kind, reasonPreset: manual.reasonPreset, reasonDetail: manual.reasonDetail })
-            : await api.manualClock(manual);
-          toast.success(`${res.member?.name ?? 'Employee'} manual ${manual.kind === 'clock_in' ? 'clock-in' : 'clock-out'} recorded (${manualMode === 'scan' ? 'card scanned' : 'bypass'} — manual with reason)`);
+            ? await api.manualCheckInScan({ qrPayload: scannedCard, teamId: manual.teamId, kind: manual.kind, reasonPreset: manual.reasonPreset, reasonDetail: manual.reasonDetail })
+            : await api.manualCheckIn(manual);
+          toast.success(`${res.member?.name ?? 'Employee'} manual ${manual.kind === 'clock_in' ? 'check-in' : 'check-out'} recorded (${manualMode === 'scan' ? 'card scanned' : 'bypass'} — manual with reason)`);
           setManual({ memberId: '', teamId: '', kind: 'clock_in', reasonPreset: '', reasonDetail: '' });
           setScannedCard('');
           await load();
-        } catch (err) { toast.error(err instanceof Error ? err.message : 'Manual clock failed'); }
+        } catch (err) { toast.error(err instanceof Error ? err.message : 'Manual check-in failed'); }
       }}>
         {manualMode === 'scan' ? <>
           <CardScanner memberWordLabel="employee" onScan={(payload) => {
@@ -1325,7 +1325,7 @@ export function CompanyBoard() {
           <Field label="Team / shift"><select required className={inputCls} value={manual.teamId} onChange={(e) => setManual({ ...manual, teamId: e.target.value })}>
             <option value="">Select team</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></Field>
           <Field label="Action"><select className={inputCls} value={manual.kind} onChange={(e) => setManual({ ...manual, kind: e.target.value })}>
-            <option value="clock_in">Clock in</option><option value="clock_out">Clock out</option></select></Field>
+            <option value="clock_in">Check in</option><option value="clock_out">Check out</option></select></Field>
           <ReasonFields preset={manual.reasonPreset} setPreset={(v) => setManual({ ...manual, reasonPreset: v })}
             detail={manual.reasonDetail} setDetail={(v) => setManual({ ...manual, reasonDetail: v })} />
         </div>
@@ -1333,12 +1333,12 @@ export function CompanyBoard() {
           <ScanLine className="h-4 w-4" /> Mark present</button>
       </form>
     </Card>
-    <Card title="Flagged clock events" subtitle="Review with evidence; accept or reject with a note">
+    <Card title="Flagged check-in events" subtitle="Review with evidence; accept or reject with a note">
       {flagged.length ? <div className="space-y-2">{flagged.map((a) => (
         <div key={a.id} className="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-late bg-late-bg px-3 py-2">
-          <div><p className="text-sm"><strong>{a.member_name}</strong> · {a.kind.replace('_', ' ')} · {fmtDateTime(a.timestamp)}</p><Reasons reasons={a.reasons} /></div>
+          <div><p className="text-sm"><strong>{a.member_name}</strong> · {kindLabel(a.kind)} · {fmtDateTime(a.timestamp)}</p><Reasons reasons={a.reasons} /></div>
           <FlagActions record={a} onDone={load} />
-        </div>))}</div> : <Empty text="No flagged clock events today." />}
+        </div>))}</div> : <Empty text="No flagged check-in events today." />}
     </Card>
   </div>;
 }
@@ -1361,7 +1361,7 @@ export function History() {
         <Field label="Status"><select className={inputCls} value={filters.status} onChange={(e) => set('status', e.target.value)}>
           <option value="">All</option><option>verified</option><option>present</option><option>late</option><option>flagged</option><option>blocked</option><option>manual</option></select></Field>
         <Field label="Kind"><select className={inputCls} value={filters.kind} onChange={(e) => set('kind', e.target.value)}>
-          <option value="">All</option>{institution ? <option value="session">Session</option> : <><option value="clock_in">Clock in</option><option value="clock_out">Clock out</option></>}</select></Field>
+          <option value="">All</option>{institution ? <option value="session">Session</option> : <><option value="clock_in">Check in</option><option value="clock_out">Check out</option></>}</select></Field>
         <Field label="From"><input type="date" className={inputCls} value={filters.from} onChange={(e) => set('from', e.target.value)} /></Field>
         <Field label="To"><input type="date" className={inputCls} value={filters.to} onChange={(e) => set('to', e.target.value)} /></Field>
       </div>
@@ -1371,7 +1371,7 @@ export function History() {
         <thead><tr className="border-b text-xs uppercase text-ink-secondary"><th className="py-2">Member</th><th>When</th><th>{institution ? 'Course' : 'Team'}</th><th>Kind</th><th>Status</th><th>Distance</th><th>Risk</th><th></th></tr></thead>
         <tbody>{rows.map((a) => <tr key={a.id} className="border-b border-line align-top">
           <td className="py-2.5"><strong>{a.member_name}</strong><br /><span className="font-mono text-xs text-ink-secondary">{a.external_id}</span><Reasons reasons={a.reasons} /></td>
-          <td>{fmtDateTime(a.timestamp)}</td><td>{a.course_name ?? a.team_name ?? '—'}</td><td className="capitalize">{a.kind.replace('_', ' ')}</td>
+          <td>{fmtDateTime(a.timestamp)}</td><td>{a.course_name ?? a.team_name ?? '—'}</td><td className="capitalize">{kindLabel(a.kind)}</td>
           <td><StatusBadge status={a.status} /></td><td>{a.distance_m == null ? '—' : `${Math.round(a.distance_m)} m`}</td><td>{a.risk_score ?? 0}</td>
           <td><FlagActions record={a} onDone={reload} /></td>
         </tr>)}</tbody></table></div> : <Empty text="No records match these filters." />}
@@ -1411,11 +1411,11 @@ export function Reports() {
     </div>
     <ErrorBox error={monthly.error} />
     <Card>{monthly.loading ? <Loading /> : rows.length ? <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left text-sm">
-      <thead><tr className="border-b text-xs uppercase text-ink-secondary"><th className="py-2">Employee</th><th>Staff ID</th><th>Unit</th><th>Present</th><th>Late</th><th>Flagged</th><th>Clock-outs</th><th>First in</th><th>Last out</th></tr></thead>
+      <thead><tr className="border-b text-xs uppercase text-ink-secondary"><th className="py-2">Employee</th><th>Staff ID</th><th>Unit</th><th>Present</th><th>Late</th><th>Flagged</th><th>Check-outs</th><th>First in</th><th>Last out</th></tr></thead>
       <tbody>{rows.map((r: any) => <tr key={r.member_id} className="border-b border-line">
         <td className="py-2.5 font-bold">{r.name}</td><td className="font-mono">{r.external_id}</td><td>{r.department_name ?? '—'}</td>
-        <td>{r.present_days ?? 0}</td><td>{r.late_days ?? 0}</td><td>{r.flagged_days ?? 0}</td><td>{r.clock_outs ?? 0}</td>
-        <td>{fmtDateTime(r.first_clock_in)}</td><td>{fmtDateTime(r.last_clock_out)}</td></tr>)}</tbody>
+        <td>{r.present_days ?? 0}</td><td>{r.late_days ?? 0}</td><td>{r.flagged_days ?? 0}</td><td>{r.check_outs ?? 0}</td>
+        <td>{fmtDateTime(r.first_check_in)}</td><td>{fmtDateTime(r.last_check_out)}</td></tr>)}</tbody>
     </table></div> : <Empty text="No employees yet." />}</Card>
     <InsightsPanel compact />
   </div>;
@@ -1454,7 +1454,7 @@ const AUDIT_LABELS: Record<string, string> = {
   'session.started': 'Session started',
   'session.ended': 'Session ended',
   'attendance.checkin': 'Student check-in',
-  'attendance.clock': 'Staff clock-in / out',
+  'attendance.clock': 'Staff check-in / out',
   'attendance.manual': 'Manual sign-in',
   'attendance.review': 'Attendance reviewed',
   'user.created': 'Staff account created',
@@ -1477,7 +1477,7 @@ function auditDetails(raw: unknown): string {
     if (Array.isArray(value)) { if (value.length) parts.push(`${label}: ${value.join(', ')}`); continue; }
     if (typeof value === 'boolean') { parts.push(`${label}: ${value ? 'yes' : 'no'}`); continue; }
     if (typeof value === 'string' && UUID_RE.test(value)) continue; // names are shown instead of raw IDs
-    parts.push(`${label}: ${value}`);
+    parts.push(`${label}: ${key === 'kind' ? kindLabel(value) : value}`);
   }
   return parts.join(' · ');
 }
@@ -1598,7 +1598,7 @@ export function Settings() {
           <button className={btnPrimary} disabled={busy}>{busy ? 'Saving…' : 'Change password'}</button>
         </form>
       </Card>
-      <Card title="Organisation" subtitle={user?.role === 'admin' ? 'Admin only. Changes apply to new sessions and clock-ins.' : 'Only admins can change organisation settings.'}>
+      <Card title="Organisation" subtitle={user?.role === 'admin' ? 'Admin only. Changes apply to new sessions and check-ins.' : 'Only admins can change organisation settings.'}>
         {user?.role === 'admin' ? <form onSubmit={saveOrg} className="space-y-3">
           <Field label="Organisation name"><input required className={inputCls} value={orgForm.name} onChange={(e) => setOrgForm({ ...orgForm, name: e.target.value })} /></Field>
           <Field label="Geofence radius (metres)"><input required type="number" min="50" max="5000" className={inputCls} value={orgForm.radiusM} onChange={(e) => setOrgForm({ ...orgForm, radiusM: e.target.value })} /></Field>

@@ -50,6 +50,14 @@ export function StatusBadge({ status }: { status: string }) {
   const Icon = ['verified','present','registered'].includes(status) ? CheckCircle2 : status === 'blocked' ? XCircle : status === 'flagged' ? ShieldAlert : Clock3;
   return <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-black capitalize ${map[status] ?? 'bg-canvas text-ink-secondary'}`}><Icon className="h-3.5 w-3.5" />{status.replace(/_/g, ' ')}</span>;
 }
+/** User-facing label for an attendance kind (internal DB values stay stable). */
+export function kindLabel(kind: unknown): string {
+  const map: Record<string, string> = {
+    session: 'Session check-in', clock_in: 'Check-in', clock_out: 'Check-out',
+  };
+  const k = String(kind ?? '');
+  return map[k] ?? k.replace(/_/g, ' ');
+}
 export function Reasons({ reasons }: { reasons: unknown }) {
   const list = parseReasons(reasons);
   if (!list.length) return null;

@@ -342,10 +342,10 @@ export function buildAnalyticsInsights(input) {
       insights.push({
         kind: 'members_low_attendance',
         severity: 'review',
-        title: 'Staff with no recent clock-in — possible follow-up',
+        title: 'Staff with no recent check-in — possible follow-up',
         summary: stale.map((p) => p.last
-          ? `${p.member.name} last clocked in on ${new Date(p.last).toISOString().slice(0, 10)}`
-          : `${p.member.name} has never clocked in`).join('; ')
+          ? `${p.member.name} last checked in on ${new Date(p.last).toISOString().slice(0, 10)}`
+          : `${p.member.name} has never checked in`).join('; ')
           + '. This may reflect leave, shift patterns or a recording gap; please review.',
         evidence: {
           members: stale.map((p) => ({
@@ -360,9 +360,9 @@ export function buildAnalyticsInsights(input) {
       insights.push({
         kind: 'late_clock_ins',
         severity: pct(late.length, clockIns.length) >= 30 ? 'review' : 'info',
-        title: 'Late clock-ins',
-        summary: `${late.length} of ${clockIns.length} clock-ins (${pct(late.length, clockIns.length)}%) were marked late against shift start. Review shift times and grace periods before drawing conclusions about individuals.`,
-        evidence: { attendanceIds: late.slice(0, 20).map((r) => r.id), lateCount: late.length, clockInCount: clockIns.length },
+        title: 'Late check-ins',
+        summary: `${late.length} of ${clockIns.length} check-ins (${pct(late.length, clockIns.length)}%) were marked late against shift start. Review shift times and grace periods before drawing conclusions about individuals.`,
+        evidence: { attendanceIds: late.slice(0, 20).map((r) => r.id), lateCount: late.length, checkInCount: clockIns.length },
       });
     }
   }
@@ -388,10 +388,10 @@ export function buildAnalyticsInsights(input) {
     insights.push({
       kind: 'groups_low_turnout',
       severity: 'review',
-      title: institution ? 'Courses with low turnout' : 'Teams with low recent clock-in turnout',
+      title: institution ? 'Courses with low turnout' : 'Teams with low recent check-in turnout',
       summary: lowTurnout.map((t) => institution
         ? `${t.group.name}: ${t.actual} attendances from ${t.sessions} session(s) with ${t.group.memberCount} enrolled (${t.rate}% of possible)`
-        : `${t.group.name}: ${t.actual} of ${t.expected} staff clocked in during the last 30 days (${t.rate}%)`).join('; ')
+        : `${t.group.name}: ${t.actual} of ${t.expected} staff checked in during the last 30 days (${t.rate}%)`).join('; ')
         + '. Check timetabling, session setup and recording before concluding engagement is low.',
       evidence: {
         groups: lowTurnout.map((t) => ({
@@ -636,7 +636,7 @@ export function buildAnalysis(input) {
   const advice = [];
   if (!events.length || !members.length) {
     advice.push({ audience: 'staff', title: 'Not enough data yet',
-      detail: 'Hold sessions (or record clock-ins) for this group first; analysis and advice appear once attendance records exist.' });
+      detail: 'Hold sessions (or record check-ins) for this group first; analysis and advice appear once attendance records exist.' });
   } else {
     if (atRisk.length) advice.push({ audience: 'staff',
       title: `${atRisk.length} ${atRisk.length === 1 ? 'person is' : 'people are'} below the ${threshold}% threshold — possible exam-eligibility risk`,

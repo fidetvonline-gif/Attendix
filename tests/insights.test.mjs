@@ -87,8 +87,8 @@ test('analytics: company late, stale staff and team turnout', () => {
   });
   const kinds = insights.map((i) => i.kind);
   assert.ok(kinds.includes('late_clock_ins'));
-  assert.ok(kinds.includes('members_low_attendance')); // Staff Two never clocked in
-  assert.match(insights.find((i) => i.kind === 'members_low_attendance').summary, /Staff Two has never clocked in/);
+  assert.ok(kinds.includes('members_low_attendance')); // Staff Two never checked in
+  assert.match(insights.find((i) => i.kind === 'members_low_attendance').summary, /Staff Two has never checked in/);
   assert.ok(kinds.includes('attendance_summary'));
 });
 

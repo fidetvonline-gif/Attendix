@@ -58,11 +58,11 @@ coverage beyond polytechnics).
   CRUD (shift start/end, grace minutes, workplace location, 300 m radius),
   employee management with team assignment.
 - Employee: self-registration with staff ID and team, passkey enrolment,
-  digital ID, clock-in/out with passkey + workplace geofence; server marks
+  digital ID, check-in/out with passkey + workplace geofence; server marks
   present/late against shift start + grace.
 - Manager: live present/late/absent board (4-second polling), flagged
-  clock-event review, attendance history + CSV, monthly payroll-ready
-  summary (present/late/flagged days, clock-outs, first-in/last-out) with
+  check-in event review, attendance history + CSV, monthly payroll-ready
+  summary (present/late/flagged days, check-outs, first-in/last-out) with
   CSV export.
 
 ## 3. Verification and Artificial Intelligence insights
@@ -76,7 +76,7 @@ manual overrides require a reason. The audit log records every meaningful
 state change (organisation creation, staff sign-in success/failure and
 sign-out, department/course/team/member/staff-account create-update-delete,
 enrollment and team assignment, public self-registration, passkey
-enrolment, session start/end, check-in/clock/manual/review, report
+enrolment, session start/end, check-in/manual/review, report
 generation/export, insight dismissal) with actor name, entity and readable
 non-sensitive details — never passwords or secrets. `GET /api/audit`
 supports `action` prefix, `q` search and `limit` (max 500); the Audit log
@@ -87,7 +87,7 @@ possible proxy pairs, geofence-edge drift, sudden behaviour change and time
 clustering. Alongside it, attendance analytics insights are computed from
 whatever records exist (both interfaces): overall summary with status
 breakdown, students/staff with low or strong attendance, courses/teams with
-low turnout, late clock-ins, flagged records awaiting review, stale open
+low turnout, late check-ins, flagged records awaiting review, stale open
 sessions, recent-activity trend, and honest signal-coverage notes when
 records are manual or lack device/passkey signals. With no data, one
 not-enough-data insight explains what will appear. Each insight cites
@@ -132,7 +132,7 @@ testing still needs the preview domain (Phase 3).
 - Build and typecheck pass. Local Cloudflare Pages + D1 smoke test passed:
   institution setup -> course -> student self-registration -> session ->
   flagged check-in (no passkey) -> board/dashboard; company setup -> team
-  -> staff registration -> clock-in/out -> monthly summary; SPA routes 200.
+  -> staff registration -> check-in/out -> monthly summary; SPA routes 200.
 - Import conversion verified against the real export format and counts
   (51 rows, no foreign-key violations) without committing personal data.
 
@@ -182,10 +182,10 @@ rollback to the previous deployment available.
   buttons, active states and links; status colours only on status badges.
 
 ## Menu & company parity (2026-12-29 tester pass)
-Menus are workflow-ordered per interface (see README). Settings adds password change and admin organisation controls. The company flow mirrors the institution flow: bulk employee CSV upload, employee register actions (ID & QR, edit, manage teams, delete), manual clock-in/out with reason for no-device/approved off-site, flag review, payroll summary, insights and audit. Blocked clock attempts are recorded as evidence; members without a passkey are flagged for review, members with a passkey must verify it.
+Menus are workflow-ordered per interface (see README). Settings adds password change and admin organisation controls. The company flow mirrors the institution flow: bulk employee CSV upload, employee register actions (ID & QR, edit, manage teams, delete), manual check-in/out with reason for no-device/approved off-site, flag review, payroll summary, insights and audit. Blocked check-in attempts are recorded as evidence; members without a passkey are flagged for review, members with a passkey must verify it.
 
 ## Manual bypass + analysis (2026-12-29)
-Three ways to be marked present: (1) own-device check-in/clock-in (passkey +
+Three ways to be marked present: (1) own-device check-in (passkey +
 geofence + rotating code), (2) lecturer/manager scans the member's personal
 ID card QR with the camera on the live board (paste-code fallback;
 `POST /api/attendance/manual-scan`, company `manual-clock-scan`; foreign-org

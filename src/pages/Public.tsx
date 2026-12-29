@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
 import {
-  BookOpen, Building2, Camera, CheckCircle2, Clock3, Fingerprint, GraduationCap, IdCard,
+  BookOpen, Building2, Camera, CheckCircle2, Fingerprint, GraduationCap, IdCard,
   LogIn, MapPin, ScanLine, ShieldCheck, Sparkles, UserPlus,
 } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
@@ -16,7 +16,7 @@ import {
 import type { InstitutionOption, ProgrammeOption } from '@/lib/institutions';
 import { useAuth } from '@/lib/auth';
 import { createPasskey, deviceSignal, fmtDateTime, getLocation, getPasskeyAssertion, haversineMeters, passkeySupported } from '@/lib/device';
-import { btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, Field, inputCls, Loading, Reasons, StatusBadge } from '@/components/common';
+import { btnDanger, btnPrimary, btnSecondary, Card, Empty, ErrorBox, Field, inputCls, kindLabel, Loading, Reasons, StatusBadge } from '@/components/common';
 import type { Course, Member, Organisation, Team } from '@/lib/types';
 
 export function Home() {
@@ -56,13 +56,13 @@ export function Home() {
           <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-md bg-canvas"><Building2 className="h-6 w-6 text-ink-secondary" /></span>
           <ul className="space-y-2 text-sm text-ink-secondary">
             <li>• Departments/units, teams and shifts with grace minutes</li>
-            <li>• Staff clock in/out with passkey inside the workplace geofence</li>
+            <li>• Staff check in/out with passkey inside the workplace geofence</li>
             <li>• Late marking and a live present / late / absent board</li>
             <li>• Monthly payroll-ready summary with CSV export</li>
           </ul>
           <div className="mt-5 flex flex-wrap gap-2">
             <Link className={btnPrimary} to="/register?type=company"><UserPlus className="h-4 w-4" /> Staff registration</Link>
-            <Link className={btnSecondary} to="/clock-in"><Clock3 className="h-4 w-4" /> Clock in / out</Link>
+            <Link className={btnSecondary} to="/check-in?type=staff"><ScanLine className="h-4 w-4" /> Staff check in / out</Link>
             <Link className={btnSecondary} to="/member/id"><IdCard className="h-4 w-4" /> Staff ID</Link>
           </div>
         </Card>
@@ -224,7 +224,7 @@ export function Login() {
   };
   return (
     <div className="mx-auto max-w-md space-y-5">
-      <div><h1 className="text-3xl font-black">Staff sign in</h1><p className="mt-1 text-ink-secondary">Admin, lecturer and manager accounts. Students/staff use check-in or clock-in with their passkey.</p></div>
+      <div><h1 className="text-3xl font-black">Staff sign in</h1><p className="mt-1 text-ink-secondary">Admin, lecturer and manager accounts. Students and staff use check-in with their passkey.</p></div>
       <Card><form onSubmit={submit} className="space-y-4">
         <ErrorBox error={error} />
         <Field label="Email"><input required type="email" className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
@@ -513,7 +513,7 @@ export function Register() {
             <div className="flex flex-wrap gap-2">
               {!done.passkey_enrolled && <button className={btnPrimary} onClick={() => void enrolPasskey(done)}><Fingerprint className="h-4 w-4" /> Enrol passkey</button>}
               <button className={btnSecondary} onClick={() => void downloadPdf()}>Download registration PDF</button>
-              <Link className={btnSecondary} to={org.type === 'institution' ? '/check-in' : '/clock-in'}>{org.type === 'institution' ? 'Go to check-in' : 'Go to clock-in'}</Link>
+              <Link className={btnSecondary} to={org.type === 'institution' ? '/check-in' : '/check-in?type=staff'}>Go to check-in</Link>
               <Link className={btnSecondary} to="/member/id">View digital ID</Link>
             </div>
           </div>
@@ -671,7 +671,7 @@ async function memberAssertion(member: Member) {
   return { ...assertion, ...assertion.response };
 }
 
-export function CheckIn() {
+function StudentCheckIn() {
   const [params] = useSearchParams();
   const saved = useMemo(() => { try { return JSON.parse(localStorage.getItem('attendix-member') ?? '{}'); } catch { return {}; } }, []);
   const { code, setCode, org, error, setError, busy, lookup } = useOrganisationLookup(params.get('invite') ?? saved.inviteCode ?? '');
@@ -753,7 +753,7 @@ export function CheckIn() {
   );
 }
 
-export function ClockIn() {
+function StaffCheckIn() {
   const saved = useMemo(() => { try { return JSON.parse(localStorage.getItem('attendix-member') ?? '{}'); } catch { return {}; } }, []);
   const { code, setCode, org, error, setError, busy, lookup } = useOrganisationLookup(saved.inviteCode ?? '');
   const [externalId, setExternalId] = useState(saved.externalId ?? '');
@@ -774,14 +774,14 @@ export function ClockIn() {
     try {
       const fix = await getLocation();
       const assertion = await memberAssertion(member);
-      const r = await api.clock({ memberId: member.id, teamId, ...fix, deviceSignal: deviceSignal(), assertion });
-      setResult(r); toast.success(r.kind === 'clock_in' ? 'Clocked in' : 'Clocked out');
+      const r = await api.staffCheckIn({ memberId: member.id, teamId, ...fix, deviceSignal: deviceSignal(), assertion });
+      setResult(r); toast.success(r.kind === 'clock_in' ? 'Checked in' : 'Checked out');
     } catch (err) { if (err instanceof ApiError && err.data?.decision) setResult(err.data); setError(err); }
     finally { setSubmitting(false); }
   };
   return (
     <div className="mx-auto max-w-2xl space-y-5">
-      <div><h1 className="text-3xl font-black">Staff clock in / out</h1><p className="mt-1 text-ink-secondary">Passkey + workplace geofence. The server marks on-time or late against your shift.</p></div>
+      <div><h1 className="text-3xl font-black">Staff check in / out</h1><p className="mt-1 text-ink-secondary">Passkey + workplace geofence. The server marks on-time or late against your shift.</p></div>
       <Card><div className="space-y-4">
         <ErrorBox error={error} />
         <div className="flex gap-2"><input className={inputCls} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Organisation invite code" /><button className={btnSecondary} disabled={busy} onClick={() => void lookup()}>{busy ? 'Checking…' : 'Find'}</button></div>
@@ -790,13 +790,30 @@ export function ClockIn() {
         {member && <form onSubmit={submit} className="space-y-4">
           <p className="text-sm"><strong>{member.name}</strong> · {member.external_id} {member.passkey_enrolled ? '· passkey enrolled' : '· no passkey yet (will be flagged)'}</p>
           <Field label="Team / shift"><select required className={inputCls} value={teamId} onChange={(e) => setTeamId(e.target.value)}>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}{t.shift_start ? ` · ${t.shift_start}-${t.shift_end ?? ''}` : ''}</option>)}</select></Field>
-          <button className={`${btnPrimary} w-full`} disabled={submitting || !teamId}><Clock3 className="h-4 w-4" />{submitting ? 'Verifying…' : 'Verify passkey, location and clock'}</button>
+          <button className={`${btnPrimary} w-full`} disabled={submitting || !teamId}><Fingerprint className="h-4 w-4" />{submitting ? 'Verifying…' : 'Verify passkey, location and check in'}</button>
         </form>}
       </div></Card>
-      {result && <Card title="Clock result"><div className="space-y-2">
-        <p className="font-black capitalize">{String(result.kind ?? result.decision ?? '').replace('_', ' ')}</p>
+      {result && <Card title="Check-in result"><div className="space-y-2">
+        <p className="font-black capitalize">{kindLabel(result.kind ?? result.decision)}</p>
         {result.status && <StatusBadge status={result.status} />}<Reasons reasons={result.reasons} />
       </div></Card>}
+    </div>
+  );
+}
+
+/** One Check-in menu item serving both flows: student session check-in and staff check in/out. */
+export function CheckIn() {
+  const [params] = useSearchParams();
+  const staff = params.get('type') === 'staff';
+  const tab = (active: boolean) =>
+    `rounded-md px-4 py-2 text-sm font-bold ${active ? 'bg-brand text-brand-text' : 'border border-line bg-surface text-ink hover:bg-brand-soft'}`;
+  return (
+    <div className="space-y-5">
+      <nav className="mx-auto flex max-w-2xl gap-2" aria-label="Check-in type">
+        <Link className={tab(!staff)} to="/check-in">Student check-in</Link>
+        <Link className={tab(staff)} to="/check-in?type=staff">Staff check in / out</Link>
+      </nav>
+      {staff ? <StaffCheckIn /> : <StudentCheckIn />}
     </div>
   );
 }
@@ -841,7 +858,7 @@ export function MemberId() {
         <Card title="My attendance" subtitle="Latest records from the server">
           {data.attendance?.length ? <div className="space-y-2">{data.attendance.slice(0, 20).map((a: any) => (
             <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line px-3 py-2">
-              <span className="text-sm"><strong className="capitalize">{String(a.kind).replace('_', ' ')}</strong> · {fmtDateTime(a.timestamp)}</span><StatusBadge status={a.status} />
+              <span className="text-sm"><strong className="capitalize">{kindLabel(a.kind)}</strong> · {fmtDateTime(a.timestamp)}</span><StatusBadge status={a.status} />
             </div>))}</div> : <Empty text="No attendance records yet." />}
         </Card>
       </>}
