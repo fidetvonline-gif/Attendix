@@ -171,8 +171,12 @@ rollback to the previous deployment available.
   is applied to the live D1 database. Every action is audit-logged
   (`enrollment.registered`, `enrollment.carryover_added`,
   `enrollment.dropped`, `enrollment.dropped_all`, `enrollment.added`).
-- UI: sharper design system inspired by version 1 — Inter, professional
-  indigo primary, glass cards with soft shadows and hover lift, bold
-  italic hero ("BIOMETRIC PRECISION."), portal cards with icon tiles,
-  rounded-2xl/3xl controls — applied across home, login, registration,
-  dashboards, student register and course registration.
+- UI: Blue Theme design system (60-30-10) — exact CSS tokens in
+  `src/index.css` (`--bg-canvas #F3F4F6`, `--bg-surface`, `--text-primary`,
+  `--text-secondary`, `--border-subtle`, `--brand-primary #1D4ED8`,
+  `--brand-hover`, `--brand-soft`, status present/late/absent tokens);
+  components use token utilities only (no raw Tailwind palette colours or
+  hardcoded hex, guarded by `tests/theme.test.mjs`). Anti-AI restraint:
+  no gradients/glows, no pill badge, left-aligned plain hero, 1px borders,
+  no glass/heavy shadows/excessive rounding; blue reserved for primary
+  buttons, active states and links; status colours only on status badges.

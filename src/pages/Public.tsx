@@ -23,30 +23,24 @@ export function Home() {
   const { user, organisation } = useAuth();
   return (
     <div className="space-y-8">
-      <section className="relative overflow-visible px-4 pb-4 pt-10 text-center">
-        <div aria-hidden className="absolute -top-32 left-1/2 -z-0 h-[600px] w-[600px] max-w-[100vw] -translate-x-1/2 animate-pulse rounded-full bg-indigo-600/10 blur-[120px]" />
-        <div className="relative">
-          <span className="inline-flex items-center gap-2 rounded-full bg-indigo-600/10 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-indigo-600">
-            <Sparkles className="h-3 w-3" /> Artificial Intelligence-assisted · NBTE / NUC ready
-          </span>
-          <h1 className="mx-auto mt-6 max-w-4xl text-balance text-6xl font-black italic leading-[0.85] tracking-tighter sm:text-7xl md:text-8xl">
-            BIOMETRIC <span className="not-italic tracking-tight text-indigo-600">PRECISION.</span>
-          </h1>
-          <p className="mx-auto mt-6 max-w-2xl text-balance text-lg font-medium text-slate-500 md:text-xl">
-            Eliminate proxy attendance with secure, device-native biometric verification — passkey on your own phone, 300-metre geofence, rotating QR codes and Artificial Intelligence insights. The modern standard for academic integrity.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-            {user ? <Link className={`${btnPrimary} h-14 px-8 text-lg`} to="/app">Open {organisation?.name ?? 'dashboard'}</Link>
-              : <><Link className={`${btnPrimary} h-14 px-8 text-lg`} to="/register?type=institution">Student registration</Link>
-                <Link className={`${btnSecondary} h-14 px-8 text-lg`} to="/check-in">Start check-in</Link></>}
-          </div>
-          {!user && <p className="mt-4 text-sm font-semibold text-slate-500">Institution or company? <Link className="font-black text-indigo-600" to="/setup">Set up your organisation</Link> · <Link className="font-black text-indigo-600" to="/login">Staff sign in</Link></p>}
+      <section className="border-b border-line pb-10 pt-8">
+        <h1 className="max-w-3xl text-4xl font-bold leading-tight tracking-tight text-ink sm:text-5xl">
+          Attendance verified by person, place and time.
+        </h1>
+        <p className="mt-4 max-w-2xl text-base leading-relaxed text-ink-secondary">
+          Students and staff sign in with the fingerprint or face passkey on their own phone, inside a 300-metre geofence, with rotating QR session codes. Artificial Intelligence flags possible proxy patterns for human review. Institution data comes from NBTE and NUC records.
+        </p>
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          {user ? <Link className={btnPrimary} to="/app">Open {organisation?.name ?? 'dashboard'}</Link>
+            : <><Link className={btnPrimary} to="/register?type=institution">Student registration</Link>
+              <Link className={btnSecondary} to="/check-in">Student check-in</Link></>}
         </div>
+        {!user && <p className="mt-4 text-sm text-ink-secondary">Institution or company? <Link className="font-semibold text-brand hover:text-brand-hover" to="/setup">Set up your organisation</Link> · <Link className="font-semibold text-brand hover:text-brand-hover" to="/login">Staff sign in</Link></p>}
       </section>
       <section className="grid gap-4 md:grid-cols-2">
         <Card title="For institutions" subtitle="Polytechnics, universities, schools and training centres">
-          <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-600/10"><GraduationCap className="h-6 w-6 text-indigo-600" /></span>
-          <ul className="space-y-2 text-sm text-slate-600">
+          <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-md bg-canvas"><GraduationCap className="h-6 w-6 text-ink-secondary" /></span>
+          <ul className="space-y-2 text-sm text-ink-secondary">
             <li>• Departments, programmes, levels and course registration</li>
             <li>• Lecturer starts a course session; rotating QR + 6-digit code</li>
             <li>• Only registered students can sign in, inside 300 metres</li>
@@ -59,8 +53,8 @@ export function Home() {
           </div>
         </Card>
         <Card title="For companies & parastatals" subtitle="Private sector, government agencies, churches and establishments">
-          <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-600/10"><Building2 className="h-6 w-6 text-indigo-600" /></span>
-          <ul className="space-y-2 text-sm text-slate-600">
+          <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-md bg-canvas"><Building2 className="h-6 w-6 text-ink-secondary" /></span>
+          <ul className="space-y-2 text-sm text-ink-secondary">
             <li>• Departments/units, teams and shifts with grace minutes</li>
             <li>• Staff clock in/out with passkey inside the workplace geofence</li>
             <li>• Late marking and a live present / late / absent board</li>
@@ -73,14 +67,14 @@ export function Home() {
           </div>
         </Card>
       </section>
-      <section className="grid gap-4 sm:grid-cols-3">
+      <section className="grid gap-x-8 gap-y-6 border-t border-line pt-8 sm:grid-cols-3">
         {[
           [Fingerprint, 'Passkey identity', 'Fingerprint/face verification stays on the member phone. The server stores only a public key.'],
           [MapPin, '300-metre geofence', 'Sign-in is blocked outside the venue area, with the distance shown in plain language.'],
           [Sparkles, 'Artificial Intelligence insights', 'Same-device, proxy-pair and behaviour patterns are flagged with evidence. Humans decide — never automatic punishment.'],
         ].map(([Icon, title, text]: any) => (
-          <div key={title} className="rounded-3xl border border-white bg-white/80 p-6 text-center shadow-xl shadow-slate-900/5 backdrop-blur transition hover:-translate-y-1 hover:shadow-2xl">
-            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-indigo-600/10"><Icon className="h-7 w-7 text-indigo-600" /></span><h3 className="mt-4 text-lg font-black">{title}</h3><p className="mt-1 text-sm text-slate-500">{text}</p>
+          <div key={title} className="rounded-lg border border-line bg-surface p-6 text-center shadow-none transition hover:">
+            <Icon className="h-5 w-5 text-ink-secondary" /><h3 className="mt-2 text-base font-bold text-ink">{title}</h3><p className="mt-1 text-sm text-ink-secondary">{text}</p>
           </div>
         ))}
       </section>
@@ -151,13 +145,13 @@ export function Setup() {
   };
   return (
     <div className="mx-auto max-w-2xl space-y-5">
-      <div><h1 className="text-3xl font-black">Set up your organisation</h1><p className="mt-1 text-slate-500">Choose the interface once. Terminology, dashboard and reports switch automatically.</p></div>
+      <div><h1 className="text-3xl font-black">Set up your organisation</h1><p className="mt-1 text-ink-secondary">Choose the interface once. Terminology, dashboard and reports switch automatically.</p></div>
       <div className="grid gap-3 sm:grid-cols-2">
         {([['institution', GraduationCap, 'Institution', 'Departments, courses, lecturers, students, matric numbers'],
            ['company', Building2, 'Company / Parastatal', 'Units, teams, shifts, managers, staff IDs, payroll summary']] as const).map(([value, Icon, title, text]) => (
           <button key={value} type="button" onClick={() => setType(value)}
-            className={`rounded-2xl border-2 p-5 text-left ${type === value ? 'border-indigo-800 bg-indigo-50' : 'border-slate-200 bg-white'}`}>
-            <Icon className="h-8 w-8 text-indigo-800" /><p className="mt-2 font-black">{title}</p><p className="mt-1 text-sm text-slate-500">{text}</p>
+            className={`rounded-md border p-5 text-left ${type === value ? 'border-brand bg-brand-soft' : 'border-line bg-surface'}`}>
+            <Icon className="h-8 w-8 text-ink-secondary" /><p className="mt-2 font-black">{title}</p><p className="mt-1 text-sm text-ink-secondary">{text}</p>
           </button>
         ))}
       </div>
@@ -167,9 +161,9 @@ export function Setup() {
           {type === 'institution' ? <>
             <div>
               <p className="text-sm font-black">1. Institution profile code</p>
-              <p className="mt-1 text-xs text-slate-500">Polytechnics and technical institutions: your NBTE register profile code (e.g. Federal Polytechnic, Ukana is 100253). Universities: search by name below and select your university — its code will fill in. One institution, one Attendix account; duplicates are not created.</p>
+              <p className="mt-1 text-xs text-ink-secondary">Polytechnics and technical institutions: your NBTE register profile code (e.g. Federal Polytechnic, Ukana is 100253). Universities: search by name below and select your university — its code will fill in. One institution, one Attendix account; duplicates are not created.</p>
               <div className="mt-3 flex gap-2">
-                <select className="rounded-xl border border-slate-300 px-2 text-sm font-bold" value={regulator}
+                <select className="rounded-xl border border-line px-2 text-sm font-bold" value={regulator}
                   onChange={(e) => { setRegulator(e.target.value as 'NBTE' | 'NUC'); setInstitution(null); }}>
                   <option value="NBTE">NBTE</option><option value="NUC">NUC</option>
                 </select>
@@ -177,9 +171,9 @@ export function Setup() {
                   onChange={(e) => { setProfileCode(e.target.value); setInstitution(null); setAlreadyRegistered(false); }} />
                 <button type="button" className={btnPrimary} disabled={verifying || !instIndex.length} onClick={verifyByCode}>{verifying ? 'Checking…' : 'Verify'}</button>
               </div>
-              {institution && <p className="mt-3 flex items-center gap-2 rounded-xl bg-indigo-50 px-4 py-3 text-sm font-bold text-indigo-900">
+              {institution && <p className="mt-3 flex items-center gap-2 rounded-xl bg-brand-soft px-4 py-3 text-sm font-bold text-brand-hover">
                 <CheckCircle2 className="h-5 w-5 shrink-0" />
-                <span>{institution.n}<br /><span className="font-normal text-indigo-800">{institution.t} · {institution.o}{institution.s ? ` · ${institution.s}` : ''} · {institution.regulator} profile code {profileCodeOf(institution)}{institution.c ? ` · ${institution.c} approved programmes` : ''}</span></span>
+                <span>{institution.n}<br /><span className="font-normal text-ink-secondary">{institution.t} · {institution.o}{institution.s ? ` · ${institution.s}` : ''} · {institution.regulator} profile code {profileCodeOf(institution)}{institution.c ? ` · ${institution.c} approved programmes` : ''}</span></span>
               </p>}
               <div className="mt-3">
                 <Field label="Don't know the code? Search by institution name">
@@ -189,9 +183,9 @@ export function Setup() {
                 {searchQuery.trim().length >= 2 && <div className="mt-2 max-h-56 space-y-1 overflow-y-auto">
                   {searchResults.length ? searchResults.map((inst) => (
                     <button key={`${inst.regulator}-${inst.id}`} type="button" onClick={() => pickFromSearch(inst)}
-                      className="block w-full rounded-xl border border-slate-200 px-3 py-2 text-left text-sm hover:border-indigo-700 hover:bg-indigo-50">
+                      className="block w-full rounded-xl border border-line px-3 py-2 text-left text-sm hover:border-brand hover:bg-brand-soft">
                       <strong>{inst.n}</strong><br />
-                      <span className="text-slate-500">{inst.t} · {inst.o}{inst.s ? ` · ${inst.s}` : ''} · {inst.regulator} code {profileCodeOf(inst)}</span>
+                      <span className="text-ink-secondary">{inst.t} · {inst.o}{inst.s ? ` · ${inst.s}` : ''} · {inst.regulator} code {profileCodeOf(inst)}</span>
                     </button>)) : <Empty text="No institution matches that search. Check the spelling." />}
                 </div>}
               </div>
@@ -210,9 +204,9 @@ export function Setup() {
             <Field label="Main longitude (optional)"><input className={inputCls} value={form.longitude} onChange={(e) => set('longitude', e.target.value)} /></Field>
             <button type="button" className={btnSecondary} onClick={useMyLocation}><MapPin className="h-4 w-4" /> Use my location</button>
           </div>
-          <p className="text-xs text-slate-500">Default geofence radius: <strong>300 metres</strong> (plus GPS accuracy tolerance).</p>
+          <p className="text-xs text-ink-secondary">Default geofence radius: <strong>300 metres</strong> (plus GPS accuracy tolerance).</p>
           <button className={`${btnPrimary} w-full`} disabled={busy || (type === 'institution' && (!institution || alreadyRegistered))}>{busy ? 'Creating…' : type === 'institution' ? 'Create institution account and continue' : 'Create organisation and continue'}</button>
-          {alreadyRegistered && <p className="text-center text-sm text-slate-500">Already set up? <Link className="font-bold text-indigo-800" to="/login">Staff sign in</Link></p>}
+          {alreadyRegistered && <p className="text-center text-sm text-ink-secondary">Already set up? <Link className="font-bold text-brand-hover" to="/login">Staff sign in</Link></p>}
         </form>
       </Card>
     </div>
@@ -230,13 +224,13 @@ export function Login() {
   };
   return (
     <div className="mx-auto max-w-md space-y-5">
-      <div><h1 className="text-3xl font-black">Staff sign in</h1><p className="mt-1 text-slate-500">Admin, lecturer and manager accounts. Students/staff use check-in or clock-in with their passkey.</p></div>
+      <div><h1 className="text-3xl font-black">Staff sign in</h1><p className="mt-1 text-ink-secondary">Admin, lecturer and manager accounts. Students/staff use check-in or clock-in with their passkey.</p></div>
       <Card><form onSubmit={submit} className="space-y-4">
         <ErrorBox error={error} />
         <Field label="Email"><input required type="email" className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
         <Field label="Password"><input required type="password" className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
         <button className={`${btnPrimary} w-full`} disabled={busy}><LogIn className="h-4 w-4" />{busy ? 'Signing in…' : 'Sign in'}</button>
-        <p className="text-center text-sm text-slate-500">New organisation? <Link className="font-bold text-indigo-800" to="/setup">Set it up</Link></p>
+        <p className="text-center text-sm text-ink-secondary">New organisation? <Link className="font-bold text-brand-hover" to="/setup">Set it up</Link></p>
       </form></Card>
     </div>
   );
@@ -371,12 +365,12 @@ export function Register() {
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <div><h1 className="text-3xl font-black">{expectedType === 'company' ? 'Staff registration' : 'Student registration'}</h1>
-      <p className="mt-1 text-slate-500">Register once, enrol your fingerprint/face passkey, then sign attendance from your own phone.</p></div>
+      <p className="mt-1 text-ink-secondary">Register once, enrol your fingerprint/face passkey, then sign attendance from your own phone.</p></div>
       {institutionFlow && entryMode === 'school' ? (
       <Card title="1. Find your school" subtitle="Search your school name and click your institution — no code needed.">
         <input className={inputCls} value={instQuery} placeholder="Search school name… e.g. Federal Polytechnic Ukana, University of Lagos"
           onChange={(e) => { setInstQuery(e.target.value); setSchoolNotRegistered(null); }} />
-        <p className="mt-1 text-xs text-slate-500">
+        <p className="mt-1 text-xs text-ink-secondary">
           {instIndex.length ? `${instIndex.length.toLocaleString()} institutions — NBTE register and NUC-approved universities${instMeta?.harvestedAt ? `, as at ${instMeta.harvestedAt}` : ''}.` : 'Loading institution database…'}
         </p>
         <div className="mt-3"><ErrorBox error={error} /></div>
@@ -384,15 +378,15 @@ export function Register() {
           <div className="mt-2 max-h-72 space-y-1 overflow-y-auto">
             {instResults.length ? instResults.map((inst) => (
               <button key={`${inst.regulator}-${inst.id}`} type="button" disabled={resolvingSchool} onClick={() => void chooseSchool(inst)}
-                className="block w-full rounded-xl border border-slate-200 px-3 py-2 text-left text-sm hover:border-indigo-700 hover:bg-indigo-50">
+                className="block w-full rounded-xl border border-line px-3 py-2 text-left text-sm hover:border-brand hover:bg-brand-soft">
                 <strong>{inst.n}</strong><br />
-                <span className="text-slate-500">{inst.t} · {inst.o}{inst.s ? ` · ${inst.s}` : ''} · {inst.regulator}</span>
+                <span className="text-ink-secondary">{inst.t} · {inst.o}{inst.s ? ` · ${inst.s}` : ''} · {inst.regulator}</span>
               </button>)) : <Empty text="No institution matches that search. Check the spelling of your school name." />}
           </div>
         )}
-        {resolvingSchool && <p className="mt-2 text-sm text-slate-500">Checking your institution on Attendix…</p>}
+        {resolvingSchool && <p className="mt-2 text-sm text-ink-secondary">Checking your institution on Attendix…</p>}
         {schoolNotRegistered && (
-          <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <div className="mt-3 rounded-xl border border-late bg-late-bg px-4 py-3 text-sm text-late-text">
             <p><strong>{schoolNotRegistered.n}</strong> has not created its Attendix account yet, so student registration is not open for it here.</p>
             <p className="mt-1">Ask your institution admin, lecturer or SUG to set up the institution account with its {schoolNotRegistered.regulator} profile code ({profileCodeOf(schoolNotRegistered)}), then come back and search your school again.</p>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -401,8 +395,8 @@ export function Register() {
             </div>
           </div>
         )}
-        {org && <p className="mt-3 flex items-center gap-2 rounded-xl bg-indigo-50 px-4 py-3 text-sm font-bold text-indigo-900"><CheckCircle2 className="h-5 w-5" />{org.name} · Institution interface</p>}
-        <p className="mt-3 text-sm text-slate-500">Have an invite code from your lecturer/admin? <button type="button" className="font-bold text-indigo-800" onClick={() => setEntryMode('invite')}>Use invite code instead</button></p>
+        {org && <p className="mt-3 flex items-center gap-2 rounded-xl bg-brand-soft px-4 py-3 text-sm font-bold text-brand-hover"><CheckCircle2 className="h-5 w-5" />{org.name} · Institution interface</p>}
+        <p className="mt-3 text-sm text-ink-secondary">Have an invite code from your lecturer/admin? <button type="button" className="font-bold text-brand-hover" onClick={() => setEntryMode('invite')}>Use invite code instead</button></p>
       </Card>
       ) : (
       <Card title="1. Find your organisation" subtitle="Use the invite code from your admin, lecturer or HR.">
@@ -411,8 +405,8 @@ export function Register() {
           <button className={btnPrimary} disabled={busy} onClick={() => void lookup()}>{busy ? 'Checking…' : 'Find'}</button>
         </div>
         <div className="mt-3"><ErrorBox error={error} /></div>
-        {org && <p className="mt-3 flex items-center gap-2 rounded-xl bg-indigo-50 px-4 py-3 text-sm font-bold text-indigo-900"><CheckCircle2 className="h-5 w-5" />{org.name} · {org.type === 'institution' ? 'Institution interface' : 'Company / parastatal interface'}</p>}
-        {institutionFlow && <p className="mt-3 text-sm text-slate-500">No code? <button type="button" className="font-bold text-indigo-800" onClick={() => setEntryMode('school')}>Search your school name instead</button></p>}
+        {org && <p className="mt-3 flex items-center gap-2 rounded-xl bg-brand-soft px-4 py-3 text-sm font-bold text-brand-hover"><CheckCircle2 className="h-5 w-5" />{org.name} · {org.type === 'institution' ? 'Institution interface' : 'Company / parastatal interface'}</p>}
+        {institutionFlow && <p className="mt-3 text-sm text-ink-secondary">No code? <button type="button" className="font-bold text-brand-hover" onClick={() => setEntryMode('school')}>Search your school name instead</button></p>}
       </Card>
       )}
       {org && !done && (
@@ -432,24 +426,24 @@ export function Register() {
                   <input className={inputCls} value={instQuery} placeholder="Search polytechnics, universities, colleges… e.g. Federal Polytechnic Ukana"
                     onChange={(e) => { setInstQuery(e.target.value); setInstitution(null); }} />
                 </Field>}
-                {!institution && <p className="mt-1 text-xs text-slate-500">
+                {!institution && <p className="mt-1 text-xs text-ink-secondary">
                   {instIndex.length ? `${instIndex.length.toLocaleString()} institutions — NBTE register (polytechnics & technical institutions) and NUC-approved universities${instMeta?.harvestedAt ? `, as at ${instMeta.harvestedAt}` : ''}.` : 'Loading institution database…'}
                 </p>}
                 {!institution && instQuery.trim().length >= 2 && (
                   <div className="mt-2 max-h-64 space-y-1 overflow-y-auto">
                     {instResults.length ? instResults.map((inst) => (
                       <button key={`${inst.regulator}-${inst.id}`} type="button" onClick={() => void chooseInstitution(inst)}
-                        className="block w-full rounded-xl border border-slate-200 px-3 py-2 text-left text-sm hover:border-indigo-700 hover:bg-indigo-50">
+                        className="block w-full rounded-xl border border-line px-3 py-2 text-left text-sm hover:border-brand hover:bg-brand-soft">
                         <strong>{inst.n}</strong><br />
-                        <span className="text-slate-500">{inst.t} · {inst.o}{inst.s ? ` · ${inst.s}` : ''} · {inst.regulator}{inst.c ? ` · ${inst.c} approved programmes` : ''}</span>
+                        <span className="text-ink-secondary">{inst.t} · {inst.o}{inst.s ? ` · ${inst.s}` : ''} · {inst.regulator}{inst.c ? ` · ${inst.c} approved programmes` : ''}</span>
                       </button>)) : <Empty text="No institution matches that search. Check the spelling, or continue and type your department/programme manually." />}
                   </div>
                 )}
-                {institution && <p className="mt-2 flex items-center gap-2 rounded-xl bg-indigo-50 px-4 py-3 text-sm font-bold text-indigo-900">
+                {institution && <p className="mt-2 flex items-center gap-2 rounded-xl bg-brand-soft px-4 py-3 text-sm font-bold text-brand-hover">
                   <CheckCircle2 className="h-5 w-5" />{institution.n} · {institution.t} · {institution.regulator}
                 </p>}
               </div>
-              {deptNote && <p className="text-xs text-slate-500">{deptNote}</p>}
+              {deptNote && <p className="text-xs text-ink-secondary">{deptNote}</p>}
               <div className="grid gap-4 sm:grid-cols-2">
                 {departments.length ? <>
                   <Field label="Department">
@@ -487,23 +481,23 @@ export function Register() {
                 <Field label="Semester"><select required className={inputCls} value={form.semester} onChange={(e) => set('semester', e.target.value)}><option value="">Select</option><option>First</option><option>Second</option></select></Field>
               </div>
               <div>
-                <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Registered courses</p>
+                <p className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-secondary">Registered courses</p>
                 {curriculumResult ? <>
-                  <p className="mb-2 text-xs text-slate-500">NBTE curriculum courses for {form.programme}, {form.yearOfStudy}, {form.semester} semester — untick any you are not registering.</p>
+                  <p className="mb-2 text-xs text-ink-secondary">NBTE curriculum courses for {form.programme}, {form.yearOfStudy}, {form.semester} semester — untick any you are not registering.</p>
                   <div className="grid gap-2 sm:grid-cols-2">{curriculumResult.courses.map((c: any) => (
-                    <label key={c.code} className={`flex cursor-pointer gap-2 rounded-xl border p-3 text-sm ${curriculumSelected.includes(c.code) ? 'border-indigo-700 bg-indigo-50' : 'border-slate-200'}`}>
+                    <label key={c.code} className={`flex cursor-pointer gap-2 rounded-xl border p-3 text-sm ${curriculumSelected.includes(c.code) ? 'border-brand bg-brand-soft' : 'border-line'}`}>
                       <input type="checkbox" checked={curriculumSelected.includes(c.code)}
                         onChange={(e) => setCurriculumSelected((ids) => e.target.checked ? [...ids, c.code] : ids.filter((id) => id !== c.code))} />
-                      <span><strong>{c.code}</strong> — {c.title}{c.creditUnits ? <><br /><span className="text-slate-500">{c.creditUnits} credit units · NBTE curriculum</span></> : null}</span>
+                      <span><strong>{c.code}</strong> — {c.title}{c.creditUnits ? <><br /><span className="text-ink-secondary">{c.creditUnits} credit units · NBTE curriculum</span></> : null}</span>
                     </label>))}</div>
                 </> : <>
                   {form.programme && form.yearOfStudy && form.semester && (
-                    <p className="mb-2 text-xs text-slate-500">Curriculum courses are not yet loaded for this programme — select from your institution courses below.</p>
+                    <p className="mb-2 text-xs text-ink-secondary">Curriculum courses are not yet loaded for this programme — select from your institution courses below.</p>
                   )}
                   {courses.length ? <div className="grid gap-2 sm:grid-cols-2">{courses.map((c) => (
-                    <label key={c.id} className={`flex cursor-pointer gap-2 rounded-xl border p-3 text-sm ${courseIds.includes(c.id) ? 'border-indigo-700 bg-indigo-50' : 'border-slate-200'}`}>
+                    <label key={c.id} className={`flex cursor-pointer gap-2 rounded-xl border p-3 text-sm ${courseIds.includes(c.id) ? 'border-brand bg-brand-soft' : 'border-line'}`}>
                       <input type="checkbox" checked={courseIds.includes(c.id)} onChange={(e) => setCourseIds((ids) => e.target.checked ? [...ids, c.id] : ids.filter((id) => id !== c.id))} />
-                      <span><strong>{c.course_name}</strong><br /><span className="text-slate-500">{c.department_name ?? ''} {c.year_of_study ?? ''}</span></span>
+                      <span><strong>{c.course_name}</strong><br /><span className="text-ink-secondary">{c.department_name ?? ''} {c.year_of_study ?? ''}</span></span>
                     </label>))}</div> : <Empty text="No institution courses have been created yet. You can complete registration now and your lecturer/admin can enrol you into courses." />}
                 </>}
               </div>
@@ -515,7 +509,7 @@ export function Register() {
       {done && org && (
         <Card title="Registration complete" subtitle={`${done.name} · ${done.external_id} · ${org.name}`}>
           <div className="space-y-4">
-            <p className="text-sm text-slate-600">{done.passkey_enrolled ? 'Your passkey is enrolled on this phone.' : 'Enrol your fingerprint/face passkey now so check-in can verify it is really you.'}</p>
+            <p className="text-sm text-ink-secondary">{done.passkey_enrolled ? 'Your passkey is enrolled on this phone.' : 'Enrol your fingerprint/face passkey now so check-in can verify it is really you.'}</p>
             <div className="flex flex-wrap gap-2">
               {!done.passkey_enrolled && <button className={btnPrimary} onClick={() => void enrolPasskey(done)}><Fingerprint className="h-4 w-4" /> Enrol passkey</button>}
               <button className={btnSecondary} onClick={() => void downloadPdf()}>Download registration PDF</button>
@@ -580,15 +574,15 @@ export function CourseRegistration({ code, externalId, member }: { code: string;
       subtitle={`${member.programme ?? ''} ${member.year_of_study ?? ''} ${member.semester ? `· ${member.semester} semester` : ''} · ${rows.length} courses · ${units} credit units`}>
       <div className="space-y-5">
         {preCount > 0 && (
-          <div className="rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
+          <div className="rounded-md border border-line bg-brand-soft px-4 py-3 text-sm text-ink">
             <strong>{preCount} course{preCount === 1 ? '' : 's'} automatically registered</strong> for you from the curriculum.
             Drop any you are not taking, add carryover courses if needed, then click <strong>Register courses</strong> to confirm.
           </div>
         )}
         {rows.length ? <div className="space-y-2">{rows.map((e) => (
-          <div key={e.course_id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-100 px-4 py-3">
+          <div key={e.course_id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line px-4 py-3">
             <span className="text-sm"><strong>{e.course_name}</strong>
-              <span className="block text-xs text-slate-500">{[e.credit_units ? `${e.credit_units} credit units` : '', e.level, e.semester ? `${e.semester} semester` : '', e.session_year, e.source].filter(Boolean).join(' · ')}</span></span>
+              <span className="block text-xs text-ink-secondary">{[e.credit_units ? `${e.credit_units} credit units` : '', e.level, e.semester ? `${e.semester} semester` : '', e.session_year, e.source].filter(Boolean).join(' · ')}</span></span>
             <span className="flex items-center gap-2"><StatusBadge status={e.status ?? 'registered'} />
               <button className={btnDanger} disabled={busy}
                 onClick={() => void apply(() => api.publicCourseDrop(code, { externalId, courseId: e.course_id }), 'Course dropped')}>Drop</button></span>
@@ -606,10 +600,10 @@ export function CourseRegistration({ code, externalId, member }: { code: string;
           </button>
         </div>
         {showCarryover && (
-          <div className="space-y-4 rounded-3xl border border-purple-200 bg-purple-50/60 p-4">
+          <div className="space-y-4 rounded-lg border border-line bg-brand-soft p-4">
             <div>
               <p className="font-black">Carryover / borrowed course</p>
-              <p className="text-sm text-slate-500">Choose the previous level and semester where the course belongs, then select the course(s) you are carrying over. They are marked <strong>carryover</strong> in your register and your lecturer can see them.</p>
+              <p className="text-sm text-ink-secondary">Choose the previous level and semester where the course belongs, then select the course(s) you are carrying over. They are marked <strong>carryover</strong> in your register and your lecturer can see them.</p>
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
               <Field label="Previous level">
@@ -629,10 +623,10 @@ export function CourseRegistration({ code, externalId, member }: { code: string;
             </div>
             {carryLevel && (carryResult ? <>
               <div className="grid max-h-64 gap-2 overflow-y-auto sm:grid-cols-2">{carryResult.courses.map((c: any) => (
-                <label key={c.code} className={`flex cursor-pointer gap-2 rounded-2xl border bg-white p-3 text-sm ${carrySelected.includes(c.code) ? 'border-purple-600 bg-purple-50' : 'border-slate-200'}`}>
+                <label key={c.code} className={`flex cursor-pointer gap-2 rounded-md border bg-surface p-3 text-sm ${carrySelected.includes(c.code) ? 'border-brand bg-brand-soft' : 'border-line'}`}>
                   <input type="checkbox" checked={carrySelected.includes(c.code)}
                     onChange={(ev) => setCarrySelected((ids) => ev.target.checked ? [...ids, c.code] : ids.filter((id) => id !== c.code))} />
-                  <span><strong>{c.code}</strong> — {c.title}<span className="block text-xs text-slate-500">{c.creditUnits ? `${c.creditUnits} credit units · ` : ''}{carryLevel} · {carrySemester} semester · NBTE curriculum</span></span>
+                  <span><strong>{c.code}</strong> — {c.title}<span className="block text-xs text-ink-secondary">{c.creditUnits ? `${c.creditUnits} credit units · ` : ''}{carryLevel} · {carrySemester} semester · NBTE curriculum</span></span>
                 </label>))}</div>
               <button className={btnPrimary} disabled={busy || !carrySelected.length}
                 onClick={() => void apply(() => api.publicCourseAdd(code, {
@@ -643,16 +637,16 @@ export function CourseRegistration({ code, externalId, member }: { code: string;
                 }), 'Carryover course(s) added to your register')}>
                 Add carryover courses ({carrySelected.length})
               </button>
-            </> : <p className="text-sm text-slate-500">Curriculum courses are not loaded for {member.programme} {carryLevel} {carrySemester} semester. Borrow from your institution courses below instead.</p>)}
+            </> : <p className="text-sm text-ink-secondary">Curriculum courses are not loaded for {member.programme} {carryLevel} {carrySemester} semester. Borrow from your institution courses below instead.</p>)}
             <div>
-              <p className="mb-2 text-xs font-black uppercase tracking-wide text-slate-500">Or borrow an institution course</p>
+              <p className="mb-2 text-xs font-black uppercase tracking-wide text-ink-secondary">Or borrow an institution course</p>
               <input className={inputCls} value={borrowSearch} onChange={(e) => setBorrowSearch(e.target.value)} placeholder="Search course code / title…" />
               <div className="mt-2 grid max-h-48 gap-2 overflow-y-auto sm:grid-cols-2">
                 {borrowable.length ? borrowable.map((c) => (
-                  <label key={c.id} className={`flex cursor-pointer gap-2 rounded-2xl border bg-white p-3 text-sm ${borrowSelected.includes(c.id) ? 'border-purple-600 bg-purple-50' : 'border-slate-200'}`}>
+                  <label key={c.id} className={`flex cursor-pointer gap-2 rounded-md border bg-surface p-3 text-sm ${borrowSelected.includes(c.id) ? 'border-brand bg-brand-soft' : 'border-line'}`}>
                     <input type="checkbox" checked={borrowSelected.includes(c.id)}
                       onChange={(ev) => setBorrowSelected((ids) => ev.target.checked ? [...ids, c.id] : ids.filter((id) => id !== c.id))} />
-                    <span><strong>{c.course_name}</strong><span className="block text-xs text-slate-500">{[c.department_name, c.year_of_study, c.credit_units ? `${c.credit_units} units` : ''].filter(Boolean).join(' · ')}</span></span>
+                    <span><strong>{c.course_name}</strong><span className="block text-xs text-ink-secondary">{[c.department_name, c.year_of_study, c.credit_units ? `${c.credit_units} units` : ''].filter(Boolean).join(' · ')}</span></span>
                   </label>)) : <Empty text="No institution courses available to borrow." />}
               </div>
               <button className={`${btnPrimary} mt-3`} disabled={busy || !borrowSelected.length}
@@ -731,12 +725,12 @@ export function CheckIn() {
   };
   return (
     <div className="mx-auto max-w-2xl space-y-5">
-      <div><h1 className="text-3xl font-black">Student check-in</h1><p className="mt-1 text-slate-500">Scan the lecturer QR or enter the session ID and rotating 6-digit code. Passkey + location are checked by the server.</p></div>
+      <div><h1 className="text-3xl font-black">Student check-in</h1><p className="mt-1 text-ink-secondary">Scan the lecturer QR or enter the session ID and rotating 6-digit code. Passkey + location are checked by the server.</p></div>
       <Card>
         <form onSubmit={submit} className="space-y-4">
           <ErrorBox error={error} />
           <div className="flex gap-2"><input className={inputCls} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Organisation invite code" /><button type="button" className={btnSecondary} disabled={busy} onClick={() => void lookup()}>{busy ? 'Checking…' : 'Find'}</button></div>
-          {org && <p className="text-sm font-bold text-indigo-900">{org.name}</p>}
+          {org && <p className="text-sm font-bold text-brand-hover">{org.name}</p>}
           <Field label="Matric number"><input required className={inputCls} value={externalId} onChange={(e) => { setExternalId(e.target.value); setMember(null); }} /></Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Session ID"><input required className={inputCls} value={sessionId} onChange={(e) => setSessionId(e.target.value)} placeholder="From lecturer QR/screen" /></Field>
@@ -744,9 +738,9 @@ export function CheckIn() {
           </div>
           {!scanning ? <button type="button" className={btnSecondary} onClick={() => void startScanner()}><Camera className="h-4 w-4" /> Scan lecturer QR with camera</button>
             : <div id="attendix-qr-reader" className="overflow-hidden rounded-xl border" />}
-          {distance && <p className="flex items-center gap-2 text-sm text-slate-600"><MapPin className="h-4 w-4" />{distance}</p>}
+          {distance && <p className="flex items-center gap-2 text-sm text-ink-secondary"><MapPin className="h-4 w-4" />{distance}</p>}
           <button className={`${btnPrimary} w-full`} disabled={submitting}><Fingerprint className="h-4 w-4" />{submitting ? 'Verifying…' : 'Verify passkey, location and sign in'}</button>
-          <p className="text-xs text-slate-500">No passkey enrolled yet? <Link className="font-bold text-indigo-800" to="/register?type=institution">Register / enrol first</Link>. Without a passkey the attempt is flagged for lecturer review, never silently verified.</p>
+          <p className="text-xs text-ink-secondary">No passkey enrolled yet? <Link className="font-bold text-brand-hover" to="/register?type=institution">Register / enrol first</Link>. Without a passkey the attempt is flagged for lecturer review, never silently verified.</p>
         </form>
       </Card>
       {result && <Card title="Check-in result">
@@ -787,11 +781,11 @@ export function ClockIn() {
   };
   return (
     <div className="mx-auto max-w-2xl space-y-5">
-      <div><h1 className="text-3xl font-black">Staff clock in / out</h1><p className="mt-1 text-slate-500">Passkey + workplace geofence. The server marks on-time or late against your shift.</p></div>
+      <div><h1 className="text-3xl font-black">Staff clock in / out</h1><p className="mt-1 text-ink-secondary">Passkey + workplace geofence. The server marks on-time or late against your shift.</p></div>
       <Card><div className="space-y-4">
         <ErrorBox error={error} />
         <div className="flex gap-2"><input className={inputCls} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Organisation invite code" /><button className={btnSecondary} disabled={busy} onClick={() => void lookup()}>{busy ? 'Checking…' : 'Find'}</button></div>
-        {org && <p className="text-sm font-bold text-indigo-900">{org.name}</p>}
+        {org && <p className="text-sm font-bold text-brand-hover">{org.name}</p>}
         <div className="flex gap-2"><input className={inputCls} value={externalId} onChange={(e) => setExternalId(e.target.value)} placeholder="Staff ID" /><button className={btnSecondary} onClick={() => void find()}>Load my shift</button></div>
         {member && <form onSubmit={submit} className="space-y-4">
           <p className="text-sm"><strong>{member.name}</strong> · {member.external_id} {member.passkey_enrolled ? '· passkey enrolled' : '· no passkey yet (will be flagged)'}</p>
@@ -822,7 +816,7 @@ export function MemberId() {
   const qrValue = member && org ? JSON.stringify({ attendix: 'member', organisationId: org.id, inviteCode: code.toUpperCase(), memberId: member.id, externalId: member.external_id }) : '';
   return (
     <div className="mx-auto max-w-2xl space-y-5">
-      <div><h1 className="text-4xl font-black tracking-tight">Digital ID & course registration</h1><p className="mt-1 text-slate-500">Your personal QR for lecturer/manager-confirmed sign-in when you have no device. That path is always flagged/manual with a reason.</p></div>
+      <div><h1 className="text-4xl font-black tracking-tight">Digital ID & course registration</h1><p className="mt-1 text-ink-secondary">Your personal QR for lecturer/manager-confirmed sign-in when you have no device. That path is always flagged/manual with a reason.</p></div>
       <Card><div className="space-y-3"><ErrorBox error={error} />
         <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
           <input className={inputCls} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Invite code" />
@@ -831,22 +825,22 @@ export function MemberId() {
         </div></div></Card>
       {loading && <Loading />}
       {member && org && <>
-        <section className="overflow-hidden rounded-3xl bg-indigo-950 p-6 text-white shadow-lg">
+        <section className="overflow-hidden rounded-lg bg-brand-hover p-6 text-brand-text">
           <div className="flex flex-wrap items-center justify-between gap-5">
             <div>
-              <p className="text-xs font-black uppercase tracking-[0.25em] text-indigo-300">Attendix · {org.name}</p>
+              <p className="text-xs font-black uppercase tracking-[0.25em] text-brand-text">Attendix · {org.name}</p>
               <h2 className="mt-2 text-3xl font-black">{member.name}</h2>
-              <p className="mt-1 font-mono text-indigo-100">{member.external_id}</p>
-              <p className="mt-2 text-sm text-indigo-100/80">{member.department_name ?? ''} {member.programme ?? ''} {member.year_of_study ?? ''}</p>
-              <p className="mt-3 inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-xs font-bold"><ShieldCheck className="h-4 w-4" />{member.passkey_enrolled ? 'Passkey enrolled' : 'Passkey not enrolled yet'}</p>
+              <p className="mt-1 font-mono text-brand-text">{member.external_id}</p>
+              <p className="mt-2 text-sm text-brand-text/80">{member.department_name ?? ''} {member.programme ?? ''} {member.year_of_study ?? ''}</p>
+              <p className="mt-3 inline-flex items-center gap-1 rounded-full bg-surface/10 px-3 py-1 text-xs font-bold"><ShieldCheck className="h-4 w-4" />{member.passkey_enrolled ? 'Passkey enrolled' : 'Passkey not enrolled yet'}</p>
             </div>
-            <div className="rounded-2xl bg-white p-3"><QRCodeSVG value={qrValue} size={170} /></div>
+            <div className="rounded-md bg-surface p-3"><QRCodeSVG value={qrValue} size={170} /></div>
           </div>
         </section>
         {org.type === 'institution' && <CourseRegistration code={code} externalId={member.external_id} member={member} />}
         <Card title="My attendance" subtitle="Latest records from the server">
           {data.attendance?.length ? <div className="space-y-2">{data.attendance.slice(0, 20).map((a: any) => (
-            <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 px-3 py-2">
+            <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line px-3 py-2">
               <span className="text-sm"><strong className="capitalize">{String(a.kind).replace('_', ' ')}</strong> · {fmtDateTime(a.timestamp)}</span><StatusBadge status={a.status} />
             </div>))}</div> : <Empty text="No attendance records yet." />}
         </Card>
@@ -867,7 +861,7 @@ export function Help() {
       ['I have no phone with me', 'Show your digital ID QR (or printed ID) to the lecturer/manager. They confirm they physically saw you and enter a reason; it is recorded as manual/flagged, never silently verified.'],
       ['How do I register my courses / add a carryover?', 'After student registration your curriculum courses are automatically registered for you — review them, drop any you are not taking, then click Register courses to confirm. For a carryover, open Add carryover / borrowed course, choose the previous level and semester, and select the course. You can return anytime through Digital ID & course registration with your school invite code and matric number.'],
       ['An insight flagged me', 'Insights flag possible patterns for human review. They do not prove proxy sign-in and never punish automatically. Your lecturer/manager reviews the evidence and decides.'],
-    ].map(([title, text]) => <div key={title}><Card title={title}><p className="text-sm text-slate-600">{text}</p></Card></div>)}
+    ].map(([title, text]) => <div key={title}><Card title={title}><p className="text-sm text-ink-secondary">{text}</p></Card></div>)}
   </div>;
 }
 

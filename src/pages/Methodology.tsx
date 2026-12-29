@@ -32,7 +32,7 @@ const BIBTEX = `@techreport{sibe2026attendix,
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-4">
-      <h2 className="border-b border-indigo-600/20 pb-1 font-sans text-base font-bold uppercase tracking-wide text-indigo-700 print:border-black print:text-black sm:text-lg">
+      <h2 className="border-b border-line pb-1 font-sans text-base font-bold uppercase tracking-wide text-ink print:border-black print:text-black sm:text-lg">
         {title}
       </h2>
       {children}
@@ -43,7 +43,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function Sub({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="space-y-3 pt-2">
-      <h3 className="font-sans text-base font-bold text-indigo-700 print:text-black">{title}</h3>
+      <h3 className="font-sans text-base font-bold text-brand print:text-black">{title}</h3>
       {children}
     </div>
   );
@@ -55,16 +55,16 @@ function P({ children, indent = true }: { children: ReactNode; indent?: boolean 
 
 function Eq({ label, lines, note }: { label: string; lines: string[]; note?: string }) {
   return (
-    <div className="my-5 overflow-x-auto rounded-2xl border border-slate-100 bg-slate-50 p-4 text-center print:border-black print:bg-white">
-      <div className="mb-2 font-sans text-[11px] font-bold uppercase tracking-wider text-indigo-700 print:text-black">
+    <div className="my-5 overflow-x-auto rounded-md border border-line bg-canvas p-4 text-center print:border-black print:bg-surface">
+      <div className="mb-2 font-sans text-[11px] font-bold uppercase tracking-wider text-ink-secondary print:text-black">
         [{label}]
       </div>
       {lines.map((line, i) => (
-        <div key={i} className="whitespace-nowrap font-mono text-[13px] font-semibold text-slate-800 print:text-black sm:text-sm">
+        <div key={i} className="whitespace-nowrap font-mono text-[13px] font-semibold text-ink print:text-black sm:text-sm">
           {line}
         </div>
       ))}
-      {note && <div className="mx-auto mt-2 max-w-lg font-sans text-[11px] leading-relaxed text-slate-500 print:text-black">{note}</div>}
+      {note && <div className="mx-auto mt-2 max-w-lg font-sans text-[11px] leading-relaxed text-ink-secondary print:text-black">{note}</div>}
     </div>
   );
 }
@@ -72,12 +72,12 @@ function Eq({ label, lines, note }: { label: string; lines: string[]; note?: str
 function DataTable({ caption, head, rows }: { caption: string; head: string[]; rows: string[][] }) {
   return (
     <figure className="my-5">
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 print:border-black">
+      <div className="overflow-x-auto rounded-md border border-line print:border-black">
         <table className="w-full min-w-[520px] border-collapse font-sans text-[13px]">
           <thead>
-            <tr className="bg-indigo-600/5 text-left print:bg-white">
+            <tr className="bg-brand/5 text-left print:bg-surface">
               {head.map((h) => (
-                <th key={h} className="border-b border-slate-200 px-3 py-2 font-bold text-slate-800 print:border-black print:text-black">{h}</th>
+                <th key={h} className="border-b border-line px-3 py-2 font-bold text-ink print:border-black print:text-black">{h}</th>
               ))}
             </tr>
           </thead>
@@ -85,29 +85,29 @@ function DataTable({ caption, head, rows }: { caption: string; head: string[]; r
             {rows.map((row, i) => (
               <tr key={i} className="align-top">
                 {row.map((cell, j) => (
-                  <td key={j} className="border-b border-slate-100 px-3 py-2 text-slate-600 print:border-black print:text-black">{cell}</td>
+                  <td key={j} className="border-b border-line px-3 py-2 text-ink-secondary print:border-black print:text-black">{cell}</td>
                 ))}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <figcaption className="mt-2 text-center font-sans text-xs italic text-slate-500 print:text-black">{caption}</figcaption>
+      <figcaption className="mt-2 text-center font-sans text-xs italic text-ink-secondary print:text-black">{caption}</figcaption>
     </figure>
   );
 }
 
 function FlowBox({ title, detail }: { title: string; detail: string }) {
   return (
-    <div className="w-full max-w-xl rounded-2xl border-2 border-indigo-600/25 bg-indigo-600/5 px-4 py-3 text-center print:border-black print:bg-white">
-      <div className="font-sans text-sm font-black text-slate-900 print:text-black">{title}</div>
-      <div className="mt-0.5 font-sans text-xs leading-relaxed text-slate-500 print:text-black">{detail}</div>
+    <div className="w-full max-w-xl rounded-md border border-line bg-surface px-4 py-3 text-center print:border-black print:bg-surface">
+      <div className="font-sans text-sm font-black text-ink print:text-black">{title}</div>
+      <div className="mt-0.5 font-sans text-xs leading-relaxed text-ink-secondary print:text-black">{detail}</div>
     </div>
   );
 }
 
 function Arrow() {
-  return <div aria-hidden className="font-sans text-lg font-black leading-none text-indigo-600 print:text-black">↓</div>;
+  return <div aria-hidden className="font-sans text-lg font-black leading-none text-ink-secondary print:text-black">↓</div>;
 }
 
 const SUMMARY_CARDS = [
@@ -170,12 +170,12 @@ export function Methodology() {
       const canvas = await html2canvas(element, {
         scale: 2,
         useCORS: true,
-        backgroundColor: '#ffffff',
+        backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--bg-surface').trim(),
         logging: false,
         onclone: (clonedDoc) => {
           const clone = clonedDoc.getElementById('academic-paper');
           if (clone) {
-            clone.style.backgroundColor = '#ffffff';
+            clone.style.backgroundColor = getComputedStyle(document.documentElement).getPropertyValue('--bg-surface').trim();
             clone.style.boxShadow = 'none';
             clone.style.borderRadius = '0px';
           }
@@ -211,38 +211,38 @@ export function Methodology() {
       <style>{`
         @media print {
           header, footer { display: none !important; }
-          body { background: #ffffff !important; }
+          body { background: var(--bg-surface) !important; }
           main { padding: 0 !important; max-width: none !important; }
           #academic-paper { box-shadow: none !important; border: none !important; border-radius: 0 !important; padding: 0 !important; }
           #academic-paper p, #academic-paper li { font-family: "Times New Roman", Times, serif; font-size: 11pt; line-height: 1.5; }
-          #academic-paper h1, #academic-paper h2, #academic-paper h3 { font-family: "Times New Roman", Times, serif; color: #000 !important; }
+          #academic-paper h1, #academic-paper h2, #academic-paper h3 { font-family: "Times New Roman", Times, serif; color: var(--text-primary) !important; }
         }
       `}</style>
 
       {/* Web-only heading / controls */}
-      <div className="flex flex-col gap-4 border-b border-slate-200 pb-6 print:hidden md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-col gap-4 border-b border-line pb-6 print:hidden md:flex-row md:items-center md:justify-between">
         <div>
-          <Link to="/help" className="mb-2 inline-flex items-center gap-1 text-sm font-semibold text-slate-500 hover:text-indigo-700">
+          <Link to="/help" className="mb-2 inline-flex items-center gap-1 text-sm font-semibold text-ink-secondary hover:text-brand-hover">
             <ArrowLeft className="h-4 w-4" /> Back to Help
           </Link>
-          <h1 className="flex items-center gap-2 text-3xl font-black tracking-tight text-slate-900">
-            <FileText className="h-8 w-8 text-indigo-600" /> Research Methodology
+          <h1 className="flex items-center gap-2 text-3xl font-black tracking-tight text-ink">
+            <FileText className="h-8 w-8 text-ink-secondary" /> Research Methodology
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-ink-secondary">
             Complete version 2 technical paper: how Attendix verifies who signed in, where, when — and how it analyses the record.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex rounded-2xl bg-slate-100 p-1" role="tablist" aria-label="Methodology view">
+          <div className="flex rounded-md bg-canvas p-1" role="tablist" aria-label="Methodology view">
             <button
               role="tab" aria-selected={tab === 'paper'} onClick={() => setTab('paper')}
-              className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${tab === 'paper' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-900'}`}
+              className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${tab === 'paper' ? 'bg-surface text-brand shadow-sm' : 'text-ink-secondary hover:text-ink'}`}
             >
               Academic Paper
             </button>
             <button
               role="tab" aria-selected={tab === 'summary'} onClick={() => setTab('summary')}
-              className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${tab === 'summary' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-900'}`}
+              className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${tab === 'summary' ? 'bg-surface text-brand shadow-sm' : 'text-ink-secondary hover:text-ink'}`}
             >
               Methodology Summary
             </button>
@@ -260,15 +260,15 @@ export function Methodology() {
       {tab === 'summary' && (
         <div className="grid gap-6 print:hidden md:grid-cols-2">
           {SUMMARY_CARDS.map((card) => (
-            <div key={card.title} className="rounded-3xl border border-white bg-white/90 p-6 shadow-xl shadow-slate-900/5 backdrop-blur">
-              <div className="mb-4 w-fit rounded-2xl bg-indigo-600/10 p-3 text-indigo-600">
+            <div key={card.title} className="rounded-lg border border-line bg-surface p-6 shadow-none">
+              <div className="mb-4 w-fit rounded-md bg-canvas p-3 text-ink-secondary">
                 <card.icon className="h-6 w-6" />
               </div>
-              <h3 className="text-xl font-bold text-slate-900">{card.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-slate-500">{card.text}</p>
-              <div className="mt-4 overflow-x-auto rounded-2xl border border-slate-100 bg-slate-50 p-4">
-                <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-400">{card.label}</span>
-                <span className="whitespace-nowrap font-mono text-xs font-semibold text-indigo-700">{card.formula}</span>
+              <h3 className="text-xl font-bold text-ink">{card.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-ink-secondary">{card.text}</p>
+              <div className="mt-4 overflow-x-auto rounded-md border border-line bg-canvas p-4">
+                <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-ink-secondary">{card.label}</span>
+                <span className="whitespace-nowrap font-mono text-xs font-semibold text-brand">{card.formula}</span>
               </div>
             </div>
           ))}
@@ -278,29 +278,29 @@ export function Methodology() {
       {/* Academic paper */}
       <article
         id="academic-paper"
-        className={`${tab === 'summary' ? 'hidden print:block' : 'block'} rounded-3xl border border-white bg-white/95 p-6 shadow-2xl shadow-slate-900/5 backdrop-blur sm:p-10 md:p-14 print:bg-white`}
+        className={`${tab === 'summary' ? 'hidden print:block' : 'block'} rounded-lg border border-line bg-surface p-6 shadow-none sm:p-10 md:p-14 print:bg-surface`}
       >
-        <div className="space-y-4 border-b border-slate-200 pb-10 text-center print:border-black">
-          <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-indigo-700 print:text-black">
+        <div className="space-y-4 border-b border-line pb-10 text-center print:border-black">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-ink-secondary print:text-black">
             Technical Report · Attendix Version 2 · Biometric Attendance &amp; Artificial Intelligence Analytics
           </p>
-          <h1 className="mx-auto max-w-4xl font-serif text-2xl font-bold leading-tight text-slate-900 print:text-black md:text-[34px]">
+          <h1 className="mx-auto max-w-4xl font-serif text-2xl font-bold leading-tight text-ink print:text-black md:text-[34px]">
             Attendix: Artificial Intelligence-Assisted Biometric Attendance System Using WebAuthn, Geofencing and Anomaly Detection
           </h1>
           <div className="space-y-1 pt-2">
-            <p className="font-serif text-base font-semibold text-slate-900 print:text-black">Fidelis Emmanuel Sibe</p>
-            <p className="font-serif text-sm italic text-slate-500 print:text-black">
+            <p className="font-serif text-base font-semibold text-ink print:text-black">Fidelis Emmanuel Sibe</p>
+            <p className="font-serif text-sm italic text-ink-secondary print:text-black">
               Web Developer / Digital Technologist · Case study: Federal Polytechnic, Ukana, Akwa Ibom State, Nigeria
             </p>
-            <p className="font-mono text-xs text-slate-500 print:text-black">
+            <p className="font-mono text-xs text-ink-secondary print:text-black">
               Live system: attendixv2.fidetv.online · NBTE profile code 100253
             </p>
           </div>
         </div>
 
-        <div className="border-b border-slate-100 py-8 print:border-black">
-          <div className="space-y-3 rounded-2xl border border-slate-100 bg-slate-50 px-5 py-6 print:border-none print:bg-white print:p-0 md:px-8">
-            <h2 className="text-center font-sans text-sm font-bold uppercase tracking-widest text-indigo-700 print:text-black">Abstract</h2>
+        <div className="border-b border-line py-8 print:border-black">
+          <div className="space-y-3 rounded-md border border-line bg-canvas px-5 py-6 print:border-none print:bg-surface print:p-0 md:px-8">
+            <h2 className="text-center font-sans text-sm font-bold uppercase tracking-widest text-ink-secondary print:text-black">Abstract</h2>
             <P>
               Attendance records in Nigerian tertiary institutions are still commonly taken on paper or by roll call.
               Such records are slow to compile, easy to lose or alter, and open to proxy sign-in, in which one student
@@ -321,15 +321,15 @@ export function Methodology() {
               and when — can be achieved with devices members already own, at little or no hardware cost, while
               keeping final judgement with the lecturer or manager.
             </P>
-            <p className="pt-1 font-serif text-[13px] italic text-slate-600 print:text-black">
-              <strong className="mr-1 font-sans text-xs font-bold not-italic text-indigo-700 print:text-black">Keywords—</strong>
+            <p className="pt-1 font-serif text-[13px] italic text-ink-secondary print:text-black">
+              <strong className="mr-1 font-sans text-xs font-bold not-italic text-ink print:text-black">Keywords—</strong>
               Biometric Attendance; WebAuthn; Passkeys; Geofencing; Haversine Formula; QR Codes; Anomaly Detection;
               Artificial Intelligence Analytics; NBTE; NUC; Cloudflare.
             </p>
           </div>
         </div>
 
-        <div className="space-y-12 pt-10 font-serif text-slate-800 print:text-black">
+        <div className="space-y-12 pt-10 font-serif text-ink print:text-black">
           <Section title="I. Introduction and Problem Formulation">
             <P>
               Attendance is not a clerical detail. In tertiary institutions it feeds examination eligibility,
@@ -375,7 +375,7 @@ export function Methodology() {
               <FlowBox title="Workers API — server-side rule engine" detail="WebAuthn verification · Haversine geofence · rotating-code check · risk scoring · role authorisation · audit log" />
               <Arrow />
               <FlowBox title="Cloudflare D1 Database" detail="Organisations · members · courses/enrollments · sessions · attendance · credentials · insights · audit log" />
-              <figcaption className="mt-2 max-w-xl text-center font-sans text-xs italic text-slate-500 print:text-black">
+              <figcaption className="mt-2 max-w-xl text-center font-sans text-xs italic text-ink-secondary print:text-black">
                 <strong>Fig. 1.</strong> Attendix version 2 architecture. The browser collects signals; the Workers API
                 verifies every signal and writes the decision, with reasons, to D1.
               </figcaption>
@@ -701,7 +701,7 @@ export function Methodology() {
           </Section>
 
           <Section title="References">
-            <ol className="list-decimal space-y-2.5 pl-6 font-sans text-[13px] leading-relaxed text-slate-600 print:text-black">
+            <ol className="list-decimal space-y-2.5 pl-6 font-sans text-[13px] leading-relaxed text-ink-secondary print:text-black">
               <li>World Wide Web Consortium (W3C), “Web Authentication: An API for accessing Public Key Credentials — Level 3,” W3C Recommendation. https://www.w3.org/TR/webauthn-3/</li>
               <li>FIDO Alliance, “Passkeys” — FIDO2/WebAuthn passwordless authentication overview. https://fidoalliance.org/passkeys/</li>
               <li>R. W. Sinnott, “Virtues of the Haversine,” <em>Sky and Telescope</em>, vol. 68, no. 2, p. 159, 1984.</li>
@@ -717,24 +717,24 @@ export function Methodology() {
         </div>
 
         {/* Citation block (web only) */}
-        <div className="mt-12 space-y-4 rounded-2xl border border-slate-200 bg-slate-50 p-6 print:hidden">
-          <div className="text-sm font-bold text-indigo-700">Cite this report</div>
-          <div className="relative rounded-xl border border-slate-100 bg-white p-4 pr-12 font-serif text-[13px] leading-relaxed text-slate-600">
+        <div className="mt-12 space-y-4 rounded-md border border-line bg-canvas p-6 print:hidden">
+          <div className="text-sm font-bold text-brand">Cite this report</div>
+          <div className="relative rounded-xl border border-line bg-surface p-4 pr-12 font-serif text-[13px] leading-relaxed text-ink-secondary">
             {CITATION}
             <button
               onClick={() => copy(CITATION, 'citation')} aria-label="Copy citation"
-              className="absolute right-2 top-2 rounded-lg p-1.5 text-slate-400 hover:text-indigo-700"
+              className="absolute right-2 top-2 rounded-lg p-1.5 text-ink-secondary hover:text-brand-hover"
             >
-              {copied === 'citation' ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+              {copied === 'citation' ? <Check className="h-4 w-4 text-present-text" /> : <Copy className="h-4 w-4" />}
             </button>
           </div>
-          <div className="relative overflow-x-auto rounded-xl border border-slate-100 bg-white p-4 pr-12">
-            <pre className="whitespace-pre font-mono text-[11px] leading-normal text-slate-500">{BIBTEX}</pre>
+          <div className="relative overflow-x-auto rounded-xl border border-line bg-surface p-4 pr-12">
+            <pre className="whitespace-pre font-mono text-[11px] leading-normal text-ink-secondary">{BIBTEX}</pre>
             <button
               onClick={() => copy(BIBTEX, 'bibtex')} aria-label="Copy BibTeX"
-              className="absolute right-2 top-2 rounded-lg p-1.5 text-slate-400 hover:text-indigo-700"
+              className="absolute right-2 top-2 rounded-lg p-1.5 text-ink-secondary hover:text-brand-hover"
             >
-              {copied === 'bibtex' ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+              {copied === 'bibtex' ? <Check className="h-4 w-4 text-present-text" /> : <Copy className="h-4 w-4" />}
             </button>
           </div>
         </div>

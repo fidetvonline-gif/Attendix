@@ -4,8 +4,8 @@
   "description": "Secure biometric attendance management system for modern institutions.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#3b82f6",
+  "background_color": "#F3F4F6",
+  "theme_color": "#1D4ED8",
   "icons": [
     {
       "src": "https://cdn-icons-png.flaticon.com/512/2618/2618245.png",

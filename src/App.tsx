@@ -16,10 +16,10 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <div className="mx-auto max-w-xl rounded-3xl border border-slate-200 bg-white/90 p-8 text-center shadow-sm">
+      <div className="mx-auto max-w-xl rounded-lg border border-line bg-surface p-8 text-center shadow-sm">
         <h1 className="text-2xl font-black">Something did not load</h1>
-        <p className="mt-2 text-slate-600">A fresh copy of Attendix may fix it. Your data is safe.</p>
-        <button className="mt-5 rounded-2xl bg-indigo-600 px-5 py-2.5 font-bold text-white"
+        <p className="mt-2 text-ink-secondary">A fresh copy of Attendix may fix it. Your data is safe.</p>
+        <button className="mt-5 rounded-md bg-brand px-5 py-2.5 font-bold text-brand-text"
           onClick={() => { sessionStorage.removeItem('attendix-boot-retry'); location.reload(); }}>
           Reload Attendix
         </button>
@@ -33,44 +33,44 @@ function Header() {
   const navigate = useNavigate(); const location = useLocation();
   const institution = organisation?.type === 'institution';
   return (
-    <header className="sticky top-0 z-50 border-b border-white/40 bg-white/70 shadow-sm backdrop-blur-md">
+    <header className="sticky top-0 z-50 border-b border-line bg-surface shadow-sm">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4">
         <Link to="/" className="flex items-center gap-2">
-          <span className="rounded-2xl bg-indigo-600 p-2 text-white shadow-lg shadow-indigo-600/30"><Fingerprint className="h-6 w-6" /></span>
+          <span className="rounded-md bg-brand p-2 text-brand-text"><Fingerprint className="h-6 w-6" /></span>
           <span className="leading-none"><span className="block text-xl font-black italic tracking-tight">ATTENDIX</span>
-          <span className="text-[9px] font-black uppercase tracking-[0.2em] text-indigo-600">Biometric attendance</span></span>
+          <span className="text-[9px] font-black uppercase tracking-[0.2em] text-ink-secondary">Biometric attendance</span></span>
         </Link>
-        <nav className="hidden items-center gap-5 text-sm font-semibold text-slate-600 md:flex">
-          <Link className="hover:text-indigo-800" to="/register">Register</Link>
-          <Link className="hover:text-indigo-800" to="/check-in">Check-in</Link>
-          <Link className="hover:text-indigo-800" to="/clock-in">Clock-in</Link>
-          <Link className="hover:text-indigo-800" to="/member/id">Digital ID</Link>
-          <Link className="hover:text-indigo-800" to="/help">Help</Link>
-          <Link className="hover:text-indigo-800" to="/methodology">Methodology</Link>
+        <nav className="hidden items-center gap-5 text-sm font-semibold text-ink-secondary md:flex">
+          <Link className="hover:text-brand-hover" to="/register">Register</Link>
+          <Link className="hover:text-brand-hover" to="/check-in">Check-in</Link>
+          <Link className="hover:text-brand-hover" to="/clock-in">Clock-in</Link>
+          <Link className="hover:text-brand-hover" to="/member/id">Digital ID</Link>
+          <Link className="hover:text-brand-hover" to="/help">Help</Link>
+          <Link className="hover:text-brand-hover" to="/methodology">Methodology</Link>
         </nav>
         {user ? (
           <div className="flex items-center gap-2">
-            <Link to="/app" className="hidden rounded-xl bg-indigo-600/10 px-3 py-2 text-sm font-black text-indigo-700 sm:block">
+            <Link to="/app" className="hidden rounded-md bg-brand-soft px-3 py-2 text-sm font-bold text-brand sm:block">
               {organisation?.name} · {institution ? 'Institution' : 'Company'}
             </Link>
-            <button className="inline-flex items-center gap-1 rounded-2xl border-2 border-slate-200 bg-white px-4 py-2 text-sm font-bold shadow-sm"
+            <button className="inline-flex items-center gap-1 rounded-md border border-line bg-surface px-4 py-2 text-sm font-bold shadow-sm"
               onClick={async () => { await logout(); navigate('/'); }}>
               <LogOut className="h-4 w-4" /> Logout
             </button>
           </div>
         ) : (
           <div className="flex gap-2">
-            <Link to="/login" className="rounded-2xl border-2 border-slate-200 bg-white px-4 py-2 text-sm font-bold shadow-sm">Staff sign in</Link>
-            <Link to="/setup" className="hidden rounded-2xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white shadow-lg shadow-indigo-600/20 sm:block">Set up</Link>
+            <Link to="/login" className="rounded-md border border-line bg-surface px-4 py-2 text-sm font-bold shadow-sm">Staff sign in</Link>
+            <Link to="/setup" className="hidden rounded-md bg-brand px-4 py-2 text-sm font-bold text-brand-text sm:block">Set up</Link>
           </div>
         )}
       </div>
       {user && location.pathname.startsWith('/app') && (
-        <nav className="border-t border-slate-100">
+        <nav className="border-t border-line">
           <div className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 py-2">
             {staffNav(institution).map((item) => (
               <NavLink key={item.to} to={item.to} end={item.end}
-                className={({ isActive }) => `inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold ${isActive ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/25' : 'text-slate-600 hover:bg-indigo-600/10 hover:text-indigo-700'}`}>
+                className={({ isActive }) => `inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-bold ${isActive ? 'bg-brand text-brand-text' : 'text-ink-secondary hover:bg-brand-soft hover:text-brand-hover'}`}>
                 <item.icon className="h-4 w-4" />{item.label}
               </NavLink>
             ))}
@@ -96,9 +96,9 @@ function LegacySession() {
 
 function AppContent() {
   return (
-    <div className="relative flex min-h-screen flex-col overflow-x-hidden bg-[oklch(0.99_0.005_240)] font-sans text-slate-900"><div aria-hidden className="pointer-events-none absolute -top-40 left-1/2 h-[560px] w-[820px] max-w-[110vw] -translate-x-1/2 rounded-full bg-indigo-600/10 blur-[120px]" />
+    <div className="flex min-h-screen flex-col overflow-x-hidden bg-canvas font-sans text-ink">
       <Header />
-      <main className="relative mx-auto w-full max-w-7xl flex-1 px-4 py-8 pb-16">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 pb-16">
         <ErrorBoundary><Routes>
           <Route path="/" element={<Home />} />
           <Route path="/setup" element={<Setup />} />
@@ -138,9 +138,9 @@ function AppContent() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes></ErrorBoundary>
       </main>
-      <footer className="relative border-t border-white/40 bg-white/70 py-8 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 text-sm text-slate-500">
-          <p><strong className="text-slate-900">Attendix</strong> · Passkey + 300-metre geofence + rotating codes + Artificial Intelligence insights</p>
+      <footer className="relative border-t border-line bg-surface py-8">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 text-sm text-ink-secondary">
+          <p><strong className="text-ink">Attendix</strong> · Passkey + 300-metre geofence + rotating codes + Artificial Intelligence insights</p>
           <p>© {new Date().getFullYear()} FideTV Media Studio · Engineered in Nigeria</p>
         </div>
       </footer>
