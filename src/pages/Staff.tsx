@@ -5,7 +5,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
 import {
   BookOpen, Building2, CalendarClock, ClipboardList, Download, FileSpreadsheet, Flag, GraduationCap, IdCard, LayoutDashboard,
-  MapPin, Pencil, Play, Plus, Printer, ScanLine, Sparkles, Square, Trash2, Upload, Users, X,
+  MapPin, Pencil, Play, Plus, Printer, ScanLine, Settings as SettingsIcon, ShieldCheck, Sparkles, Square, Trash2, Upload, Users, X,
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { loadInstitutionIndex, loadCurriculum, curriculumCourses, levelsForProgramme, findInstitutionByProfileCode, profileCodeOf, searchInstitutions } from '@/lib/institutions';
@@ -38,9 +38,10 @@ export function Dashboard() {
       <p className="text-ink-secondary">Welcome, {user?.name} ({user?.role}). Invite code: <strong className="font-mono text-ink">{organisation?.invite_code ?? '—'}</strong>
       {institution && organisation?.profile_code && <> · {organisation.profile_regulator} profile code: <strong className="font-mono text-ink">{organisation.profile_code}</strong></>}</p></div>
       <div className="flex gap-2">
-        {institution && <Link className={btnPrimary} to="/app/members"><Users className="h-4 w-4" /> Manage Students</Link>}
+        <Link className={btnPrimary} to="/app/members"><Users className="h-4 w-4" /> {institution ? 'Manage Students' : 'Manage Employees'}</Link>
         {institution ? <Link className={btnSecondary} to="/app/sessions"><Play className="h-4 w-4" /> Start session</Link>
-          : <Link className={btnPrimary} to="/app/board"><ClipboardList className="h-4 w-4" /> Live board</Link>}
+          : <><Link className={btnSecondary} to="/app/board"><ClipboardList className="h-4 w-4" /> Live board</Link>
+            <Link className={btnSecondary} to="/app/teams"><CalendarClock className="h-4 w-4" /> Teams & shifts</Link></>}
         <Link className={btnSecondary} to="/app/insights"><Sparkles className="h-4 w-4" /> Insights</Link>
       </div>
     </div>
@@ -55,11 +56,11 @@ export function Dashboard() {
     </div>}
     <div className="grid gap-5 lg:grid-cols-2">
       <Card title="Recent attendance" action={<Link className="text-sm font-bold text-brand-hover" to="/app/history">View history</Link>}>
-        {data?.recent.length ? <div className="space-y-2">{data.recent.map((a) => (
+        {data?.recent?.length ? <div className="space-y-2">{data.recent.map((a) => (
           <div key={a.id} className="flex items-center justify-between gap-2 rounded-xl border border-line px-3 py-2">
             <span className="text-sm"><strong>{a.member_name}</strong> <span className="text-ink-secondary">{a.external_id}</span><br /><span className="text-xs text-ink-secondary capitalize">{a.kind.replace('_', ' ')} · {fmtDateTime(a.timestamp)}</span></span>
             <StatusBadge status={a.status} />
-          </div>))}</div> : <Empty text="No attendance yet. Start a session or ask staff to clock in." />}
+          </div>))}</div> : <Empty text={institution ? 'No attendance yet. Start a session to begin.' : 'No attendance yet. Employees clock in from the Clock-in page.'} />}
       </Card>
       <InsightsPanel compact initial={insights} />
     </div>
@@ -198,6 +199,7 @@ export function Structure() {
   const [departments, setDepartments] = useState<any[]>([]); const [users, setUsers] = useState<any[]>([]);
   const [error, setError] = useState<unknown>(null);
   const [dept, setDept] = useState({ name: '', kind: institution ? 'department' : 'unit' });
+  const [editingDept, setEditingDept] = useState<any>(null);
   const [staff, setStaff] = useState({ name: '', email: '', password: '', role: institution ? 'lecturer' : 'manager' });
   const load = useCallback(async () => {
     try {
@@ -212,17 +214,25 @@ export function Structure() {
     <ErrorBox error={error} />
     <div className="grid gap-5 lg:grid-cols-2">
       <Card title={institution ? 'Departments' : 'Departments / units'}>
-        <form className="mb-4 flex gap-2" onSubmit={async (e) => { e.preventDefault(); try { await api.createDepartment(dept); setDept({ ...dept, name: '' }); await load(); toast.success('Added'); } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed'); } }}>
+        <form className="mb-4 flex gap-2" onSubmit={async (e) => { e.preventDefault(); try {
+          if (editingDept) { await api.updateDepartment(editingDept.id, dept); setEditingDept(null); toast.success('Updated'); }
+          else { await api.createDepartment(dept); toast.success('Added'); }
+          setDept({ ...dept, name: '' }); await load();
+        } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed'); } }}>
           <input required className={inputCls} value={dept.name} onChange={(e) => setDept({ ...dept, name: e.target.value })} placeholder={institution ? 'Computer Science' : 'Registry Unit'} />
           <select className="rounded-xl border border-line px-2 text-sm" value={dept.kind} onChange={(e) => setDept({ ...dept, kind: e.target.value })}>
             <option value="department">Department</option><option value="unit">Unit</option><option value="branch">Branch</option><option value="faculty">Faculty</option>
           </select>
-          <button className={btnPrimary}><Plus className="h-4 w-4" /></button>
+          <button className={btnPrimary}>{editingDept ? 'Save' : <Plus className="h-4 w-4" />}</button>
+          {editingDept && <button type="button" className={btnSecondary} onClick={() => { setEditingDept(null); setDept({ ...dept, name: '' }); }}>Cancel</button>}
         </form>
         {departments.length ? <div className="space-y-2">{departments.map((d) => (
           <div key={d.id} className="flex items-center justify-between rounded-xl border border-line px-3 py-2">
             <span className="text-sm"><strong>{d.name}</strong> <span className="capitalize text-ink-secondary">· {d.kind}</span></span>
-            {user?.role === 'admin' && <button className={btnDanger} onClick={async () => { if (confirm(`Delete ${d.name}?`)) { await api.deleteDepartment(d.id); await load(); } }}><Trash2 className="h-4 w-4" /></button>}
+            {user?.role === 'admin' && <span className="flex gap-1.5">
+              <button className={btnSecondary} onClick={() => { setEditingDept(d); setDept({ name: d.name, kind: d.kind }); }}><Pencil className="h-4 w-4" /> Edit</button>
+              <button className={btnDanger} onClick={async () => { if (confirm(`Delete ${d.name}?`)) { await api.deleteDepartment(d.id); await load(); } }}><Trash2 className="h-4 w-4" /></button>
+            </span>}
           </div>))}</div> : <Empty text="No departments/units yet." />}
       </Card>
       <Card title="Staff accounts" subtitle="Admin, lecturers and managers sign in with email + password">
@@ -449,10 +459,10 @@ export function Courses() {
 
 export function Teams() {
   const { data, error, loading, reload } = useAsync(async () => {
-    const [teams, departments, users] = await Promise.all([api.teams(), api.departments(), api.users().catch(() => ({ users: [] }))]);
-    return { teams: teams.teams, departments: departments.departments, users: users.users };
+    const [teams, departments, users, teamMembers] = await Promise.all([api.teams(), api.departments(), api.users().catch(() => ({ users: [] })), api.teamMembers().catch(() => ({ teamMembers: [] }))]);
+    return { teams: teams.teams, departments: departments.departments, users: users.users, teamMembers: teamMembers.teamMembers };
   }, []);
-  const [form, setForm] = useState({ name: '', shiftStart: '08:00', shiftEnd: '16:00', graceMinutes: '10', managerId: '', latitude: '', longitude: '' });
+  const [form, setForm] = useState({ name: '', shiftStart: '08:00', shiftEnd: '16:00', graceMinutes: '10', managerId: '', departmentId: '', latitude: '', longitude: '' });
   const [editing, setEditing] = useState<Team | null>(null);
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
   const submit = async (e: FormEvent) => {
@@ -472,18 +482,20 @@ export function Teams() {
         <Field label="Shift end"><input type="time" className={inputCls} value={form.shiftEnd} onChange={(e) => set('shiftEnd', e.target.value)} /></Field>
         <Field label="Grace minutes"><input type="number" min="0" className={inputCls} value={form.graceMinutes} onChange={(e) => set('graceMinutes', e.target.value)} /></Field>
         <Field label="Manager"><select className={inputCls} value={form.managerId} onChange={(e) => set('managerId', e.target.value)}><option value="">Assign later / me</option>{data?.users.filter((u) => ['manager', 'admin'].includes(u.role)).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></Field>
+        <Field label="Department / unit"><select className={inputCls} value={form.departmentId} onChange={(e) => set('departmentId', e.target.value)}><option value="">No unit</option>{data?.departments.map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></Field>
         <div className="flex items-end"><button type="button" className={btnSecondary} onClick={async () => { try { const f = await getLocation(); setForm((x) => ({ ...x, latitude: String(f.latitude), longitude: String(f.longitude) })); toast.success('Workplace location captured'); } catch (err) { toast.error(err instanceof Error ? err.message : 'Location failed'); } }}><MapPin className="h-4 w-4" /> Use workplace location</button></div>
         <div className="flex items-end gap-2"><button className={btnPrimary}>{editing ? 'Save team' : 'Add team'}</button>{editing && <button type="button" className={btnSecondary} onClick={() => setEditing(null)}>Cancel</button>}</div>
       </form>
     </Card>
     <Card title="All teams">
       {data?.teams.length ? <div className="grid gap-3 md:grid-cols-2">{data.teams.map((t) => (
+
         <article key={t.id} className="rounded-xl border border-line p-4">
           <h3 className="font-black">{t.name}</h3>
-          <p className="text-sm text-ink-secondary">Shift {t.shift_start ?? '—'}–{t.shift_end ?? '—'} · grace {t.grace_minutes ?? 10} min · radius {t.radius_m ?? 300} m{t.latitude == null ? ' · location not set' : ''}</p>
+          <p className="text-sm text-ink-secondary">Shift {t.shift_start ?? '—'}–{t.shift_end ?? '—'} · grace {t.grace_minutes ?? 10} min · radius {t.radius_m ?? 300} m{t.latitude == null ? ' · location not set' : ''} · {(data?.teamMembers ?? []).filter((m: any) => m.team_id === t.id).length} employees</p>
           <div className="mt-3 flex gap-2">
             <Link className={btnPrimary} to="/app/board">Live board</Link>
-            <button className={btnSecondary} onClick={() => { setEditing(t); setForm({ name: t.name, shiftStart: t.shift_start ?? '08:00', shiftEnd: t.shift_end ?? '16:00', graceMinutes: String(t.grace_minutes ?? 10), managerId: t.manager_id ?? '', latitude: t.latitude == null ? '' : String(t.latitude), longitude: t.longitude == null ? '' : String(t.longitude) }); }}>Edit</button>
+            <button className={btnSecondary} onClick={() => { setEditing(t); setForm({ name: t.name, shiftStart: t.shift_start ?? '08:00', shiftEnd: t.shift_end ?? '16:00', graceMinutes: String(t.grace_minutes ?? 10), managerId: t.manager_id ?? '', departmentId: (t as any).department_id ?? '', latitude: t.latitude == null ? '' : String(t.latitude), longitude: t.longitude == null ? '' : String(t.longitude) }); }}>Edit</button>
             <button className={btnDanger} onClick={async () => { if (confirm(`Delete ${t.name}?`)) { await api.deleteTeam(t.id); await reload(); } }}><Trash2 className="h-4 w-4" /></button>
           </div>
         </article>))}</div> : <Empty text="No teams yet. Add the first team/shift above." />}
@@ -491,7 +503,8 @@ export function Teams() {
   </div>;
 }
 
-function StudentIdModal({ member, organisation, enrollments, onClose }: { member: Member; organisation: any; enrollments: any[]; onClose: () => void }) {
+function StudentIdModal({ member, organisation, enrollments, teams = [], onClose }: { member: Member; organisation: any; enrollments: any[]; teams?: string[]; onClose: () => void }) {
+  const institution = organisation?.type === 'institution';
   const qrValue = JSON.stringify({ attendix: 'member', organisationId: organisation?.id, inviteCode: organisation?.invite_code, memberId: member.id, externalId: member.external_id });
   const units = enrollments.reduce((n, e) => n + (Number(e.credit_units) || 0), 0);
   return (
@@ -505,11 +518,11 @@ function StudentIdModal({ member, organisation, enrollments, onClose }: { member
               <p className="mt-1 font-mono text-brand-text">{member.external_id}</p>
               <p className="mt-2 text-sm text-brand-text/80">{[member.department_name, member.programme, member.year_of_study, member.session_year, member.semester ? `${member.semester} semester` : ''].filter(Boolean).join(' · ')}</p>
               {member.institution_name && <p className="mt-1 text-sm text-brand-text/80">{member.institution_name}</p>}
-              <p className="mt-3 inline-flex rounded-full bg-surface/10 px-3 py-1 text-xs font-bold">{member.passkey_enrolled ? 'Passkey enrolled' : 'Passkey not enrolled yet'} · {enrollments.length} courses · {units} credit units</p>
+              <p className="mt-3 inline-flex rounded-full bg-surface/10 px-3 py-1 text-xs font-bold">{member.passkey_enrolled ? 'Passkey enrolled' : 'Passkey not enrolled yet'}{institution ? ` · ${enrollments.length} courses · ${units} credit units` : teams.length ? ` · ${teams.join(', ')}` : ' · No team/shift assigned'}</p>
             </div>
             <div className="rounded-md bg-surface p-3"><QRCodeSVG value={qrValue} size={170} /></div>
           </div>
-          <p className="mt-4 text-xs text-brand-text/80">Personal QR for lecturer-confirmed sign-in when the student has no device. That path is recorded manual/flagged with a reason.</p>
+          <p className="mt-4 text-xs text-brand-text/80">Personal QR for {institution ? 'lecturer' : 'manager'}-confirmed sign-in when the {institution ? 'student' : 'employee'} has no device. That path is recorded manual with a reason.</p>
         </section>
         <div className="flex justify-end gap-2">
           <button className={btnSecondary} onClick={() => window.print()}><Printer className="h-4 w-4" /> Print ID</button>
@@ -618,6 +631,126 @@ function ManageStudentCourses({ member, courses, enrollments, reload, onClose }:
   );
 }
 
+
+function ManageTeams({ member, teams, assigned, reload, onClose }: {
+  member: Member; teams: Team[]; assigned: string[]; reload: () => Promise<void>; onClose: () => void;
+}) {
+  const [selected, setSelected] = useState<string[]>(assigned);
+  const [busy, setBusy] = useState(false);
+  const save = async (ids: string[], message: string) => {
+    setBusy(true);
+    try { await api.setMemberTeams(member.id, ids); setSelected(ids); toast.success(message); await reload(); }
+    catch (err) { toast.error(err instanceof Error ? err.message : 'Failed'); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className="fixed inset-0 z-[70] overflow-y-auto bg-ink/60 p-4" role="dialog" aria-modal="true">
+      <div className="mx-auto my-6 w-full max-w-2xl">
+        <Card title={`Manage teams — ${member.name}`}
+          subtitle={`${member.external_id} · ${selected.length} team/shift assignment${selected.length === 1 ? '' : 's'}`}
+          action={<button className={btnSecondary} onClick={onClose}><X className="h-4 w-4" /> Close</button>}>
+          <div className="space-y-4">
+            {teams.length ? <div className="grid gap-2 sm:grid-cols-2">{teams.map((t) => (
+              <label key={t.id} className={`flex cursor-pointer gap-2 rounded-md border p-3 text-sm ${selected.includes(t.id) ? 'border-brand bg-brand-soft' : 'border-line'}`}>
+                <input type="checkbox" checked={selected.includes(t.id)}
+                  onChange={(ev) => setSelected((ids) => ev.target.checked ? [...ids, t.id] : ids.filter((id) => id !== t.id))} />
+                <span><strong>{t.name}</strong><span className="block text-xs text-ink-secondary">Shift {t.shift_start ?? '—'}–{t.shift_end ?? '—'} · grace {t.grace_minutes ?? 10} min</span></span>
+              </label>))}</div>
+              : <Empty text="No teams/shifts yet. Create them on the Teams & shifts page first." />}
+            <div className="flex flex-wrap gap-2">
+              <button className={btnPrimary} disabled={busy} onClick={() => void save(selected, 'Team assignment saved')}>Save assignment ({selected.length})</button>
+              {selected.length > 0 && <button className={btnDanger} disabled={busy}
+                onClick={() => { if (confirm(`Remove ${member.name} from all teams/shifts? You can assign another set after.`)) void save([], 'Removed from all teams — assign another set above'); }}>
+                <Trash2 className="h-4 w-4" /> Remove from all teams</button>}
+            </div>
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function BulkMemberUpload({ institution, teams, reload }: { institution: boolean; teams: Team[]; reload: () => Promise<void> }) {
+  const [fileName, setFileName] = useState('');
+  const [rows, setRows] = useState<any[]>([]);
+  const [parseError, setParseError] = useState('');
+  const [importing, setImporting] = useState(false);
+  const [report, setReport] = useState<any>(null);
+  const word = institution ? 'students' : 'employees';
+  const downloadTemplate = () => {
+    const header = institution ? 'name,matric,department,programme,level' : 'name,staff_id,unit,team';
+    const example = institution
+      ? 'Adaeze Okafor,HND/CS/010,Computer Science,HND Computer Science,HND1\nIbrahim Musa,ND/CS/021,Computer Science,ND Computer Science,ND1'
+      : `Adaeze Okafor,STF001,Registry,${teams[0]?.name ?? 'Registry Unit'}\nIbrahim Musa,STF002,Accounts,${teams[0]?.name ?? 'Registry Unit'}`;
+    const blob = new Blob([`${header}\n${example}\n`], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `attendix-${word}-template.csv`; a.click();
+    URL.revokeObjectURL(url);
+  };
+  const readFile = async (file: File | undefined) => {
+    if (!file) return;
+    setReport(null); setFileName(file.name);
+    const text = (await file.text()).replace(/^\uFEFF/, '');
+    const lines = text.split(/\r?\n/).filter((l) => l.trim());
+    if (lines.length < 2) { setParseError('CSV needs a header row and at least one data row.'); setRows([]); return; }
+    const split = (line: string) => line.split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
+    const headers = split(lines[0]).map((h) => h.toLowerCase().replace(/\s+/g, '_'));
+    const parsed = lines.slice(1, 501).map((line) => {
+      const cells = split(line);
+      return Object.fromEntries(headers.map((h, i) => [h, cells[i] ?? '']));
+    });
+    setParseError(lines.length > 501 ? 'Only the first 500 rows will be imported. Split the file for the rest.' : '');
+    setRows(parsed);
+  };
+  const importRows = async () => {
+    setImporting(true);
+    try {
+      const r = await api.bulkImportMembers({ rows });
+      setReport(r);
+      toast.success(`Imported ${r.created} ${word} (${r.skipped} skipped, ${r.failed} failed)`);
+      setRows([]); setFileName('');
+      await reload();
+    } catch (err) { toast.error(err instanceof Error ? err.message : 'Import failed'); }
+    finally { setImporting(false); }
+  };
+  return <Card title={`Bulk upload ${word} (CSV)`}>
+    <div className="space-y-4">
+      <p className="text-sm text-ink-secondary">Download the template, fill it in Excel or Google Sheets, then upload it back. Existing {institution ? 'matric numbers' : 'staff IDs'} are skipped, never overwritten.{!institution && ' Team names must match Teams & shifts exactly to auto-assign.'}</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={btnSecondary} onClick={downloadTemplate}><Download className="h-4 w-4" /> Download CSV template</button>
+        <label className={`${btnSecondary} cursor-pointer`}><Upload className="h-4 w-4" /> Choose filled CSV
+          <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => void readFile(e.target.files?.[0])} /></label>
+      </div>
+      {fileName && <p className="text-sm font-semibold">{fileName} — {rows.length} row{rows.length === 1 ? '' : 's'} ready to preview</p>}
+      {parseError && <p className="text-sm font-semibold text-late-text">{parseError}</p>}
+      {!!rows.length && <>
+        <div className="max-h-64 overflow-auto rounded-md border border-line">
+          <table className="w-full min-w-[560px] text-left text-sm">
+            <thead><tr className="border-b bg-canvas text-xs uppercase text-ink-secondary"><th className="px-3 py-2">Row</th><th>Name</th><th>{institution ? 'Matric' : 'Staff ID'}</th><th>{institution ? 'Department' : 'Unit'}</th><th>{institution ? 'Programme / level' : 'Team'}</th></tr></thead>
+            <tbody>{rows.slice(0, 50).map((r, i) => <tr key={i} className="border-b border-line">
+              <td className="px-3 py-2">{i + 2}</td><td className="font-bold">{r.name || '—'}</td>
+              <td className="font-mono">{r.matric || r.staff_id || r.external_id || '—'}</td>
+              <td>{r.department || r.unit || '—'}</td>
+              <td>{institution ? [r.programme, r.level].filter(Boolean).join(' · ') || '—' : r.team || '—'}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+        {rows.length > 50 && <p className="text-xs text-ink-secondary">Preview shows first 50 of {rows.length} rows.</p>}
+        <button type="button" className={btnPrimary} disabled={importing} onClick={importRows}>
+          <Upload className="h-4 w-4" /> {importing ? 'Importing…' : `Import ${rows.length} ${word}`}
+        </button>
+      </>}
+      {report && <div className="rounded-md border border-line bg-brand-soft p-3 text-sm">
+        <p className="font-black">Import finished: {report.created} created · {report.skipped} skipped · {report.failed} failed (of {report.total})</p>
+        {!!report.results.filter((r: any) => r.status !== 'created' || r.reason).length &&
+          <ul className="mt-1 list-disc pl-5">{report.results.filter((r: any) => r.status !== 'created' || r.reason).map((r: any) =>
+            <li key={r.row}>Row {r.row} ({r.externalId ?? 'no ID'}): {r.status}{r.reason ? ` — ${r.reason}` : ''}</li>)}</ul>}
+      </div>}
+    </div>
+  </Card>;
+}
+
 export function Members() {
   const institution = isInstitution(); const { user, organisation } = useAuth();
   const [search, setSearch] = useState('');
@@ -625,6 +758,8 @@ export function Members() {
   const [fLevel, setFLevel] = useState(''); const [fSession, setFSession] = useState('');
   const [viewId, setViewId] = useState<Member | null>(null);
   const [manageCourses, setManageCourses] = useState<Member | null>(null);
+  const [manageTeams, setManageTeams] = useState<Member | null>(null);
+  const [fTeam, setFTeam] = useState('');
   const { data, error, loading, reload } = useAsync(async () => {
     const [members, courses, teams, enrollments, teamMembers] = await Promise.all([
       api.members(), api.courses(), api.teams(), api.enrollments(), api.teamMembers(),
@@ -649,7 +784,7 @@ export function Members() {
     try {
       if (editing) await api.updateMember(editing.id, { ...form, teamIds });
       else await api.createMember({ ...form, courseIds, teamId: teamIds[0] });
-      toast.success(editing ? 'Student details updated' : 'Member added');
+      toast.success(editing ? `${memberSingular(institution)} details updated` : `${memberSingular(institution)} added`);
       setEditing(null); setCourseIds([]); setTeamIds([]); setForm(emptyForm);
       await reload();
     } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed'); }
@@ -658,7 +793,8 @@ export function Members() {
   const filtered = (data?.members ?? []).filter((m) =>
     `${m.name} ${m.external_id} ${m.department_name ?? ''} ${m.programme ?? ''}`.toLowerCase().includes(search.toLowerCase())
     && (!fDept || m.department_name === fDept) && (!fProgramme || m.programme === fProgramme)
-    && (!fLevel || m.year_of_study === fLevel) && (!fSession || m.session_year === fSession));
+    && (!fLevel || m.year_of_study === fLevel) && (!fSession || m.session_year === fSession)
+    && (!fTeam || (data?.teamMembers ?? []).some((t: any) => t.member_id === m.id && t.team_id === fTeam)));
   if (loading) return <Loading />;
   return <div className="space-y-5">
     <div className="flex flex-wrap items-end justify-between gap-3">
@@ -667,7 +803,7 @@ export function Members() {
         <h1 className="text-4xl font-black tracking-tight">{institution ? 'Manage Students' : 'Manage Employees'}</h1>
         <p className="text-ink-secondary">{institution
           ? 'View student ID & QR, edit details, manage registered courses (drop, drop all, assign another), or delete a student.'
-          : 'Employees and their team/shift assignment.'}</p>
+          : 'View employee ID & QR, edit details, manage teams/shifts (assign, remove, reassign), bulk upload, or delete an employee.'}</p>
       </div>
       <span className="rounded-full bg-brand/10 px-4 py-2 text-sm font-black text-brand">{filtered.length} shown</span>
     </div>
@@ -685,24 +821,29 @@ export function Members() {
             <option value="">Select semester</option><option>First</option><option>Second</option></select></Field>
           <Field label="Institution"><input className={inputCls} value={form.institutionName} onChange={(e) => set('institutionName', e.target.value)} /></Field></>}
         </div>
-        {!editing && (institution ? <div><p className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-secondary">Registered courses</p>
+        {institution ? (!editing && <div><p className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-secondary">Registered courses</p>
           <div className="flex flex-wrap gap-2">{data?.courses.map((c) => (
             <label key={c.id} className={`cursor-pointer rounded-full border px-3 py-1.5 text-sm font-semibold ${courseIds.includes(c.id) ? 'border-brand bg-brand-soft' : 'border-line'}`}>
               <input className="mr-1" type="checkbox" checked={courseIds.includes(c.id)} onChange={(e) => setCourseIds((ids) => e.target.checked ? [...ids, c.id] : ids.filter((id) => id !== c.id))} />{c.course_name}
-            </label>))}</div></div>
+            </label>))}</div></div>)
         : <div><p className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-secondary">Teams / shifts</p>
           <div className="flex flex-wrap gap-2">{data?.teams.map((t) => (
             <label key={t.id} className={`cursor-pointer rounded-full border px-3 py-1.5 text-sm font-semibold ${teamIds.includes(t.id) ? 'border-brand bg-brand-soft' : 'border-line'}`}>
               <input className="mr-1" type="checkbox" checked={teamIds.includes(t.id)} onChange={(e) => setTeamIds((ids) => e.target.checked ? [...ids, t.id] : ids.filter((id) => id !== t.id))} />{t.name}
-            </label>))}</div></div>)}
+            </label>))}</div></div>}
         {editing && institution && <p className="text-sm text-ink-secondary">Courses are managed with the <strong>Manage courses</strong> action on the student row — drop, drop all, or assign another course there.</p>}
         <div className="flex gap-2"><button className={btnPrimary}>{editing ? 'Save changes' : `Add ${memberSingular(institution).toLowerCase()}`}</button>
         {editing && <button type="button" className={btnSecondary} onClick={() => { setEditing(null); setForm(emptyForm); }}>Cancel</button>}</div>
       </form>
     </Card>
-    <Card title={`${institution ? 'Student register' : 'All employees'} (${filtered.length})`}>
+    <BulkMemberUpload institution={institution} teams={data?.teams ?? []} reload={reload} />
+    <Card title={`${institution ? 'Student register' : 'Employee register'} (${filtered.length})`}>
       <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
-        <input className={inputCls} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name / matric / department" />
+        <input className={inputCls} value={search} onChange={(e) => setSearch(e.target.value)} placeholder={institution ? 'Search name / matric / department' : 'Search name / staff ID / unit'} />
+        {!institution && <>
+          <select className={inputCls} value={fDept} onChange={(e) => setFDept(e.target.value)}><option value="">All units</option>{distinct('department_name').map((v) => <option key={v} value={v}>{v}</option>)}</select>
+          <select className={inputCls} value={fTeam} onChange={(e) => setFTeam(e.target.value)}><option value="">All teams/shifts</option>{(data?.teams ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+        </>}
         {institution && <>
           <select className={inputCls} value={fDept} onChange={(e) => setFDept(e.target.value)}><option value="">All departments</option>{distinct('department_name').map((v) => <option key={v} value={v}>{v}</option>)}</select>
           <select className={inputCls} value={fProgramme} onChange={(e) => setFProgramme(e.target.value)}><option value="">All programmes</option>{distinct('programme').map((v) => <option key={v} value={v}>{v}</option>)}</select>
@@ -726,18 +867,25 @@ export function Members() {
           <td className="py-3">{m.passkey_enrolled ? <span className="font-bold text-present-text">Enrolled</span> : <span className="text-late-text">Not yet</span>}</td>
           <td className="py-3"><div className="flex flex-wrap justify-end gap-1.5">
             <button className={btnSecondary} onClick={() => setViewId(m)}><IdCard className="h-4 w-4" /> View ID & QR</button>
-            {institution && <button className={btnSecondary} onClick={() => setManageCourses(m)}><BookOpen className="h-4 w-4" /> Manage courses</button>}
+            {institution
+              ? <button className={btnSecondary} onClick={() => setManageCourses(m)}><BookOpen className="h-4 w-4" /> Manage courses</button>
+              : <button className={btnSecondary} onClick={() => setManageTeams(m)}><CalendarClock className="h-4 w-4" /> Manage teams</button>}
             <button className={btnSecondary} onClick={() => startEdit(m)}><Pencil className="h-4 w-4" /> Edit</button>
             {user?.role === 'admin' && <button className={btnDanger} onClick={async () => {
-              if (confirm(`Delete ${m.name} (${m.external_id})? Their courses, attendance history and passkey will be removed. This cannot be undone.`)) {
-                try { await api.deleteMember(m.id); toast.success('Student deleted'); await reload(); }
+              if (confirm(`Delete ${m.name} (${m.external_id})? Their ${institution ? 'courses' : 'team assignments'}, attendance history and passkey will be removed. This cannot be undone.`)) {
+                try { await api.deleteMember(m.id); toast.success(`${memberSingular(institution)} deleted`); await reload(); }
                 catch (err) { toast.error(err instanceof Error ? err.message : 'Delete failed'); }
               }
             }}><Trash2 className="h-4 w-4" /> Delete</button>}
           </div></td>
-        </tr>; })}</tbody></table></div> : <Empty text={`No ${memberWord(institution).toLowerCase()} match. Students appear here after registration.`} />}
+        </tr>; })}</tbody></table></div> : <Empty text={`No ${memberWord(institution).toLowerCase()} match. ${institution ? 'Students' : 'Employees'} appear here after registration or bulk upload.`} />}
     </Card>
-    {viewId && <StudentIdModal member={viewId} organisation={organisation} enrollments={enrollmentsOf(viewId.id)} onClose={() => setViewId(null)} />}
+    {viewId && <StudentIdModal member={viewId} organisation={organisation} enrollments={enrollmentsOf(viewId.id)}
+      teams={(data?.teamMembers ?? []).filter((t: any) => t.member_id === viewId.id).map((t: any) => t.team_name)}
+      onClose={() => setViewId(null)} />}
+    {manageTeams && <ManageTeams member={manageTeams} teams={data?.teams ?? []}
+      assigned={(data?.teamMembers ?? []).filter((t: any) => t.member_id === manageTeams.id).map((t: any) => t.team_id)}
+      reload={reload} onClose={() => setManageTeams(null)} />}
     {manageCourses && <ManageStudentCourses member={manageCourses} courses={data?.courses ?? []}
       enrollments={enrollmentsOf(manageCourses.id)} reload={reload} onClose={() => setManageCourses(null)} />}
   </div>;
@@ -883,6 +1031,7 @@ export function SessionLive() {
 }
 
 export function CompanyBoard() {
+  const [manual, setManual] = useState({ memberId: '', teamId: '', kind: 'clock_in', reason: '' });
   const [members, setMembers] = useState<Member[]>([]); const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [teams, setTeams] = useState<Team[]>([]); const [error, setError] = useState<unknown>(null);
   const load = useCallback(async () => {
@@ -915,6 +1064,26 @@ export function CompanyBoard() {
       <Stat label="Absent / not in" value={absent.length} /><Stat label="Flagged" value={flagged.length} />
     </div>
     <div className="grid gap-5 lg:grid-cols-3">{list('Present', present)}{list('Late', late)}{list('Absent / not clocked in', absent)}</div>
+    <Card title="Manual clock-in / out" subtitle="Employee has no device, or approved off-site work. Recorded manual with reason — never silently verified.">
+      <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto_1fr_auto] lg:items-end" onSubmit={async (e) => {
+        e.preventDefault();
+        try {
+          await api.manualClock(manual);
+          toast.success(`Manual ${manual.kind === 'clock_in' ? 'clock-in' : 'clock-out'} recorded`);
+          setManual({ memberId: '', teamId: '', kind: 'clock_in', reason: '' });
+          await load();
+        } catch (err) { toast.error(err instanceof Error ? err.message : 'Manual clock failed'); }
+      }}>
+        <Field label="Employee"><select required className={inputCls} value={manual.memberId} onChange={(e) => setManual({ ...manual, memberId: e.target.value })}>
+          <option value="">Select employee</option>{members.map((m) => <option key={m.id} value={m.id}>{m.name} · {m.external_id}</option>)}</select></Field>
+        <Field label="Team / shift"><select required className={inputCls} value={manual.teamId} onChange={(e) => setManual({ ...manual, teamId: e.target.value })}>
+          <option value="">Select team</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></Field>
+        <Field label="Action"><select className={inputCls} value={manual.kind} onChange={(e) => setManual({ ...manual, kind: e.target.value })}>
+          <option value="clock_in">Clock in</option><option value="clock_out">Clock out</option></select></Field>
+        <Field label="Reason (required)"><input required className={inputCls} value={manual.reason} onChange={(e) => setManual({ ...manual, reason: e.target.value })} placeholder="No phone; ID checked / approved off-site" /></Field>
+        <button className={btnPrimary}><ScanLine className="h-4 w-4" /> Record</button>
+      </form>
+    </Card>
     <Card title="Flagged clock events" subtitle="Review with evidence; accept or reject with a note">
       {flagged.length ? <div className="space-y-2">{flagged.map((a) => (
         <div key={a.id} className="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-late bg-late-bg px-3 py-2">
@@ -1028,6 +1197,11 @@ const AUDIT_LABELS: Record<string, string> = {
   'member.deleted': 'Member deleted',
   'member.passkey_enrolled': 'Passkey enrolled',
   'team_member.added': 'Team assignment added',
+  'team_member.updated': 'Team assignment updated',
+  'member.bulk_imported': 'Bulk member upload (CSV)',
+  'auth.password_changed': 'Password changed',
+  'organisation.updated': 'Organisation settings updated',
+  'department.updated': 'Department / unit updated',
   'session.started': 'Session started',
   'session.ended': 'Session ended',
   'attendance.checkin': 'Student check-in',
@@ -1089,6 +1263,7 @@ export function Audit() {
         <option value="attendance.">Attendance</option>
         <option value="course.">Courses</option>
         <option value="team">Teams</option>
+        <option value="team_member.">Team assignments</option>
         <option value="department.">Departments / units</option>
         <option value="user.">Staff accounts</option>
         <option value="enrollment.">Enrollments</option>
@@ -1116,19 +1291,102 @@ export function Audit() {
   </div>;
 }
 
+export function Settings() {
+  const { organisation, user, refresh } = useAuth();
+  const institution = organisation?.type === 'institution';
+  const [orgForm, setOrgForm] = useState({ name: organisation?.name ?? '', radiusM: String(organisation?.radius_m ?? 300), latitude: '', longitude: '' });
+  const [pw, setPw] = useState({ current: '', next: '', confirm: '' });
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    setOrgForm((f) => ({ ...f, name: organisation?.name ?? '', radiusM: String(organisation?.radius_m ?? 300) }));
+  }, [organisation?.name, organisation?.radius_m]);
+  const saveOrg = async (e: FormEvent) => {
+    e.preventDefault(); setBusy(true);
+    try {
+      await api.updateOrganisation({
+        name: orgForm.name.trim(), radiusM: Number(orgForm.radiusM),
+        ...(orgForm.latitude ? { latitude: Number(orgForm.latitude) } : {}),
+        ...(orgForm.longitude ? { longitude: Number(orgForm.longitude) } : {}),
+      });
+      await refresh();
+      toast.success('Organisation settings saved');
+    } catch (err) { toast.error(err instanceof Error ? err.message : 'Save failed'); }
+    finally { setBusy(false); }
+  };
+  const changePw = async (e: FormEvent) => {
+    e.preventDefault();
+    if (pw.next !== pw.confirm) { toast.error('New password and confirmation do not match'); return; }
+    setBusy(true);
+    try {
+      await api.changePassword(pw.current, pw.next);
+      setPw({ current: '', next: '', confirm: '' });
+      toast.success('Password changed. Use the new password at next sign-in.');
+    } catch (err) { toast.error(err instanceof Error ? err.message : 'Password change failed'); }
+    finally { setBusy(false); }
+  };
+  return <div className="space-y-5">
+    <div><h1 className="text-3xl font-black">Settings</h1>
+    <p className="text-ink-secondary">{organisation?.name} · {institution ? 'Institution' : 'Company / parastatal'} interface</p></div>
+    <div className="grid gap-5 lg:grid-cols-2">
+      <Card title="Your account">
+        <dl className="space-y-2 text-sm">
+          <div className="flex justify-between gap-3 border-b border-line pb-2"><dt className="text-ink-secondary">Name</dt><dd className="font-bold">{user?.name}</dd></div>
+          <div className="flex justify-between gap-3 border-b border-line pb-2"><dt className="text-ink-secondary">Role</dt><dd className="font-bold capitalize">{user?.role}</dd></div>
+          <div className="flex justify-between gap-3 border-b border-line pb-2"><dt className="text-ink-secondary">Organisation invite code</dt>
+            <dd className="flex items-center gap-2"><strong className="font-mono">{organisation?.invite_code ?? '—'}</strong>
+            {organisation?.invite_code && <button type="button" className={btnSecondary}
+              onClick={() => { void navigator.clipboard?.writeText(organisation.invite_code!); toast.success('Invite code copied'); }}>Copy</button>}</dd></div>
+          {institution && organisation?.profile_code && <div className="flex justify-between gap-3 border-b border-line pb-2">
+            <dt className="text-ink-secondary">{organisation.profile_regulator} profile code</dt>
+            <dd className="font-mono font-bold">{organisation.profile_code}</dd></div>}
+          <div className="flex justify-between gap-3"><dt className="text-ink-secondary">Geofence radius</dt><dd className="font-bold">{organisation?.radius_m ?? 300} metres</dd></div>
+        </dl>
+        <form onSubmit={changePw} className="mt-5 space-y-3 border-t border-line pt-4">
+          <p className="text-sm font-black">Change password</p>
+          <Field label="Current password"><input required type="password" className={inputCls} value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /></Field>
+          <Field label="New password (8+ characters)"><input required type="password" minLength={8} className={inputCls} value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></Field>
+          <Field label="Confirm new password"><input required type="password" minLength={8} className={inputCls} value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} /></Field>
+          <button className={btnPrimary} disabled={busy}>{busy ? 'Saving…' : 'Change password'}</button>
+        </form>
+      </Card>
+      <Card title="Organisation" subtitle={user?.role === 'admin' ? 'Admin only. Changes apply to new sessions and clock-ins.' : 'Only admins can change organisation settings.'}>
+        {user?.role === 'admin' ? <form onSubmit={saveOrg} className="space-y-3">
+          <Field label="Organisation name"><input required className={inputCls} value={orgForm.name} onChange={(e) => setOrgForm({ ...orgForm, name: e.target.value })} /></Field>
+          <Field label="Geofence radius (metres)"><input required type="number" min="50" max="5000" className={inputCls} value={orgForm.radiusM} onChange={(e) => setOrgForm({ ...orgForm, radiusM: e.target.value })} /></Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Main latitude (optional)"><input className={inputCls} value={orgForm.latitude} onChange={(e) => setOrgForm({ ...orgForm, latitude: e.target.value })} placeholder={organisation?.latitude != null ? String(organisation.latitude) : 'Not set'} /></Field>
+            <Field label="Main longitude (optional)"><input className={inputCls} value={orgForm.longitude} onChange={(e) => setOrgForm({ ...orgForm, longitude: e.target.value })} placeholder={organisation?.longitude != null ? String(organisation.longitude) : 'Not set'} /></Field>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={btnSecondary} onClick={async () => {
+              try { const fix = await getLocation(); setOrgForm((f) => ({ ...f, latitude: String(fix.latitude), longitude: String(fix.longitude) })); toast.success('Location captured — save to apply'); }
+              catch (err) { toast.error(err instanceof Error ? err.message : 'Location failed'); }
+            }}><MapPin className="h-4 w-4" /> Use my location</button>
+            <button className={btnPrimary} disabled={busy}>{busy ? 'Saving…' : 'Save organisation settings'}</button>
+          </div>
+        </form> : <Empty text="Ask your organisation admin to change the name, geofence or main location." />}
+      </Card>
+    </div>
+  </div>;
+}
+
+/** Important menu items per interface, in workflow order. */
 export const staffNav = (institution: boolean) => [
   { to: '/app', label: 'Dashboard', icon: LayoutDashboard, end: true },
   institution
+    ? { to: '/app/members', label: 'Student Register', icon: Users }
+    : { to: '/app/members', label: 'Employees', icon: Users },
+  institution
     ? { to: '/app/courses', label: 'Courses', icon: GraduationCap }
     : { to: '/app/teams', label: 'Teams & shifts', icon: CalendarClock },
-  { to: '/app/members', label: institution ? 'Student Register' : 'Employees', icon: Users },
   institution
     ? { to: '/app/sessions', label: 'Sessions', icon: Play }
     : { to: '/app/board', label: 'Live board', icon: ClipboardList },
+  { to: '/app/history?status=flagged', label: 'Flag review', icon: Flag },
   { to: '/app/history', label: 'History', icon: ClipboardList },
   { to: '/app/reports', label: institution ? 'Course reports' : 'Payroll summary', icon: Download },
   { to: '/app/insights', label: 'Insights', icon: Sparkles },
   { to: '/app/structure', label: institution ? 'Departments & staff' : 'Units & staff', icon: Building2 },
-  { to: '/app/audit', label: 'Audit log', icon: ShieldIcon },
+  { to: '/app/audit', label: 'Audit log', icon: ShieldCheck },
+  { to: '/app/settings', label: 'Settings', icon: SettingsIcon },
 ];
-function ShieldIcon(props: any) { return <ClipboardList {...props} />; }

@@ -181,6 +181,43 @@ export async function handleApi(request, env) {
       return json({ user: { id: auth.sub, name: auth.name, role: auth.role }, organisation: org });
     }
 
+    if (path === 'auth/change-password' && method === 'POST') {
+      const denied = requireRole(); if (denied) return denied;
+      const { currentPassword, newPassword } = body;
+      if (!currentPassword || !newPassword) return fail(400, 'Current and new password required');
+      if (String(newPassword).length < 8) return fail(400, 'New password must be at least 8 characters');
+      const user = await db.prepare('SELECT * FROM users WHERE id=? AND organisation_id=?')
+        .bind(auth.sub, auth.organisationId).first();
+      if (!user || !(await verifyPassword(currentPassword, user.password_hash)))
+        return fail(401, 'Current password is incorrect');
+      await db.prepare('UPDATE users SET password_hash=? WHERE id=?')
+        .bind(await hashPassword(newPassword), user.id).run();
+      await audit('auth.password_changed', 'user', user.id, { name: user.name, role: user.role });
+      return json({ ok: true });
+    }
+    if (path === 'organisation' && method === 'PATCH') {
+      const denied = requireRole('admin'); if (denied) return denied;
+      const radius = body.radiusM == null ? null : Number(body.radiusM);
+      if (radius != null && (!Number.isFinite(radius) || radius < 50 || radius > 5000))
+        return fail(400, 'Geofence radius must be between 50 and 5000 metres');
+      await db.prepare(`UPDATE organisations SET name=COALESCE(?,name),radius_m=COALESCE(?,radius_m),
+          latitude=COALESCE(?,latitude),longitude=COALESCE(?,longitude) WHERE id=?`)
+        .bind(body.name?.trim() || null, radius,
+          body.latitude == null ? null : Number(body.latitude),
+          body.longitude == null ? null : Number(body.longitude), auth.organisationId).run();
+      await audit('organisation.updated', 'organisation', auth.organisationId,
+        { name: body.name ?? null, radiusM: radius });
+      return json({ organisation: await orgById(db, auth.organisationId) });
+    }
+    if (segments[0] === 'departments' && segments[1] && method === 'PATCH') {
+      const denied = requireRole('admin'); if (denied) return denied;
+      if (!body.name?.trim()) return fail(400, 'Department/unit name required');
+      await db.prepare('UPDATE departments SET name=?,kind=COALESCE(?,kind) WHERE id=? AND organisation_id=?')
+        .bind(body.name.trim(), body.kind ?? null, segments[1], auth.organisationId).run();
+      await audit('department.updated', 'department', segments[1], { name: body.name.trim(), kind: body.kind ?? null });
+      return json({ ok: true });
+    }
+
     // ---------- structure: departments / courses / teams ----------
     if (path === 'departments' && method === 'POST') {
       const denied = requireRole('admin'); if (denied) return denied;
@@ -326,6 +363,46 @@ export async function handleApi(request, env) {
     }
 
     // ---------- members ----------
+    // Bulk employee/student upload (CSV rows parsed client-side, same
+    // pattern as bulk courses): dedupe by matric/staff ID, team by name.
+    if (path === 'members/bulk' && method === 'POST') {
+      const denied = requireRole('admin', 'lecturer', 'manager'); if (denied) return denied;
+      const rows = Array.isArray(body.rows) ? body.rows : [];
+      if (!rows.length) return fail(400, 'No rows to import. Upload the filled CSV template.');
+      if (rows.length > 500) return fail(400, 'Import is limited to 500 rows at a time. Split the file.');
+      const org = await orgById(db, auth.organisationId);
+      const { results: teamRows } = await db.prepare('SELECT id,name FROM teams WHERE organisation_id=?')
+        .bind(auth.organisationId).all();
+      const teamByName = new Map(teamRows.map((t) => [t.name.trim().toLowerCase(), t.id]));
+      let created = 0, skipped = 0, failed = 0; const results = [];
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i] ?? {};
+        const name = String(row.name ?? '').trim();
+        const externalId = String(row.external_id ?? row.externalId ?? row.staff_id ?? row.matric ?? '').trim();
+        const unit = String(row.unit ?? row.department ?? row.departmentName ?? '').trim();
+        const teamName = String(row.team ?? row.team_name ?? '').trim();
+        if (!name || !externalId) { failed++; results.push({ row: i + 2, externalId: externalId || null, status: 'failed', reason: 'Name and staff ID/matric are required' }); continue; }
+        const existing = await db.prepare('SELECT id FROM members WHERE organisation_id=? AND external_id=?')
+          .bind(auth.organisationId, externalId).first();
+        if (existing) { skipped++; results.push({ row: i + 2, externalId, status: 'skipped', reason: 'Already registered in this organisation' }); continue; }
+        const id = randomId();
+        await db.prepare(`INSERT INTO members (id,organisation_id,name,external_id,department_name,programme,year_of_study)
+            VALUES (?,?,?,?,?,?,?)`)
+          .bind(id, auth.organisationId, name, externalId, unit || null,
+            String(row.programme ?? '').trim() || null, String(row.level ?? row.year_of_study ?? '').trim() || null).run();
+        let teamNote = null;
+        if (teamName) {
+          const teamId = teamByName.get(teamName.toLowerCase());
+          if (teamId) await db.prepare('INSERT OR IGNORE INTO team_members (id,member_id,team_id) VALUES (?,?,?)')
+            .bind(randomId(), id, teamId).run();
+          else teamNote = `Team "${teamName}" not found — assign from Employees page`;
+        }
+        created++; results.push({ row: i + 2, externalId, status: 'created', ...(teamNote ? { reason: teamNote } : {}) });
+      }
+      await audit('member.bulk_imported', 'member', null,
+        { organisationType: org?.type ?? null, total: rows.length, created, skipped, failed });
+      return json({ created, skipped, failed, total: rows.length, results });
+    }
     if (path === 'members' && method === 'POST') {
       const denied = requireRole('admin', 'lecturer', 'manager'); if (denied) return denied;
       const { name, externalId, courseIds = [], teamId } = body;
@@ -387,6 +464,26 @@ export async function handleApi(request, env) {
       return json({ ok: true });
     }
 
+
+    // Staff: set an employee's teams/shifts in one action (assign, remove,
+    // or drop all then assign another set) — company mirror of manage courses.
+    if (segments[0] === 'members' && segments[2] === 'teams' && method === 'POST') {
+      const denied = requireRole('admin', 'manager'); if (denied) return denied;
+      const member = await memberInOrg(db, segments[1], auth.organisationId);
+      if (!member) return fail(404, 'Employee not found');
+      const teamIds = Array.isArray(body.teamIds) ? body.teamIds : [];
+      const { results: valid } = teamIds.length
+        ? await db.prepare(`SELECT id,name FROM teams WHERE organisation_id=? AND id IN (${teamIds.map(() => '?').join(',')})`)
+            .bind(auth.organisationId, ...teamIds).all()
+        : { results: [] };
+      await db.prepare('DELETE FROM team_members WHERE member_id=?').bind(member.id).run();
+      if (valid.length) await db.batch(valid.map((t) =>
+        db.prepare('INSERT OR IGNORE INTO team_members (id,member_id,team_id) VALUES (?,?,?)')
+          .bind(randomId(), member.id, t.id)));
+      await audit('team_member.updated', 'member', member.id,
+        { memberName: member.name, externalId: member.external_id, teamCount: valid.length, teams: valid.map((t) => t.name) });
+      return json({ ok: true, teams: valid });
+    }
 
     // Staff: one student/employee with ID-card data + registered courses.
     if (segments[0] === 'members' && segments[1] && !segments[2] && method === 'GET') {
@@ -498,8 +595,12 @@ export async function handleApi(request, env) {
           .then(() => true).catch(() => false);
       }
       const signedInAsMember = auth && member.user_id && auth.sub === member.user_id;
-      if (!passkeyVerified && !signedInAsMember && !['admin', 'lecturer'].includes(auth?.role ?? '')) {
-        return fail(401, 'Passkey verification or member sign-in required');
+      // No passkey enrolled yet: attempt is recorded flagged for lecturer
+      // review (as the UI promises), never silently verified. A member WITH
+      // a passkey must verify it — matric number alone is not identity.
+      if (!passkeyVerified && !signedInAsMember && !['admin', 'lecturer'].includes(auth?.role ?? '')
+          && member.credential_id) {
+        return fail(401, 'Passkey verification required — this student has a passkey enrolled. Use the enrolled phone, or ask the lecturer for manual sign-in.');
       }
 
       const enrolled = session.course_id
@@ -562,6 +663,12 @@ export async function handleApi(request, env) {
       if (!body.sessionId || !body.memberId || !body.reason) return fail(400, 'sessionId, memberId and reason required');
       const session = await sessionInOrg(db, body.sessionId, auth.organisationId);
       if (!session) return fail(404, 'Session not found');
+      const manualCheck = await memberInOrg(db, body.memberId, auth.organisationId);
+      if (!manualCheck) return fail(404, 'Student not found in this organisation');
+      const alreadyIn = await db.prepare(
+        `SELECT 1 FROM attendance WHERE session_id=? AND member_id=? AND status IN ('verified','flagged','manual','present')`)
+        .bind(body.sessionId, body.memberId).first();
+      if (alreadyIn) return fail(409, 'This student already has a sign-in for this session');
       const id = randomId();
       await db.prepare(`INSERT INTO attendance (id,organisation_id,session_id,member_id,kind,status,risk_score,
           reasons,is_manual_override,override_reason) VALUES (?,?,?,?,?,'manual',40,?,1,?)`)
@@ -572,9 +679,34 @@ export async function handleApi(request, env) {
         { memberName: manualMember?.name ?? null, externalId: manualMember?.external_id ?? null, reason: body.reason });
       return json({ id, status: 'manual' }, 201);
     }
+    // Manual clock-in/out by manager (no device / approved off-site):
+    // company equivalent of lecturer manual sign-in. Recorded manual.
+    if (path === 'attendance/manual-clock' && method === 'POST') {
+      const denied = requireRole('admin', 'manager'); if (denied) return denied;
+      const { memberId, teamId, reason } = body;
+      const kind = body.kind === 'clock_out' ? 'clock_out' : 'clock_in';
+      if (!memberId || !teamId || !reason?.trim()) return fail(400, 'Employee, team/shift and reason are required');
+      const member = await memberInOrg(db, memberId, auth.organisationId);
+      if (!member) return fail(404, 'Employee not found in this organisation');
+      const team = await db.prepare('SELECT * FROM teams WHERE id=? AND organisation_id=?')
+        .bind(teamId, auth.organisationId).first();
+      if (!team) return fail(404, 'Team/shift not found');
+      const id = randomId();
+      await db.prepare(`INSERT INTO attendance (id,organisation_id,team_id,member_id,kind,status,risk_score,
+          reasons,is_manual_override,override_reason) VALUES (?,?,?,?,?,'manual',40,?,1,?)`)
+        .bind(id, auth.organisationId, teamId, memberId, kind,
+          JSON.stringify(['Manual clock confirmed by manager — review']), reason.trim()).run();
+      await audit('attendance.manual', 'attendance', id,
+        { memberName: member.name, externalId: member.external_id, teamName: team.name, kind, reason: reason.trim() });
+      return json({ id, status: 'manual', kind }, 201);
+    }
     if (segments[0] === 'attendance' && segments[2] === 'review' && method === 'POST') {
       const denied = requireRole('admin', 'lecturer', 'manager'); if (denied) return denied;
-      const decision = body.decision === 'accept' ? 'verified' : 'blocked';
+      const record = await db.prepare('SELECT kind FROM attendance WHERE id=? AND organisation_id=?')
+        .bind(segments[1], auth.organisationId).first();
+      if (!record) return fail(404, 'Attendance record not found');
+      const decision = body.decision === 'accept'
+        ? (record.kind === 'session' ? 'verified' : 'present') : 'blocked';
       await db.prepare('UPDATE attendance SET status=?, reviewed_by=?, review_decision=?, review_note=? WHERE id=? AND organisation_id=?')
         .bind(decision, auth.sub, body.decision, body.note ?? null, segments[1], auth.organisationId).run();
       await audit('attendance.review', 'attendance', segments[1], { decision: body.decision, note: body.note ?? null });
@@ -599,15 +731,27 @@ export async function handleApi(request, env) {
           .then(() => true).catch(() => false);
       }
       const signedInAsMember = auth && member.user_id && auth.sub === member.user_id;
-      if (!passkeyVerified && !signedInAsMember && !['admin', 'manager'].includes(auth?.role ?? '')) {
-        return fail(401, 'Passkey verification or member sign-in required');
+      if (!passkeyVerified && !signedInAsMember && !['admin', 'manager'].includes(auth?.role ?? '')
+          && member.credential_id) {
+        return fail(401, 'Passkey verification required — this employee has a passkey enrolled. Use the enrolled phone, or ask your manager for manual clock-in.');
       }
 
       const distanceM = (latitude != null && team.latitude != null)
         ? haversineMeters(team.latitude, team.longitude, latitude, longitude) : null;
       const radius = team.radius_m ?? DEFAULT_RADIUS_M;
       if (distanceM !== null && distanceM > radius + (gpsAccuracyM ?? 0)) {
-        return json({ decision: 'blocked', reasons: [`Outside workplace area (${Math.round(distanceM)} m away, allowed ${radius} m plus GPS accuracy)`] }, 422);
+        const reasons = [`Outside workplace area (${Math.round(distanceM)} m away, allowed ${radius} m plus GPS accuracy)`];
+        const blockedId = randomId();
+        await db.prepare(`INSERT INTO attendance (id,organisation_id,team_id,member_id,kind,status,risk_score,reasons,
+            latitude,longitude,location_accuracy,distance_m,device_signal_hash,passkey_verified)
+            VALUES (?,?,?,?,?,'blocked',80,?,?,?,?,?,?,?)`)
+          .bind(blockedId, team.organisation_id, teamId, memberId, 'clock_in', JSON.stringify(reasons),
+            latitude ?? null, longitude ?? null, gpsAccuracyM ?? null, distanceM,
+            deviceSignal ? await sha256Hex(String(deviceSignal)) : null, passkeyVerified ? 1 : 0).run();
+        await audit('attendance.clock', 'attendance', blockedId,
+          { memberName: member.name, externalId: member.external_id, teamName: team.name, kind: 'clock_in', status: 'blocked', reasons },
+          { organisationId: team.organisation_id });
+        return json({ id: blockedId, decision: 'blocked', status: 'blocked', reasons, distanceM: Math.round(distanceM) }, 422);
       }
       const last = await db.prepare(
         `SELECT kind FROM attendance WHERE member_id=? AND team_id=? AND kind IN ('clock_in','clock_out')
@@ -992,10 +1136,10 @@ export async function handleApi(request, env) {
     if (segments[0] === 'teams' && segments[1] && method === 'PATCH') {
       const denied = requireRole('admin','manager'); if (denied) return denied;
       await db.prepare(`UPDATE teams SET name=COALESCE(?,name),shift_start=COALESCE(?,shift_start),shift_end=COALESCE(?,shift_end),
-          grace_minutes=COALESCE(?,grace_minutes),manager_id=COALESCE(?,manager_id),latitude=COALESCE(?,latitude),
-          longitude=COALESCE(?,longitude),radius_m=COALESCE(?,radius_m) WHERE id=? AND organisation_id=?`)
+          grace_minutes=COALESCE(?,grace_minutes),manager_id=COALESCE(?,manager_id),department_id=COALESCE(?,department_id),
+          latitude=COALESCE(?,latitude),longitude=COALESCE(?,longitude),radius_m=COALESCE(?,radius_m) WHERE id=? AND organisation_id=?`)
         .bind(body.name ?? null, body.shiftStart ?? null, body.shiftEnd ?? null, body.graceMinutes ?? null,
-          body.managerId ?? null, body.latitude ?? null, body.longitude ?? null, body.radiusM ?? null,
+          body.managerId ?? null, body.departmentId ?? null, body.latitude ?? null, body.longitude ?? null, body.radiusM ?? null,
           segments[1], auth.organisationId).run();
       await audit('team.updated', 'team', segments[1],
         { name: body.name ?? null, shiftStart: body.shiftStart ?? null, shiftEnd: body.shiftEnd ?? null });
@@ -1229,7 +1373,15 @@ export async function handleApi(request, env) {
 
     return fail(404, 'Unknown API route');
   } catch (err) {
-    return fail(400, err.message || 'Request failed');
+    // Never show technical errors to users (tester finding: raw UNIQUE
+    // constraint text reached the UI). Map known cases, calm fallback else.
+    const msg = String(err?.message ?? '');
+    if (/UNIQUE constraint failed: members/i.test(msg)) return fail(409, 'That matric/staff ID is already registered in this organisation.');
+    if (/UNIQUE constraint failed: departments/i.test(msg)) return fail(409, 'A department/unit with that name already exists.');
+    if (/UNIQUE constraint failed: users/i.test(msg)) return fail(409, 'A staff account with that email already exists in this organisation.');
+    if (/UNIQUE|constraint/i.test(msg)) return fail(409, 'That record already exists. Check for a duplicate and try again.');
+    if (/FOREIGN KEY/i.test(msg)) return fail(400, 'A linked record was not found. Refresh and try again.');
+    return fail(400, 'Something could not be completed. Check the details and try again.');
   }
 }
 

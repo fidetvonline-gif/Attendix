@@ -1,12 +1,12 @@
 import { BrowserRouter as Router, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Toaster } from 'sonner';
-import { Fingerprint, LogOut } from 'lucide-react';
-import { Component, Suspense, lazy, type ReactNode } from 'react';
+import { Fingerprint, LogOut, Menu, X } from 'lucide-react';
+import { Component, Suspense, lazy, useState, type ReactNode } from 'react';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { Loading } from '@/components/common';
 import { CheckIn, ClockIn, Help, Home, Login, MemberId, Register, Setup } from './pages/Public';
 const Methodology = lazy(() => import('./pages/Methodology').then((m) => ({ default: m.Methodology })));
-import { Audit, CompanyBoard, Courses, Dashboard, History, InsightsPage, Members, Reports, SessionLive, Sessions, staffNav, Structure, Teams } from './pages/Staff';
+import { Audit, CompanyBoard, Courses, Dashboard, History, InsightsPage, Members, Reports, SessionLive, Sessions, Settings, staffNav, Structure, Teams } from './pages/Staff';
 
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -28,10 +28,22 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
   }
 }
 
+const PUBLIC_NAV = [
+  { to: '/register', label: 'Register' },
+  { to: '/check-in', label: 'Check-in' },
+  { to: '/clock-in', label: 'Clock-in' },
+  { to: '/member/id', label: 'Digital ID' },
+  { to: '/help', label: 'Help' },
+  { to: '/methodology', label: 'Methodology' },
+];
+
 function Header() {
   const { user, organisation, logout } = useAuth();
   const navigate = useNavigate(); const location = useLocation();
   const institution = organisation?.type === 'institution';
+  const [menuOpen, setMenuOpen] = useState(false);
+  const publicLinkCls = ({ isActive }: { isActive: boolean }) =>
+    isActive ? 'text-brand' : 'hover:text-brand-hover';
   return (
     <header className="sticky top-0 z-50 border-b border-line bg-surface shadow-sm">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4">
@@ -40,14 +52,15 @@ function Header() {
           <span className="leading-none"><span className="block text-xl font-black italic tracking-tight">ATTENDIX</span>
           <span className="text-[9px] font-black uppercase tracking-[0.2em] text-ink-secondary">Biometric attendance</span></span>
         </Link>
-        <nav className="hidden items-center gap-5 text-sm font-semibold text-ink-secondary md:flex">
-          <Link className="hover:text-brand-hover" to="/register">Register</Link>
-          <Link className="hover:text-brand-hover" to="/check-in">Check-in</Link>
-          <Link className="hover:text-brand-hover" to="/clock-in">Clock-in</Link>
-          <Link className="hover:text-brand-hover" to="/member/id">Digital ID</Link>
-          <Link className="hover:text-brand-hover" to="/help">Help</Link>
-          <Link className="hover:text-brand-hover" to="/methodology">Methodology</Link>
+        <nav className="hidden items-center gap-5 text-sm font-semibold text-ink-secondary md:flex" aria-label="Main menu">
+          {PUBLIC_NAV.map((item) => (
+            <NavLink key={item.to} to={item.to} className={publicLinkCls}>{item.label}</NavLink>
+          ))}
         </nav>
+        <button className="rounded-md border border-line bg-surface p-2 md:hidden" aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+          aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)}>
+          {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+        </button>
         {user ? (
           <div className="flex items-center gap-2">
             <Link to="/app" className="hidden rounded-md bg-brand-soft px-3 py-2 text-sm font-bold text-brand sm:block">
@@ -65,15 +78,38 @@ function Header() {
           </div>
         )}
       </div>
+      {menuOpen && (
+        <nav className="border-t border-line bg-surface md:hidden" aria-label="Mobile menu">
+          <div className="mx-auto grid max-w-7xl gap-1 px-4 py-3 text-sm font-semibold">
+            {PUBLIC_NAV.map((item) => (
+              <NavLink key={item.to} to={item.to} onClick={() => setMenuOpen(false)}
+                className={({ isActive }) => `rounded-md px-3 py-2.5 ${isActive ? 'bg-brand text-brand-text' : 'text-ink hover:bg-brand-soft'}`}>
+                {item.label}
+              </NavLink>
+            ))}
+            {user
+              ? <Link to="/app" onClick={() => setMenuOpen(false)} className="rounded-md bg-brand px-3 py-2.5 font-bold text-brand-text">Open {organisation?.name ?? 'dashboard'}</Link>
+              : <><Link to="/login" onClick={() => setMenuOpen(false)} className="rounded-md border border-line px-3 py-2.5 font-bold">Staff sign in</Link>
+                <Link to="/setup" onClick={() => setMenuOpen(false)} className="rounded-md bg-brand px-3 py-2.5 font-bold text-brand-text">Set up your organisation</Link></>}
+          </div>
+        </nav>
+      )}
       {user && location.pathname.startsWith('/app') && (
         <nav className="border-t border-line">
           <div className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 py-2">
-            {staffNav(institution).map((item) => (
-              <NavLink key={item.to} to={item.to} end={item.end}
-                className={({ isActive }) => `inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-bold ${isActive ? 'bg-brand text-brand-text' : 'text-ink-secondary hover:bg-brand-soft hover:text-brand-hover'}`}>
+            {staffNav(institution).map((item) => {
+              const flaggedView = location.pathname === '/app/history'
+                && new URLSearchParams(location.search).get('status') === 'flagged';
+              const active = item.label === 'Flag review' ? flaggedView
+                : item.to === '/app/history' ? location.pathname === '/app/history' && !flaggedView
+                : item.end ? location.pathname === item.to
+                : location.pathname.startsWith(item.to);
+              return (
+              <NavLink key={item.label} to={item.to} end={item.end}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-bold ${active ? 'bg-brand text-brand-text' : 'text-ink-secondary hover:bg-brand-soft hover:text-brand-hover'}`}>
                 <item.icon className="h-4 w-4" />{item.label}
-              </NavLink>
-            ))}
+              </NavLink>);
+            })}
           </div>
         </nav>
       )}
@@ -123,6 +159,7 @@ function AppContent() {
           <Route path="/app/insights" element={<StaffGuard><InsightsPage /></StaffGuard>} />
           <Route path="/app/structure" element={<StaffGuard><Structure /></StaffGuard>} />
           <Route path="/app/audit" element={<StaffGuard><Audit /></StaffGuard>} />
+          <Route path="/app/settings" element={<StaffGuard><Settings /></StaffGuard>} />
 
           {/* Legacy routes from the previous release */}
           <Route path="/student/register" element={<Navigate to="/register?type=institution" replace />} />

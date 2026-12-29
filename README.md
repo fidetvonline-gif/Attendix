@@ -187,3 +187,11 @@ release over the existing subdomain.
   no gradients/glows, no pill badge, left-aligned plain hero, 1px borders,
   no glass/heavy shadows/excessive rounding; blue reserved for primary
   buttons, active states and links; status colours only on status badges.
+
+## Menu & company parity (2026-12-29 tester pass)
+- Public menu: Register, Check-in, Clock-in, Digital ID, Help, Methodology (+ mobile menu, active states).
+- Institution menu: Dashboard, Student Register, Courses, Sessions, Flag review, History, Course reports, Insights, Departments & staff, Audit log, Settings.
+- Company menu: Dashboard, Employees, Teams & shifts, Live board, Flag review, History, Payroll summary, Insights, Units & staff, Audit log, Settings.
+- Settings: account/invite/profile code, change password, admin organisation name/geofence/location.
+- Company register now matches student register: bulk CSV employee upload (template/preview/dedupe/team auto-assign), unit/team filters, Manage teams (assign/remove all/reassign), ID & QR with team wording, manual clock-in/out by manager with reason, team employee counts and unit link, department/unit editing.
+- Tester fixes: no-passkey check-in/clock recorded flagged (passkey-enrolled members must verify), blocked clock attempts recorded as evidence, flagged clock review accepts to present, duplicate records return calm messages (no technical errors).

@@ -180,3 +180,6 @@ rollback to the previous deployment available.
   no gradients/glows, no pill badge, left-aligned plain hero, 1px borders,
   no glass/heavy shadows/excessive rounding; blue reserved for primary
   buttons, active states and links; status colours only on status badges.
+
+## Menu & company parity (2026-12-29 tester pass)
+Menus are workflow-ordered per interface (see README). Settings adds password change and admin organisation controls. The company flow mirrors the institution flow: bulk employee CSV upload, employee register actions (ID & QR, edit, manage teams, delete), manual clock-in/out with reason for no-device/approved off-site, flag review, payroll summary, insights and audit. Blocked clock attempts are recorded as evidence; members without a passkey are flagged for review, members with a passkey must verify it.
