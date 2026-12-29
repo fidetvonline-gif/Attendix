@@ -9,7 +9,7 @@ import {
 } from './lib/auth.js';
 import {
   DEFAULT_RADIUS_M, haversineMeters, evaluateAttempt, clockInStatus,
-  detectAnomalies, toCsv,
+  detectAnomalies, buildAnalyticsInsights, toCsv,
 } from './lib/core.js';
 import { verifyRegistration, verifyAssertion } from './lib/webauthn.js';
 
@@ -654,27 +654,80 @@ export async function handleApi(request, env) {
     // ---------- Artificial Intelligence insights ----------
     if (path === 'insights' && method === 'GET') {
       const denied = requireRole('admin', 'lecturer', 'manager'); if (denied) return denied;
-      const { results: records } = await db.prepare(
-        `SELECT a.id, a.member_id, a.session_id, a.timestamp, a.status, a.device_signal_hash,
-                a.distance_m, s.radius_m
-         FROM attendance a LEFT JOIN sessions s ON s.id=a.session_id
-         WHERE a.organisation_id=? ORDER BY a.timestamp`)
-        .bind(auth.organisationId).all();
-      let insights = detectAnomalies(records);
+      const orgId = auth.organisationId;
+      const [org, recordsQ, membersQ, coursesQ, teamsQ, sessionsQ, enrollmentsQ, teamMembersQ, dismissedQ] =
+        await Promise.all([
+          db.prepare('SELECT type FROM organisations WHERE id=?').bind(orgId).first(),
+          db.prepare(
+            `SELECT a.id, a.member_id, a.session_id, a.timestamp, a.status, a.kind,
+                    a.device_signal_hash, a.distance_m, a.passkey_verified,
+                    a.is_manual_override, a.reviewed_by, s.radius_m
+             FROM attendance a LEFT JOIN sessions s ON s.id=a.session_id
+             WHERE a.organisation_id=? ORDER BY a.timestamp`).bind(orgId).all(),
+          db.prepare('SELECT id,name,external_id,credential_id FROM members WHERE organisation_id=?')
+            .bind(orgId).all(),
+          db.prepare(
+            `SELECT c.id, c.course_name AS name,
+                    (SELECT COUNT(*) FROM enrollments e WHERE e.course_id=c.id) AS memberCount
+             FROM courses c WHERE c.organisation_id=?`).bind(orgId).all(),
+          db.prepare(
+            `SELECT t.id, t.name,
+                    (SELECT COUNT(*) FROM team_members tm WHERE tm.team_id=t.id) AS memberCount
+             FROM teams t WHERE t.organisation_id=?`).bind(orgId).all(),
+          db.prepare('SELECT id,course_id,team_id,is_active,start_time FROM sessions WHERE organisation_id=?')
+            .bind(orgId).all(),
+          db.prepare(
+            `SELECT e.member_id, e.course_id FROM enrollments e
+             JOIN members m ON m.id=e.member_id WHERE m.organisation_id=?`).bind(orgId).all(),
+          db.prepare(
+            `SELECT tm.member_id, tm.team_id FROM team_members tm
+             JOIN members m ON m.id=tm.member_id WHERE m.organisation_id=?`).bind(orgId).all(),
+          db.prepare(
+            `SELECT kind, title FROM ai_insights
+             WHERE organisation_id=? AND dismissed_by IS NOT NULL`).bind(orgId).all(),
+        ]);
+      const institution = org?.type !== 'company';
+      // Anomaly/proxy patterns first, then analytics from whatever data exists.
+      let anomalies = detectAnomalies(recordsQ.results);
       let modelGenerated = false;
-      if (env.GEMINI_API_KEY && insights.length) {
-        const narrative = await geminiNarrative(env.GEMINI_API_KEY, insights).catch(() => null);
-        if (narrative) { insights = narrative; modelGenerated = true; }
+      if (env.GEMINI_API_KEY && anomalies.length) {
+        const narrative = await geminiNarrative(env.GEMINI_API_KEY, anomalies).catch(() => null);
+        if (narrative) { anomalies = narrative; modelGenerated = true; }
       }
+      anomalies = anomalies.map((i) => ({ ...i, modelGenerated }));
+      const analytics = buildAnalyticsInsights({
+        organisationType: org?.type,
+        members: membersQ.results,
+        groups: institution ? coursesQ.results : teamsQ.results,
+        sessions: sessionsQ.results,
+        records: recordsQ.results,
+        enrollments: enrollmentsQ.results,
+        teamMembers: teamMembersQ.results,
+      }).map((i) => ({ ...i, modelGenerated: false }));
+      // Dedupe: respect dismissals (stable kind+title), replace the previous
+      // undismissed generated set instead of accumulating rows on every GET.
+      const dismissed = new Set(dismissedQ.results.map((d) => `${d.kind}|${d.title}`));
+      const seen = new Set();
+      const insights = [...anomalies, ...analytics].filter((i) => {
+        const key = `${i.kind}|${i.title}`;
+        if (dismissed.has(key) || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      await db.prepare('DELETE FROM ai_insights WHERE organisation_id=? AND dismissed_by IS NULL')
+        .bind(orgId).run();
       for (const insight of insights) {
         insight.id = randomId();
-        insight.modelGenerated = modelGenerated;
         await db.prepare(`INSERT INTO ai_insights (id,organisation_id,kind,severity,title,summary,evidence,model_generated)
             VALUES (?,?,?,?,?,?,?,?)`)
-          .bind(insight.id, auth.organisationId, insight.kind, insight.severity, insight.title,
-            insight.summary, JSON.stringify(insight.evidence), modelGenerated ? 1 : 0).run();
+          .bind(insight.id, orgId, insight.kind, insight.severity, insight.title,
+            insight.summary, JSON.stringify(insight.evidence), insight.modelGenerated ? 1 : 0).run();
       }
-      return json({ insights, modelGenerated, note: 'Insights flag patterns for human review; they do not prove proxy sign-in.' });
+      return json({
+        insights,
+        modelGenerated: insights.some((i) => i.modelGenerated),
+        note: 'Insights flag patterns for human review; they do not prove proxy sign-in.',
+      });
     }
     if (segments[0] === 'insights' && segments[2] === 'dismiss' && method === 'POST') {
       const denied = requireRole('admin', 'lecturer', 'manager'); if (denied) return denied;

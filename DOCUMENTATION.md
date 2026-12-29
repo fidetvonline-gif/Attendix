@@ -52,11 +52,20 @@ manual overrides require a reason.
 
 Deterministic anomaly detection flags same-device patterns across sessions,
 possible proxy pairs, geofence-edge drift, sudden behaviour change and time
-clustering. Each insight cites evidence records, uses possible/review
-wording, links to flagged records, and can be dismissed with an
-audit-logged note. An optional server-side Gemini key rewords summaries;
-the UI labels deterministic vs model-worded text. Insights never prove
-cheating and never punish automatically — the lecturer/manager decides.
+clustering. Alongside it, attendance analytics insights are computed from
+whatever records exist (both interfaces): overall summary with status
+breakdown, students/staff with low or strong attendance, courses/teams with
+low turnout, late clock-ins, flagged records awaiting review, stale open
+sessions, recent-activity trend, and honest signal-coverage notes when
+records are manual or lack device/passkey signals. With no data, one
+not-enough-data insight explains what will appear. Each insight cites
+evidence records/counts, uses possible/review wording, links to flagged
+records, and can be dismissed with an audit-logged note; repeat views
+replace the previous undismissed set instead of duplicating rows, and
+dismissed insights do not immediately reappear. An optional server-side
+Gemini key rewords anomaly summaries only; the UI labels deterministic vs
+model-worded text. Insights never prove cheating and never punish
+automatically — the lecturer/manager decides.
 
 WebAuthn: registration parsing (COSE -> JWK) and ES256/RS256 assertion
 verification with challenge, origin, RP-ID hash and sign-counter checks.

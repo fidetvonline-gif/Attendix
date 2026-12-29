@@ -73,31 +73,52 @@ export function InsightsPanel({ compact = false, initial }: { compact?: boolean;
     catch (e) { toast.error(e instanceof Error ? e.message : 'Dismiss failed'); }
   };
   const insights = compact ? (data?.insights ?? []).slice(0, 3) : (data?.insights ?? []);
+  const severityStyle: Record<string, string> = {
+    urgent: 'border-red-200 bg-red-50/70',
+    review: 'border-amber-200 bg-amber-50/60',
+    info: 'border-emerald-200 bg-emerald-50/60',
+  };
+  const formatEvidence = (evidence: any): string => {
+    const ev = typeof evidence === 'string' ? (() => { try { return JSON.parse(evidence); } catch { return {}; } })() : (evidence ?? {});
+    return Object.entries(ev).map(([key, value]: [string, any]) => {
+      const label = key.replace(/([A-Z])/g, ' $1').toLowerCase();
+      if (Array.isArray(value)) {
+        if (value.length && typeof value[0] === 'object') {
+          return `${label}: ${value.map((v: any) => v.name ?? v.memberId ?? v.groupId ?? '').filter(Boolean).join(', ')}`;
+        }
+        return `${label}: ${value.length} cited`;
+      }
+      if (value && typeof value === 'object') {
+        return `${label}: ${Object.entries(value).map(([k, v]) => `${k} ${v}`).join(', ')}`;
+      }
+      return `${label}: ${value ?? '—'}`;
+    }).join(' · ');
+  };
   return <Card title="Artificial Intelligence insights" subtitle="Possible patterns for human review — not proof, no automatic punishment"
     action={<button className={btnSecondary} onClick={() => void load()}>Refresh</button>}>
     <ErrorBox error={error} />
     {loading ? <Loading text="Analysing attendance patterns…" /> : insights.length ? <div className="space-y-3">
       {insights.map((insight: any, i: number) => (
-        <article key={insight.id ?? i} className="rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+        <article key={insight.id ?? i} className={`rounded-xl border p-4 ${severityStyle[insight.severity] ?? severityStyle.info}`}>
           <div className="flex flex-wrap items-center gap-2">
             <Sparkles className="h-4 w-4 text-amber-700" /><h3 className="font-black">{insight.title}</h3>
             <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-black uppercase">{insight.severity}</span>
-            <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-neutral-500">{insight.modelGenerated || data?.modelGenerated ? 'Model-worded summary' : 'Deterministic analysis'}</span>
+            <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-neutral-500">{insight.modelGenerated ? 'Model-worded summary' : 'Deterministic analysis'}</span>
           </div>
           <p className="mt-2 text-sm text-neutral-700">{insight.summary}</p>
-          <p className="mt-2 break-all text-xs text-neutral-500">Evidence: {typeof insight.evidence === 'string' ? insight.evidence : JSON.stringify(insight.evidence ?? {})}</p>
+          <p className="mt-2 text-xs text-neutral-500">Evidence: {formatEvidence(insight.evidence)}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Link className={btnSecondary} to="/app/history?status=flagged"><Flag className="h-4 w-4" /> View flagged records</Link>
             {insight.id && <button className={btnSecondary} onClick={() => void dismiss(insight.id)}>Dismiss with note</button>}
           </div>
         </article>))}
-    </div> : <Empty text="No anomaly patterns detected in the current records." />}
+    </div> : <Empty text="No insights yet — refresh after attendance is recorded." />}
     {data?.note && <p className="mt-3 text-xs text-neutral-500">{data.note}</p>}
   </Card>;
 }
 
 export function InsightsPage() {
-  return <div className="space-y-5"><div><h1 className="text-3xl font-black">Insights</h1><p className="text-neutral-500">Evidence-cited anomaly patterns. Lecturer/manager decides every case.</p></div><InsightsPanel /></div>;
+  return <div className="space-y-5"><div><h1 className="text-3xl font-black">Insights</h1><p className="text-neutral-500">Evidence-cited attendance analysis and possible proxy patterns. Lecturer/manager decides every case.</p></div><InsightsPanel /></div>;
 }
 
 export function Structure() {

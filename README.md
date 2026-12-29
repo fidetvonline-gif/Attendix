@@ -60,11 +60,15 @@ every screen now reads/writes through `/api`.
 - Auth: PBKDF2-hashed passwords + signed HttpOnly session cookie for
   admin/lecturer/manager; WebAuthn passkeys for members
   (`worker/lib/webauthn.js`, ES256/RS256 assertion verification)
-- Insights: deterministic anomaly detection (`worker/lib/core.js`) with an
-  optional Gemini narrative layer when `GEMINI_API_KEY` is set on the
-  server. Without a key, insights still work and are labelled deterministic;
-  model-worded summaries are labelled as such. No API secrets in the
-  frontend bundle.
+- Insights: deterministic anomaly detection plus attendance analytics
+  (summary, low/strong attendance, course/team turnout, trends, flagged
+  queue, stale sessions, signal-coverage notes) computed from real records
+  in `worker/lib/core.js`, with an optional Gemini narrative layer for
+  anomaly summaries when `GEMINI_API_KEY` is set on the server. Without a
+  key, insights still work and are labelled deterministic; model-worded
+  summaries are labelled as such. Repeat views replace the previous
+  undismissed set (no duplicate rows); dismissals are respected. No API
+  secrets in the frontend bundle.
 
 ## Develop
 

@@ -214,6 +214,267 @@ export function detectAnomalies(records) {
   return insights;
 }
 
+/**
+ * Attendance analytics insights from whatever data exists — institution or
+ * company. Pure and deterministic: every number is computed from the input
+ * rows, titles are stable (so dismissals stick), evidence cites real ids.
+ * input: { organisationType, members, groups, sessions, records,
+ *          enrollments, teamMembers, now }
+ *   members: [{id,name,external_id,credential_id}]
+ *   groups:  courses or teams [{id,name,memberCount}]
+ *   sessions:[{id,course_id,team_id,is_active,start_time}]
+ *   records: attendance rows [{id,member_id,session_id,timestamp,status,kind,
+ *            device_signal_hash,passkey_verified,reviewed_by}]
+ */
+export function buildAnalyticsInsights(input) {
+  const now = input.now ? new Date(input.now).getTime() : Date.now();
+  const institution = input.organisationType !== 'company';
+  const memberWord = institution ? 'students' : 'staff';
+  const groupWord = institution ? 'courses' : 'teams';
+  const members = input.members ?? [];
+  const groups = input.groups ?? [];
+  const sessions = input.sessions ?? [];
+  const records = input.records ?? [];
+  const enrollments = input.enrollments ?? [];
+  const teamMembers = input.teamMembers ?? [];
+  const usable = records.filter((r) => r.status !== 'blocked');
+  const insights = [];
+  const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+  const memberName = new Map(members.map((m) => [m.id, m.name]));
+
+  if (!members.length && !records.length && !sessions.length) {
+    return [{
+      kind: 'not_enough_data',
+      severity: 'info',
+      title: 'Not enough data yet for insights',
+      summary: `No ${memberWord}, sessions or attendance records yet. Once ${memberWord} register and sign in, this panel will show attendance summaries, ${memberWord} who may need follow-up, ${groupWord} with low turnout, recent trends and possible proxy patterns for human review.`,
+      evidence: { members: 0, sessions: 0, attendanceRecords: 0 },
+    }];
+  }
+
+  // Flagged records awaiting human review
+  const flagged = records.filter((r) => r.status === 'flagged' && !r.reviewed_by);
+  if (flagged.length) {
+    insights.push({
+      kind: 'flagged_awaiting_review',
+      severity: flagged.length >= 5 ? 'urgent' : 'review',
+      title: 'Flagged records awaiting review',
+      summary: `${flagged.length} flagged ${flagged.length === 1 ? 'record is' : 'records are'} waiting for a human decision. Flagged means a signal needs checking — it is not proof of proxy sign-in.`,
+      evidence: { attendanceIds: flagged.slice(0, 20).map((r) => r.id), flaggedCount: flagged.length },
+    });
+  }
+
+  // Per-member attendance position
+  const sessionCourse = new Map(sessions.map((s) => [s.id, s.course_id]));
+  const attendedSessions = new Map(); // memberId -> Set(sessionId)
+  const recordCount = new Map();
+  const lastSeen = new Map();
+  for (const r of usable) {
+    recordCount.set(r.member_id, (recordCount.get(r.member_id) ?? 0) + 1);
+    if (r.session_id) {
+      if (!attendedSessions.has(r.member_id)) attendedSessions.set(r.member_id, new Set());
+      attendedSessions.get(r.member_id).add(r.session_id);
+    }
+    const t = ts(r);
+    if (!lastSeen.has(r.member_id) || t > lastSeen.get(r.member_id)) lastSeen.set(r.member_id, t);
+  }
+
+  if (institution) {
+    const sessionsByCourse = groupBy(sessions.filter((s) => s.course_id), 'course_id');
+    const coursesByMember = new Map();
+    for (const e of enrollments) {
+      if (!coursesByMember.has(e.member_id)) coursesByMember.set(e.member_id, new Set());
+      coursesByMember.get(e.member_id).add(e.course_id);
+    }
+    const positions = members.map((m) => {
+      const courseIds = coursesByMember.get(m.id) ?? new Set();
+      const expectedSessions = [...courseIds].flatMap((c) => (sessionsByCourse[c] ?? []).map((s) => s.id));
+      const attended = expectedSessions.filter((id) => attendedSessions.get(m.id)?.has(id)).length;
+      return { member: m, expected: expectedSessions.length, attended, rate: pct(attended, expectedSessions.length) };
+    }).filter((p) => p.expected >= 1);
+
+    const atRisk = positions.filter((p) => p.rate < 50)
+      .sort((a, b) => a.rate - b.rate || b.expected - a.expected).slice(0, 5);
+    if (atRisk.length) {
+      insights.push({
+        kind: 'members_low_attendance',
+        severity: atRisk.some((p) => p.attended === 0) ? 'review' : 'info',
+        title: 'Students with low attendance — possible follow-up',
+        summary: atRisk.map((p) =>
+          `${p.member.name} attended ${p.attended} of ${p.expected} sessions for their enrolled courses (${p.rate}%)`).join('; ')
+          + '. Low attendance can have many causes; consider a supportive follow-up before any conclusion.',
+        evidence: {
+          members: atRisk.map((p) => ({
+            memberId: p.member.id, name: p.member.name, externalId: p.member.external_id,
+            attended: p.attended, expectedSessions: p.expected, attendancePercent: p.rate,
+          })),
+        },
+      });
+    }
+    const strong = positions.filter((p) => p.expected >= 2 && p.rate >= 75)
+      .sort((a, b) => b.rate - a.rate || b.attended - a.attended).slice(0, 5);
+    if (strong.length) {
+      insights.push({
+        kind: 'members_strong_attendance',
+        severity: 'info',
+        title: 'Students with strong attendance',
+        summary: strong.map((p) =>
+          `${p.member.name} attended ${p.attended} of ${p.expected} sessions (${p.rate}%)`).join('; ') + '.',
+        evidence: {
+          members: strong.map((p) => ({
+            memberId: p.member.id, name: p.member.name, externalId: p.member.external_id,
+            attended: p.attended, expectedSessions: p.expected, attendancePercent: p.rate,
+          })),
+        },
+      });
+    }
+  } else if (records.some((r) => r.kind === 'clock_in')) {
+    const clockIns = usable.filter((r) => r.kind === 'clock_in');
+    const lastClockIn = new Map();
+    for (const r of clockIns) {
+      const t = ts(r);
+      if (!lastClockIn.has(r.member_id) || t > lastClockIn.get(r.member_id)) lastClockIn.set(r.member_id, t);
+    }
+    const stale = members.map((m) => ({ member: m, last: lastClockIn.get(m.id) ?? null }))
+      .filter((p) => !p.last || now - p.last > 14 * 86400000)
+      .sort((a, b) => (a.last ?? 0) - (b.last ?? 0)).slice(0, 5);
+    if (stale.length) {
+      insights.push({
+        kind: 'members_low_attendance',
+        severity: 'review',
+        title: 'Staff with no recent clock-in — possible follow-up',
+        summary: stale.map((p) => p.last
+          ? `${p.member.name} last clocked in on ${new Date(p.last).toISOString().slice(0, 10)}`
+          : `${p.member.name} has never clocked in`).join('; ')
+          + '. This may reflect leave, shift patterns or a recording gap; please review.',
+        evidence: {
+          members: stale.map((p) => ({
+            memberId: p.member.id, name: p.member.name, externalId: p.member.external_id,
+            lastClockIn: p.last ? new Date(p.last).toISOString() : null,
+          })),
+        },
+      });
+    }
+    const late = clockIns.filter((r) => r.status === 'late');
+    if (late.length) {
+      insights.push({
+        kind: 'late_clock_ins',
+        severity: pct(late.length, clockIns.length) >= 30 ? 'review' : 'info',
+        title: 'Late clock-ins',
+        summary: `${late.length} of ${clockIns.length} clock-ins (${pct(late.length, clockIns.length)}%) were marked late against shift start. Review shift times and grace periods before drawing conclusions about individuals.`,
+        evidence: { attendanceIds: late.slice(0, 20).map((r) => r.id), lateCount: late.length, clockInCount: clockIns.length },
+      });
+    }
+  }
+
+  // Course / team turnout
+  const turnout = groups.map((g) => {
+    if (institution) {
+      const groupSessions = sessions.filter((s) => s.course_id === g.id);
+      const expected = groupSessions.length * (g.memberCount ?? 0);
+      const actual = new Set(usable
+        .filter((r) => r.session_id && sessionCourse.get(r.session_id) === g.id)
+        .map((r) => `${r.member_id}|${r.session_id}`)).size;
+      return { group: g, sessions: groupSessions.length, expected, actual, rate: pct(actual, expected) };
+    }
+    const memberIds = new Set(teamMembers.filter((t) => t.team_id === g.id).map((t) => t.member_id));
+    const recent = new Set(usable
+      .filter((r) => r.kind === 'clock_in' && memberIds.has(r.member_id) && now - ts(r) <= 30 * 86400000)
+      .map((r) => r.member_id)).size;
+    return { group: g, sessions: 0, expected: g.memberCount ?? 0, actual: recent, rate: pct(recent, g.memberCount ?? 0) };
+  }).filter((t) => t.expected >= 1 && (institution ? t.sessions >= 1 : true));
+  const lowTurnout = turnout.filter((t) => t.rate < 50).sort((a, b) => a.rate - b.rate).slice(0, 5);
+  if (lowTurnout.length) {
+    insights.push({
+      kind: 'groups_low_turnout',
+      severity: 'review',
+      title: institution ? 'Courses with low turnout' : 'Teams with low recent clock-in turnout',
+      summary: lowTurnout.map((t) => institution
+        ? `${t.group.name}: ${t.actual} attendances from ${t.sessions} session(s) with ${t.group.memberCount} enrolled (${t.rate}% of possible)`
+        : `${t.group.name}: ${t.actual} of ${t.expected} staff clocked in during the last 30 days (${t.rate}%)`).join('; ')
+        + '. Check timetabling, session setup and recording before concluding engagement is low.',
+      evidence: {
+        groups: lowTurnout.map((t) => ({
+          groupId: t.group.id, name: t.group.name, sessions: t.sessions,
+          memberCount: t.group.memberCount ?? 0, actual: t.actual, expected: t.expected, turnoutPercent: t.rate,
+        })),
+      },
+    });
+  }
+
+  // Stale open sessions
+  const staleSessions = sessions.filter((s) =>
+    s.is_active && now - new Date(s.start_time).getTime() > 12 * 3600000);
+  if (staleSessions.length) {
+    insights.push({
+      kind: 'stale_open_sessions',
+      severity: 'review',
+      title: 'Sessions still open from earlier',
+      summary: `${staleSessions.length} session(s) are still marked open more than 12 hours after starting (oldest started ${String(staleSessions.map((s) => s.start_time).sort()[0]).slice(0, 10)}). Ending stale sessions keeps attendance reports and live boards accurate.`,
+      evidence: { sessionIds: staleSessions.slice(0, 20).map((s) => s.id), staleCount: staleSessions.length },
+    });
+  }
+
+  // Overall summary — always when any data exists
+  const byStatus = {};
+  for (const r of records) byStatus[r.status] = (byStatus[r.status] ?? 0) + 1;
+  const attendedMembers = new Set(usable.map((r) => r.member_id)).size;
+  insights.push({
+    kind: 'attendance_summary',
+    severity: 'info',
+    title: 'Attendance summary',
+    summary: records.length
+      ? `${records.length} attendance record(s) across ${sessions.length} session(s); ${attendedMembers} of ${members.length} ${memberWord} have at least one record. Breakdown: `
+        + Object.entries(byStatus).map(([s, n]) => `${s} ${n}`).join(', ') + '.'
+      : `${members.length} ${memberWord} registered and ${sessions.length} session(s) created, but no attendance records yet. Insights will build as sign-ins are recorded.`,
+    evidence: {
+      attendanceRecords: records.length, sessions: sessions.length, members: members.length,
+      membersWithRecords: attendedMembers, byStatus,
+      groups: groups.length, enrollments: enrollments.length,
+    },
+  });
+
+  // Recent activity trend
+  if (records.length >= 3) {
+    const day = 86400000;
+    const inWindow = (from, to) => usable.filter((r) => now - ts(r) >= from && now - ts(r) < to).length;
+    const last7 = inWindow(0, 7 * day), prev7 = inWindow(7 * day, 14 * day);
+    const last30 = inWindow(0, 30 * day), prev30 = inWindow(30 * day, 60 * day);
+    const latest = Math.max(...usable.map(ts));
+    insights.push({
+      kind: 'recent_activity_trend',
+      severity: last30 === 0 ? 'review' : 'info',
+      title: 'Recent activity trend',
+      summary: last30 === 0
+        ? `No attendance recorded in the last 30 days; the most recent record is from ${new Date(latest).toISOString().slice(0, 10)}. If classes or shifts are running, check that sessions are being opened and sign-ins recorded.`
+        : `${last7} record(s) in the last 7 days (previous 7 days: ${prev7}); ${last30} in the last 30 days (previous 30 days: ${prev30}).`,
+      evidence: { last7Days: last7, previous7Days: prev7, last30Days: last30, previous30Days: prev30, latestRecordAt: new Date(latest).toISOString() },
+    });
+  }
+
+  // Data quality / signal coverage — honest limits on proxy detection
+  if (records.length) {
+    const manual = records.filter((r) => r.status === 'manual' || r.is_manual_override).length;
+    const noDevice = records.filter((r) => !r.device_signal_hash).length;
+    const passkey = records.filter((r) => r.passkey_verified).length;
+    const noCredential = members.filter((m) => !m.credential_id).length;
+    if (pct(manual, records.length) >= 50 || pct(noDevice, records.length) >= 50 || passkey === 0) {
+      insights.push({
+        kind: 'data_quality_signals',
+        severity: 'info',
+        title: 'Verification signals are limited in current records',
+        summary: `${manual} of ${records.length} records are manual, ${noDevice} have no device signal, and ${passkey} were passkey-verified; ${noCredential} of ${members.length} ${memberWord} have no passkey enrolled. Proxy-pattern detection needs device and passkey signals, so treat the absence of anomaly insights as limited evidence, not proof that no proxy sign-in occurred.`,
+        evidence: {
+          attendanceRecords: records.length, manualRecords: manual, recordsWithoutDeviceSignal: noDevice,
+          passkeyVerifiedRecords: passkey, membersWithoutPasskey: noCredential, members: members.length,
+        },
+      });
+    }
+  }
+
+  return insights;
+}
+
 function groupBy(rows, key) {
   const out = {};
   for (const r of rows) (out[r[key]] ??= []).push(r);
