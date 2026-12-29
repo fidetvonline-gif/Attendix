@@ -30,11 +30,8 @@ Public/member screens (no staff account needed, organisation invite code):
   (migration 0004 unique index) — duplicates are refused. Existing
   institution accounts link their profile code once from the dashboard.
 - Student/staff self-registration, passkey enrolment, registration PDF.
-  Student flow: search school name → click your institution (schools only:
-  817 NBTE schools — polytechnics, colleges of nursing/health technology,
-  allied institutions — plus 355 NUC-approved universities = 1,172 schools,
-  labelled by regulator; skills training centres, master craft persons and
-  vocational enterprise institutions are excluded) →
+  Student flow: search school name → click your institution (all 3,668 NBTE-register
+  institutions plus NUC-approved universities, labelled by regulator) →
   approved department → approved programme (accreditation status shown) →
   level (ND1/ND2, HND1/HND2, or 100–500 Level for universities) → session →
   semester → registered courses from the NBTE curriculum where sourced

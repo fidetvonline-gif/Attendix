@@ -6,45 +6,6 @@
 //    technical institutions, ND/HND and related awards.
 //  - NUC (National Universities Commission): universities, degree programmes.
 // Level options depend on the programme the student chooses.
-//
-// Schools only: the NBTE register also lists skills training centres,
-// master craft persons and vocational enterprise institutions. Those are
-// not schools and must never appear in institution search/pickers or be
-// able to register an institution account. This shared filter is applied
-// at data load AND inside search/profile-code lookup, so a future harvest
-// stays filtered even if the raw dataset contains non-schools again.
-
-export const SCHOOL_INSTITUTION_TYPES = [
-  'Polytechnic',
-  'College of Nursing',
-  'College of Health Technology',
-  'Allied Institution',
-  'University',
-];
-
-export const NON_SCHOOL_INSTITUTION_TYPES = [
-  'Skills Training Centre',
-  'Master Craft Person',
-  'Vocational Enterprise Institution',
-];
-
-export const SCHOOLS_ONLY_MESSAGE =
-  'Only schools can register on Attendix — polytechnics, colleges of nursing, '
-  + 'colleges of health technology, allied institutions and universities. '
-  + 'Skills training centres, master craft persons and vocational enterprise '
-  + 'institutions are not included.';
-
-/** True for polytechnics, colleges, allied institutions and universities. */
-export function isSchoolInstitution(inst) {
-  if (!inst) return false;
-  if (inst.regulator === 'NUC') return true;
-  const type = String(inst.t ?? inst.type ?? '').trim();
-  return SCHOOL_INSTITUTION_TYPES.includes(type);
-}
-
-export function filterSchoolInstitutions(index = []) {
-  return index.filter(isSchoolInstitution);
-}
 
 export const AWARD_PREFIXES = [
   'HND', 'ND', 'NID', 'HID', 'NVC', 'ANTC', 'ANBC', 'P-HND', 'PGD',
@@ -123,15 +84,13 @@ export function sessionOptions(now = new Date()) {
   return sessions;
 }
 
-/** Search the combined institution index (NBTE compact rows + universities).
- *  Schools only — non-school NBTE entries are always excluded. */
+/** Search the combined institution index (NBTE compact rows + universities). */
 export function searchInstitutions(index = [], query = '', limit = 30) {
   const q = query.trim().toLowerCase();
   if (q.length < 2) return [];
   const terms = q.split(/\s+/);
   const scored = [];
   for (const inst of index) {
-    if (!isSchoolInstitution(inst)) continue;
     const haystack = `${inst.n} ${inst.s ?? ''} ${inst.t ?? ''}`.toLowerCase();
     if (!terms.every((t) => haystack.includes(t))) continue;
     let score = 0;
@@ -167,37 +126,10 @@ export function normalizeProfileCode(code = '') {
 export function profileCodeOf(inst) {
   return String(inst?.id ?? inst?.i ?? '').trim();
 }
-/** School lookup by profile code; non-schools never resolve as schools. */
 export function findInstitutionByProfileCode(index = [], regulator, code) {
   const wanted = normalizeProfileCode(code);
   if (!wanted) return null;
   return index.find((inst) =>
-    isSchoolInstitution(inst)
-    && (!regulator || inst.regulator === regulator)
-    && normalizeProfileCode(profileCodeOf(inst)) === wanted) ?? null;
-}
-
-/**
- * Classify a profile code against the full (unfiltered) index so setup can
- * explain a skills-centre code instead of a silent "not found".
- * Returns { status: 'school' | 'non-school' | 'not-found', institution }.
- */
-export function classifyProfileCode(index = [], regulator, code) {
-  const wanted = normalizeProfileCode(code);
-  if (!wanted) return { status: 'not-found', institution: null };
-  const institution = index.find((inst) =>
     (!regulator || inst.regulator === regulator)
     && normalizeProfileCode(profileCodeOf(inst)) === wanted) ?? null;
-  if (!institution) return { status: 'not-found', institution: null };
-  return {
-    status: isSchoolInstitution(institution) ? 'school' : 'non-school',
-    institution,
-  };
-}
-
-/** Clear setup/link error for a non-school profile code. */
-export function nonSchoolProfileMessage(institution) {
-  const type = institution?.t ?? institution?.type ?? 'non-school institution';
-  const name = institution?.n ?? institution?.name;
-  return `${name ? `${name} is listed by NBTE as a ${type}. ` : ''}${SCHOOLS_ONLY_MESSAGE}`;
 }
