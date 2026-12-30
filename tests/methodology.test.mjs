@@ -28,7 +28,7 @@ test('methodology v2 covers the full scholarly structure', () => {
 test('methodology numbers match the built system', () => {
   for (const fact of [
     '300-metre', '30-second', '3,668', '208 polytechnics', '5,166',
-    '355', '742 courses', '20 programmes', '100253', 'PBKDF2',
+    '355', '786 courses', '21 programmes', '100253', 'PBKDF2',
     '100,000 iterations', 'Attendix_Scientific_Methodology.pdf',
   ]) assert.ok(page.includes(fact), `missing fact: ${fact}`);
 });

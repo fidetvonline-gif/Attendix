@@ -1804,7 +1804,7 @@
     "ND Public Administration": {
       "sourceTitle": "ND Public Administration",
       "sourceUrl": "https://www.digitalnbte.nbte.gov.ng/Public/DownloadCurriculum/S04fedc9daeec4fb896bcef478abbc8bb.pdf",
-      "courseCount": 40,
+      "courseCount": 46,
       "levels": {
         "ND1": {
           "First": [
@@ -1856,6 +1856,21 @@
             {
               "code": "GNS 101",
               "title": "Use of English I",
+              "creditUnits": 2
+            },
+            {
+              "code": "CEM 114",
+              "title": "General Principles of Law",
+              "creditUnits": 2
+            },
+            {
+              "code": "LIB 111",
+              "title": "Use of Library",
+              "creditUnits": 0
+            },
+            {
+              "code": "GNS 111",
+              "title": "Citizenship Education I",
               "creditUnits": 2
             }
           ],
@@ -1914,6 +1929,11 @@
               "code": "ENT 126",
               "title": "Introduction to Entrepreneurship I",
               "creditUnits": 3
+            },
+            {
+              "code": "GNS 121",
+              "title": "Citizenship Education II",
+              "creditUnits": 2
             }
           ]
         },
@@ -1968,6 +1988,11 @@
               "code": "ENT 216",
               "title": "Introduction to Entrepreneurship II",
               "creditUnits": 3
+            },
+            {
+              "code": "MSQ 221",
+              "title": "Mandatory Skills Qualification",
+              "creditUnits": 0
             }
           ],
           "Second": [
@@ -2015,6 +2040,11 @@
               "code": "GNS 202",
               "title": "Communication in English II",
               "creditUnits": 2
+            },
+            {
+              "code": "MSQ 222",
+              "title": "Mandatory Skills Qualification",
+              "creditUnits": 0
             }
           ]
         }
@@ -4101,6 +4131,216 @@
         }
       },
       "note": "Curriculum table gives L/P/Total contact hours only, no CU column; creditUnits null rather than invented."
+    },
+    "ND Renewable Energy Technology": {
+      "sourceTitle": "ND Renewable Energy Technology",
+      "sourceUrl": null,
+      "courseCount": 38,
+      "levels": {
+        "ND1": {
+          "First": [
+            {
+              "code": "GNS 101",
+              "title": "Use of English I",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 111",
+              "title": "Citizenship Education I",
+              "creditUnits": 2
+            },
+            {
+              "code": "MTH 112",
+              "title": "Algebra and Elementary Trigonometry",
+              "creditUnits": 2
+            },
+            {
+              "code": "COM 111",
+              "title": "Introduction to Computing",
+              "creditUnits": 3
+            },
+            {
+              "code": "MEC 111",
+              "title": "Technical Drawing I",
+              "creditUnits": 3
+            },
+            {
+              "code": "MEC 113",
+              "title": "Basic Workshop Technology & Practice",
+              "creditUnits": 3
+            },
+            {
+              "code": "EEC 114",
+              "title": "Electrical Engineering Science I",
+              "creditUnits": 3
+            },
+            {
+              "code": "RET 111",
+              "title": "Introduction to Renewable Energy",
+              "creditUnits": 3
+            },
+            {
+              "code": "RET 112",
+              "title": "Physics of RE Systems",
+              "creditUnits": 3
+            },
+            {
+              "code": "RET 113",
+              "title": "Chemistry for RE Systems",
+              "creditUnits": 3
+            }
+          ],
+          "Second": [
+            {
+              "code": "GNS 102",
+              "title": "Communication in English I",
+              "creditUnits": 2
+            },
+            {
+              "code": "GNS 121",
+              "title": "Citizenship Education II",
+              "creditUnits": 2
+            },
+            {
+              "code": "ENT 126",
+              "title": "Introduction to Entrepreneurship I",
+              "creditUnits": 3
+            },
+            {
+              "code": "MTH 211",
+              "title": "Calculus",
+              "creditUnits": 2
+            },
+            {
+              "code": "MEC 122",
+              "title": "Thermodynamics I",
+              "creditUnits": 3
+            },
+            {
+              "code": "MEC 121",
+              "title": "Engineering Graphics",
+              "creditUnits": 3
+            },
+            {
+              "code": "EEC 123",
+              "title": "Electronics I",
+              "creditUnits": 3
+            },
+            {
+              "code": "EEC 124",
+              "title": "Electrical Engineering Science II",
+              "creditUnits": 3
+            },
+            {
+              "code": "EEC 125",
+              "title": "Use of Instruments",
+              "creditUnits": 2
+            },
+            {
+              "code": "RET 121",
+              "title": "Renewable Energy and Environment",
+              "creditUnits": 3
+            },
+            {
+              "code": "RET 122",
+              "title": "Introduction to Digital Electronics",
+              "creditUnits": 3
+            }
+          ]
+        },
+        "ND2": {
+          "First": [
+            {
+              "code": "GNS 202",
+              "title": "Communication in English II",
+              "creditUnits": 2
+            },
+            {
+              "code": "ENT 216",
+              "title": "Introduction to Entrepreneurship II",
+              "creditUnits": 3
+            },
+            {
+              "code": "MTH 122",
+              "title": "Trigonometry and Analytical Geometry",
+              "creditUnits": 2
+            },
+            {
+              "code": "MEC 214",
+              "title": "Fluid Mechanics",
+              "creditUnits": 3
+            },
+            {
+              "code": "RET 211",
+              "title": "Renewable Energy Installation and Maintenance I",
+              "creditUnits": 3
+            },
+            {
+              "code": "RET 212",
+              "title": "Renewable Energy Technology & Application I",
+              "creditUnits": 3
+            },
+            {
+              "code": "RET 213",
+              "title": "Research Methodology in RE",
+              "creditUnits": 2
+            },
+            {
+              "code": "RET 214",
+              "title": "Introduction to RE Application Packages",
+              "creditUnits": 3
+            },
+            {
+              "code": "MSQ 221",
+              "title": "Mandatory Skills Qualification",
+              "creditUnits": 0
+            },
+            {
+              "code": "SWE 210",
+              "title": "SIWES",
+              "creditUnits": 3
+            }
+          ],
+          "Second": [
+            {
+              "code": "RET 221",
+              "title": "Renewable Energy Installation and Maintenance II",
+              "creditUnits": 3
+            },
+            {
+              "code": "RET 222",
+              "title": "Renewable Energy Technology & Application II",
+              "creditUnits": 3
+            },
+            {
+              "code": "RET 223",
+              "title": "Emerging Technologies in RE",
+              "creditUnits": 2
+            },
+            {
+              "code": "RET 224",
+              "title": "Engineering Project Management",
+              "creditUnits": 2
+            },
+            {
+              "code": "RET 225",
+              "title": "Engineering Ethics",
+              "creditUnits": 2
+            },
+            {
+              "code": "RET 226",
+              "title": "Project",
+              "creditUnits": 4
+            },
+            {
+              "code": "MSQ 222",
+              "title": "Mandatory Skills Qualification",
+              "creditUnits": 0
+            }
+          ]
+        }
+      },
+      "sourceNote": "Courses supplied by institution upload (Renewable Energy Engineering ND curriculum CSVs), 2026-12-30."
     }
   }
 }

@@ -577,7 +577,7 @@ export function Methodology() {
                 ['Accredited programmes', '5,166 programmes across all 208 polytechnics', 'NBTE digital register'],
                 ['NUC universities', '355 approved universities (federal, state, private)', 'National Universities Commission'],
                 ['University programmes', 'Accreditation rows for 169 universities', 'NUC accreditation publications'],
-                ['NBTE curriculum courses', '742 courses across 20 programmes (ND/HND)', 'NBTE Curriculum and Course Specifications'],
+                ['NBTE curriculum courses', '786 courses across 21 programmes (ND/HND)', 'NBTE Curriculum and Course Specifications'],
               ]}
             />
             <P>
@@ -681,7 +681,7 @@ export function Methodology() {
               <li>Passkey sign-in needs a smartphone with fingerprint, face or PIN unlock and internet access; the personal-QR manual path covers members without a device, at a deliberately weaker, labelled signal strength.</li>
               <li>GPS accuracy varies by device and building; the radius-plus-accuracy rule and flag review absorb borderline cases, but indoor positioning remains an approximation, not a survey measurement.</li>
               <li>Profile-code ownership is first-claim: there is no regulator verification API, so a wrong first claim of an institution code would need manual correction, after which duplicate claims are refused.</li>
-              <li>Reference-data coverage is partial by design and labelled: accredited programmes are harvested for all 208 polytechnics, university programme rows cover 169 of 355 universities, and NBTE curriculum courses cover 20 programmes so far; the harvester extends coverage without code changes.</li>
+              <li>Reference-data coverage is partial by design and labelled: accredited programmes are harvested for all 208 polytechnics, university programme rows cover 169 of 355 universities, and NBTE curriculum courses cover 21 programmes so far; the harvester extends coverage without code changes.</li>
               <li>Student self-service course actions use the invite/school code plus matric number, consistent with the digital ID lookup; passkey-gating self-service is a planned hardening step.</li>
               <li>Future work: measured pilot evaluation with a beneficiary institution, wider curriculum coverage, offline-tolerant sign-in queuing, and regulator data feeds if NBTE/NUC publish official APIs.</li>
             </ul>

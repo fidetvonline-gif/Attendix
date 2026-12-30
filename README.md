@@ -51,7 +51,7 @@ Public/member screens (no staff account needed, organisation invite code):
   approved department → approved programme (accreditation status shown) →
   level (ND1/ND2, HND1/HND2, or 100–500 Level for universities) → session →
   semester → registered courses from the NBTE curriculum where sourced
-  (20 programmes), otherwise institution courses, honestly labelled.
+  (21 programmes), otherwise institution courses, honestly labelled.
   Curriculum courses create/find real course records and enrollments.
   If the institution has no Attendix account yet, registration explains
   that clearly and points to institution setup. Invite code remains as a
