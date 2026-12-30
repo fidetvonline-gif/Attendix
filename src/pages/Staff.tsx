@@ -1994,22 +1994,22 @@ export function Settings() {
 
 /** Important menu items per interface, in workflow order. */
 export const staffNav = (institution: boolean) => [
-  { to: '/app', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/app', label: 'Dashboard', group: 'Overview', icon: LayoutDashboard, end: true },
   institution
-    ? { to: '/app/members', label: 'Student Register', icon: Users }
-    : { to: '/app/members', label: 'Employees', icon: Users },
+    ? { to: '/app/members', label: 'Student Register', group: 'Overview', icon: Users }
+    : { to: '/app/members', label: 'Employees', group: 'Overview', icon: Users },
   institution
-    ? { to: '/app/courses', label: 'Courses', icon: GraduationCap }
-    : { to: '/app/teams', label: 'Teams & shifts', icon: CalendarClock },
+    ? { to: '/app/courses', label: 'Courses', group: 'Overview', icon: GraduationCap }
+    : { to: '/app/teams', label: 'Teams & shifts', group: 'Overview', icon: CalendarClock },
   institution
-    ? { to: '/app/sessions', label: 'Sessions', icon: Play }
-    : { to: '/app/board', label: 'Live board', icon: ClipboardList },
-  { to: '/app/history?status=flagged', label: 'Flag review', icon: Flag },
-  { to: '/app/history', label: 'History', icon: ClipboardList },
-  { to: '/app/reports', label: institution ? 'Course reports' : 'Payroll summary', icon: Download },
-  { to: '/app/insights', label: 'Insights', icon: Sparkles },
-  { to: '/app/analysis', label: 'Analysis', icon: BarChart3 },
-  { to: '/app/structure', label: institution ? 'Departments & staff' : 'Units & staff', icon: Building2 },
-  { to: '/app/audit', label: 'Audit log', icon: ShieldCheck },
-  { to: '/app/settings', label: 'Settings', icon: SettingsIcon },
+    ? { to: '/app/sessions', label: 'Sessions', group: 'Attendance', icon: Play }
+    : { to: '/app/board', label: 'Live board', group: 'Attendance', icon: ClipboardList },
+  { to: '/app/history?status=flagged', label: 'Flag review', group: 'Attendance', icon: Flag },
+  { to: '/app/history', label: 'History', group: 'Attendance', icon: ClipboardList },
+  { to: '/app/reports', label: institution ? 'Course reports' : 'Payroll summary', group: 'Reports', icon: Download },
+  { to: '/app/insights', label: 'Insights', group: 'Reports', icon: Sparkles },
+  { to: '/app/analysis', label: 'Analysis', group: 'Reports', icon: BarChart3 },
+  { to: '/app/structure', label: institution ? 'Departments & staff' : 'Units & staff', group: 'Organisation', icon: Building2 },
+  { to: '/app/audit', label: 'Audit log', group: 'Organisation', icon: ShieldCheck },
+  { to: '/app/settings', label: 'Settings', group: 'Organisation', icon: SettingsIcon },
 ];

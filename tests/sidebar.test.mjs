@@ -9,12 +9,22 @@ test('staff dashboard uses vertical sidebar, public keeps top header', () => {
   assert.ok(app.includes('function StaffShell'), 'StaffShell layout exists');
   // Desktop vertical sidebar, sticky full height, collapsible to icons.
   assert.ok(app.includes('sticky top-0 hidden h-screen shrink-0 flex-col border-r border-line bg-surface'));
-  assert.ok(app.includes("collapsed ? 'w-20' : 'w-72'"), 'collapsible widths');
+  assert.ok(app.includes("collapsed ? 'w-16' : 'w-60'"), 'compact collapsible widths');
   assert.ok(app.includes('Collapse sidebar') && app.includes('Expand sidebar'));
   // Vertical menu with icons, brand-soft active state.
   assert.ok(app.includes('aria-label="Staff dashboard menu"'));
-  assert.ok(app.includes("active ? 'bg-brand-soft text-brand'"), 'active state brand-soft/brand');
-  assert.ok(app.includes('staffNav(institution).map'), 'menu from staffNav for both interfaces');
+  assert.ok(app.includes("active ? 'bg-brand-soft font-bold text-brand"), 'active state brand-soft/brand');
+  assert.ok(app.includes('staffNav(institution)'), 'menu from staffNav for both interfaces');
+  // Compact grouped menu: dense desktop rows, 44px mobile tap targets, group headings.
+  assert.ok(app.includes('lg:min-h-[34px]') && app.includes('min-h-11'), 'dense desktop, 44px mobile rows');
+  assert.ok(app.includes('i.group'), 'grouped menu sections');
+  const staffSrc = read('src/pages/Staff.tsx');
+  for (const g of ['Overview', 'Attendance', 'Reports', 'Organisation']) {
+    assert.ok(staffSrc.includes(`group: '${g}'`), `${g} group in staffNav`);
+  }
+  const sup = read('src/pages/Super.tsx');
+  assert.ok(sup.includes("collapsed ? 'w-16' : 'w-60'"), 'Super Admin compact collapsible sidebar');
+  assert.ok(sup.includes('lg:min-h-[34px]'), 'Super Admin dense rows');
   // Logo/org at top, account + logout at bottom.
   assert.ok(app.includes('ATTENDIX') && app.includes('organisation?.invite_code'));
   assert.ok(app.includes('user.name') && app.includes('View public site') && app.includes('Logout'));

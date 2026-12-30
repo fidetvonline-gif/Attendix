@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState, type FormEvent, type ReactNode } from 'r
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity, Building2, ExternalLink, Fingerprint, LayoutDashboard, LogOut,
-  Menu, Pencil, ScrollText, Settings as SettingsIcon, ShieldCheck, Trash2, Users, X,
+  ChevronLeft, ChevronRight, Menu, Pencil, ScrollText, Settings as SettingsIcon, ShieldCheck, Trash2, Users, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
@@ -11,76 +11,100 @@ import { Card, Empty, ErrorBox, Field, Loading, Stat, btnDanger, btnPrimary, btn
 import { Avatar, OrgLogo, ProfilePictureUpload } from '@/components/profile-picture';
 
 const SUPER_NAV = [
-  { to: '/super', label: 'Platform overview', icon: LayoutDashboard, end: true },
-  { to: '/super/organisations', label: 'Organisations', icon: Building2 },
-  { to: '/super/users', label: 'Users', icon: Users },
-  { to: '/super/audit', label: 'Platform audit log', icon: ScrollText },
-  { to: '/super/health', label: 'Platform health', icon: Activity },
-  { to: '/super/settings', label: 'Super Admin settings', icon: SettingsIcon },
+  { to: '/super', label: 'Platform overview', group: 'Overview', icon: LayoutDashboard, end: true },
+  { to: '/super/organisations', label: 'Organisations', group: 'Overview', icon: Building2 },
+  { to: '/super/users', label: 'Users', group: 'Overview', icon: Users },
+  { to: '/super/audit', label: 'Platform audit log', group: 'Platform', icon: ScrollText },
+  { to: '/super/health', label: 'Platform health', group: 'Platform', icon: Activity },
+  { to: '/super/settings', label: 'Super Admin settings', group: 'Platform', icon: SettingsIcon },
 ];
 
 export function SuperShell({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate(); const location = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return localStorage.getItem('attendix-super-sidebar-collapsed') === '1'; } catch { return false; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem('attendix-super-sidebar-collapsed', collapsed ? '1' : '0'); } catch { /* private mode */ }
+  }, [collapsed]);
   useEffect(() => { setDrawerOpen(false); }, [location.pathname]);
   const doLogout = async () => { await logout(); navigate('/'); };
-  const sidebarBody = (
+  const sidebarBody = (compact: boolean) => (
     <>
-      <div className="border-b border-line px-5 py-5">
-        <Link to="/super" className="flex items-center gap-2.5" aria-label="Attendix Super Admin">
-          <span className="shrink-0 rounded-md bg-brand p-2 text-brand-text"><Fingerprint className="h-6 w-6" /></span>
-          <span className="min-w-0 leading-none">
-            <span className="block text-xl font-black italic tracking-tight">ATTENDIX</span>
-            <span className="text-[9px] font-black uppercase tracking-[0.2em] text-ink-secondary">Super Admin</span>
-          </span>
+      <div className={`border-b border-line ${compact ? 'px-2 py-3' : 'px-4 py-3'}`}>
+        <Link to="/super" className={`flex items-center gap-2.5 ${compact ? 'justify-center' : ''}`} aria-label="Attendix Super Admin">
+          <span className="shrink-0 rounded-md bg-brand p-1.5 text-brand-text"><Fingerprint className="h-5 w-5" /></span>
+          {!compact && (
+            <span className="min-w-0 leading-none">
+              <span className="block text-lg font-black italic tracking-tight">ATTENDIX</span>
+              <span className="text-[9px] font-black uppercase tracking-[0.2em] text-ink-secondary">Super Admin</span>
+            </span>
+          )}
         </Link>
-        <div className="mt-4 rounded-md border border-line bg-canvas px-3 py-2.5">
-          <p className="flex items-center gap-1.5 text-sm font-bold text-ink"><ShieldCheck className="h-4 w-4 text-brand" /> Platform oversight</p>
-          <p className="text-xs font-semibold text-ink-secondary">Every organisation on Attendix</p>
-        </div>
+        {!compact && (
+          <div className="mt-2.5 rounded-md border border-line bg-canvas px-2.5 py-1.5">
+            <p className="flex items-center gap-1.5 text-[13px] font-bold leading-tight text-ink"><ShieldCheck className="h-4 w-4 text-brand" /> Platform oversight</p>
+            <p className="text-xs font-semibold text-ink-secondary">Every organisation on Attendix</p>
+          </div>
+        )}
       </div>
-      <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Super Admin menu">
-        <p className="px-3 pb-2 text-[11px] font-black uppercase tracking-widest text-ink-secondary">Menu</p>
-        <ul className="space-y-1">
-          {SUPER_NAV.map((item) => (
-            <li key={item.to}>
-              <NavLink to={item.to} end={item.end}
-                className={({ isActive }) => `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-semibold ${isActive ? 'bg-brand-soft text-brand' : 'text-ink-secondary hover:bg-canvas hover:text-ink'}`}>
-                <item.icon className="h-5 w-5 shrink-0" />
-                <span className="truncate">{item.label}</span>
-              </NavLink>
-            </li>
-          ))}
-        </ul>
+      <nav className="min-h-0 flex-1 overflow-y-auto px-2 py-1.5" aria-label="Super Admin menu">
+        {[...new Set(SUPER_NAV.map((i) => i.group))].map((group, groupIndex) => (
+          <div key={group} className="mb-1 last:mb-0">
+            {!compact && <p className={`px-2.5 pb-1 text-[10px] font-black uppercase tracking-widest text-ink-secondary ${groupIndex === 0 ? 'pt-0' : 'pt-2.5'}`}>{group}</p>}
+            {compact && groupIndex > 0 && <div className="mx-2 my-1.5 border-t border-line" aria-hidden="true" />}
+            <ul className="space-y-0.5">
+              {SUPER_NAV.filter((i) => i.group === group).map((item) => (
+                <li key={item.to}>
+                  <NavLink to={item.to} end={item.end} title={compact ? item.label : undefined}
+                    className={({ isActive }) => `flex min-h-11 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] font-semibold lg:min-h-[34px] lg:py-1 ${compact ? 'justify-center px-0' : ''} ${isActive ? 'bg-brand-soft font-bold text-brand shadow-[inset_3px_0_0_var(--brand-primary)]' : 'text-ink-secondary hover:bg-canvas hover:text-ink'}`}>
+                    <item.icon className="h-[18px] w-[18px] shrink-0" />
+                    {!compact && <span className="truncate">{item.label}</span>}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </nav>
-      <div className="border-t border-line p-4">
-        {user && (
-          <div className="mb-3 flex min-w-0 items-center gap-2.5 px-1">
-            <Avatar name={user.name} src={user.avatar} size={40} />
+      <div className="border-t border-line p-2.5">
+        {user && (compact ? (
+          <div className="mb-2 flex justify-center" title={user.name}><Avatar name={user.name} src={user.avatar} size={32} /></div>
+        ) : (
+          <div className="mb-2 flex min-w-0 items-center gap-2 px-0.5">
+            <Avatar name={user.name} src={user.avatar} size={32} />
             <div className="min-w-0">
-              <p className="truncate text-sm font-bold text-ink">{user.name}</p>
+              <p className="truncate text-sm font-bold leading-tight text-ink">{user.name}</p>
               <p className="truncate text-xs text-ink-secondary">Super Admin{user.email ? ` · ${user.email}` : ''}</p>
             </div>
           </div>
-        )}
-        <Link to="/" className="mb-1 flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-semibold text-ink-secondary hover:bg-canvas hover:text-ink">
-          <ExternalLink className="h-5 w-5 shrink-0" /> View public site
-        </Link>
-        <button type="button" onClick={() => void doLogout()}
-          className="flex w-full items-center gap-3 rounded-md border border-line bg-surface px-3 py-2.5 text-sm font-bold text-ink hover:bg-brand-soft">
-          <LogOut className="h-5 w-5 shrink-0" /> Logout
-        </button>
+        ))}
+        <div className={compact ? 'space-y-1' : 'grid grid-cols-2 gap-2'}>
+          <Link to="/" title="View public site" className="flex min-h-11 items-center justify-center gap-1.5 rounded-md border border-line px-2 py-1.5 text-xs font-semibold text-ink-secondary hover:bg-canvas hover:text-ink lg:min-h-[34px]">
+            <ExternalLink className="h-4 w-4 shrink-0" />{!compact && 'Public site'}
+          </Link>
+          <button type="button" onClick={() => void doLogout()} title="Logout"
+            className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-2 py-1.5 text-xs font-bold text-ink hover:bg-brand-soft lg:min-h-[34px]">
+            <LogOut className="h-4 w-4 shrink-0" />{!compact && 'Logout'}
+          </button>
+        </div>
       </div>
     </>
   );
   return (
     <div className="flex min-h-screen bg-canvas font-sans text-ink">
-      <aside className="sticky top-0 hidden h-screen w-72 shrink-0 flex-col border-r border-line bg-surface lg:flex" aria-label="Super Admin sidebar">
-        {sidebarBody}
+      <aside className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r border-line bg-surface transition-[width] lg:flex ${collapsed ? 'w-16' : 'w-60'}`} aria-label="Super Admin sidebar">
+        {sidebarBody(collapsed)}
+        <button type="button" onClick={() => setCollapsed((v) => !v)}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed}
+          className="flex min-h-[34px] items-center justify-center gap-1.5 border-t border-line px-2 py-1.5 text-xs font-bold text-ink-secondary hover:bg-canvas hover:text-ink">
+          {collapsed ? <ChevronRight className="h-4 w-4" /> : <><ChevronLeft className="h-4 w-4" /> Collapse</>}
+        </button>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="sticky top-0 z-40 flex h-16 items-center gap-3 border-b border-line bg-surface px-4 lg:hidden">
+        <div className="sticky top-0 z-40 flex h-14 items-center gap-3 border-b border-line bg-surface px-4 lg:hidden">
           <button type="button" className="rounded-md border border-line bg-surface p-2" aria-label="Open Super Admin menu"
             aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)}>
             <Menu className="h-5 w-5" />
@@ -95,16 +119,16 @@ export function SuperShell({ children }: { children: ReactNode }) {
           <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Super Admin menu">
             <button type="button" aria-label="Close Super Admin menu" className="absolute inset-0 h-full w-full bg-ink/40"
               onClick={() => setDrawerOpen(false)} />
-            <aside className="relative flex h-full w-72 max-w-[85vw] flex-col border-r border-line bg-surface">
+            <aside className="relative flex h-full w-64 max-w-[85vw] flex-col border-r border-line bg-surface">
               <button type="button" aria-label="Close menu" onClick={() => setDrawerOpen(false)}
                 className="absolute right-3 top-3 rounded-md border border-line bg-surface p-1.5 text-ink-secondary">
                 <X className="h-4 w-4" />
               </button>
-              {sidebarBody}
+              {sidebarBody(false)}
             </aside>
           </div>
         )}
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-16 sm:px-6 lg:px-8 lg:py-8">{children}</main>
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 pb-10 sm:px-5 lg:px-6 lg:py-6">{children}</main>
         <footer className="border-t border-line bg-surface py-6">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 text-sm text-ink-secondary sm:px-6 lg:px-8">
             <p><strong className="text-ink">Attendix</strong> · Super Admin platform oversight</p>
