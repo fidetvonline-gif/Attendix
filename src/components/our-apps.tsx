@@ -14,7 +14,6 @@ export const OUR_APPS = [
   { name: 'UKADA', href: 'https://ukada.fidetv.online', host: 'ukada.fidetv.online', current: false },
   { name: 'SpicyCircle', href: 'https://spicycircle.fidetv.online', host: 'spicycircle.fidetv.online', current: false },
   { name: 'WhatsApp Manager', href: 'https://whatsapp.fidetv.online', host: 'whatsapp.fidetv.online', current: false },
-  { name: 'Style Hub', href: 'https://fashionstore.fidetv.online', host: 'fashionstore.fidetv.online', current: false },
   { name: 'Portfolio', href: 'https://fidelissibe.fidetv.online', host: 'fidelissibe.fidetv.online', current: false },
 ] as const;
 

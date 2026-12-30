@@ -10,7 +10,6 @@ const APPS = [
   ['UKADA', 'https://ukada.fidetv.online'],
   ['SpicyCircle', 'https://spicycircle.fidetv.online'],
   ['WhatsApp Manager', 'https://whatsapp.fidetv.online'],
-  ['Style Hub', 'https://fashionstore.fidetv.online'],
   ['Portfolio', 'https://fidelissibe.fidetv.online'],
 ];
 
@@ -21,7 +20,7 @@ test('Our Apps switcher lists all seven products and links to the index', () => 
     assert.ok(src.includes(`name: '${name}', href: '${href}'`), `${name} -> ${href}`);
   }
   // Exactly seven entries, Attendix marked current, plain links (no dead buttons).
-  assert.equal([...src.matchAll(/\{ name: '/g)].length, 7);
+  assert.equal([...src.matchAll(/\{ name: '/g)].length, 6);
   assert.ok(src.includes("name: 'Attendix'") && src.includes('current: true'));
   assert.ok(src.includes("aria-current={app.current ? 'page' : undefined}"));
   assert.ok(src.includes('href={OUR_APPS_URL}') && src.includes('href={app.href}'));
