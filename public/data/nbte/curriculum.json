@@ -1861,17 +1861,32 @@
             {
               "code": "CEM 114",
               "title": "General Principles of Law",
-              "creditUnits": 2
+              "creditUnits": 2,
+              "institutionScope": {
+                "regulator": "NBTE",
+                "profileCode": "100253",
+                "institutionName": "Federal Polytechnic, Ukana"
+              }
             },
             {
               "code": "LIB 111",
               "title": "Use of Library",
-              "creditUnits": 0
+              "creditUnits": 0,
+              "institutionScope": {
+                "regulator": "NBTE",
+                "profileCode": "100253",
+                "institutionName": "Federal Polytechnic, Ukana"
+              }
             },
             {
               "code": "GNS 111",
               "title": "Citizenship Education I",
-              "creditUnits": 2
+              "creditUnits": 2,
+              "institutionScope": {
+                "regulator": "NBTE",
+                "profileCode": "100253",
+                "institutionName": "Federal Polytechnic, Ukana"
+              }
             }
           ],
           "Second": [
@@ -1933,7 +1948,12 @@
             {
               "code": "GNS 121",
               "title": "Citizenship Education II",
-              "creditUnits": 2
+              "creditUnits": 2,
+              "institutionScope": {
+                "regulator": "NBTE",
+                "profileCode": "100253",
+                "institutionName": "Federal Polytechnic, Ukana"
+              }
             }
           ]
         },
@@ -1992,7 +2012,12 @@
             {
               "code": "MSQ 221",
               "title": "Mandatory Skills Qualification",
-              "creditUnits": 0
+              "creditUnits": 0,
+              "institutionScope": {
+                "regulator": "NBTE",
+                "profileCode": "100253",
+                "institutionName": "Federal Polytechnic, Ukana"
+              }
             }
           ],
           "Second": [
@@ -2044,11 +2069,17 @@
             {
               "code": "MSQ 222",
               "title": "Mandatory Skills Qualification",
-              "creditUnits": 0
+              "creditUnits": 0,
+              "institutionScope": {
+                "regulator": "NBTE",
+                "profileCode": "100253",
+                "institutionName": "Federal Polytechnic, Ukana"
+              }
             }
           ]
         }
-      }
+      },
+      "sourceNote": "NBTE curriculum, plus courses supplied by Federal Polytechnic, Ukana upload (2026-12-30) marked institutionScope — those additions are Federal Polytechnic, Ukana only."
     },
     "ND Statistics": {
       "sourceTitle": "ND Statistics",
@@ -4340,7 +4371,12 @@
           ]
         }
       },
-      "sourceNote": "Courses supplied by institution upload (Renewable Energy Engineering ND curriculum CSVs), 2026-12-30."
+      "sourceNote": "Courses supplied by Federal Polytechnic, Ukana upload (Renewable Energy Engineering ND curriculum CSVs), 2026-12-30. Federal Polytechnic, Ukana only — not shown to other institutions.",
+      "institutionScope": {
+        "regulator": "NBTE",
+        "profileCode": "100253",
+        "institutionName": "Federal Polytechnic, Ukana"
+      }
     }
   }
 }

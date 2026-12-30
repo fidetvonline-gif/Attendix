@@ -410,13 +410,13 @@ export function Register() {
   const deptProgrammes = departments.find((d) => d.department === form.departmentName)?.programmes ?? [];
   const levelOptions = form.programme ? levelsForProgramme(form.programme, institution?.t ?? '') : [];
   const curriculumResult = form.programme && form.yearOfStudy && form.semester
-    ? curriculumCourses(curriculum, form.programme, form.yearOfStudy, form.semester) : null;
+    ? curriculumCourses(curriculum, form.programme, form.yearOfStudy, form.semester, institution ?? org) : null;
   useEffect(() => {
     // Pre-select all curriculum courses for the chosen level/semester;
     // the student confirms by unticking any they are not registering.
     setCurriculumSelected(curriculumResult ? curriculumResult.courses.map((c: any) => c.code) : []);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form.programme, form.yearOfStudy, form.semester, curriculum]);
+  }, [form.programme, form.yearOfStudy, form.semester, curriculum, institution, org]);
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
   const enrolPasskey = async (member: Member) => {
     if (!passkeySupported()) { toast.error('Passkeys are not supported in this browser. Registration is saved; enrol on your phone browser.'); return; }
@@ -434,7 +434,7 @@ export function Register() {
     try {
       const chosenCurriculum = curriculumResult
         ? curriculumResult.courses.filter((c: any) => curriculumSelected.includes(c.code))
-          .map((c: any) => ({ code: c.code, title: c.title, creditUnits: c.creditUnits, source: 'NBTE curriculum' }))
+          .map((c: any) => ({ code: c.code, title: c.title, creditUnits: c.creditUnits, source: c.institutionScope ? 'Federal Polytechnic Ukana curriculum' : 'NBTE curriculum' }))
         : [];
       const r = await api.publicRegister(code, {
         ...form, courseIds, teamId: form.teamId || undefined,
@@ -629,6 +629,7 @@ export function Register() {
 export function CourseRegistration({ code, externalId, member }: { code: string; externalId: string; member: Member }) {
   const [rows, setRows] = useState<any[]>([]);
   const [orgCourses, setOrgCourses] = useState<Course[]>([]);
+  const [orgIdentity, setOrgIdentity] = useState<any>(null);
   const [curriculum, setCurriculum] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -649,13 +650,14 @@ export function CourseRegistration({ code, externalId, member }: { code: string;
   useEffect(() => {
     void load();
     api.publicCourses(code).then((r) => setOrgCourses(r.courses)).catch(() => {});
+    api.publicOrganisation(code).then((r) => setOrgIdentity(r.organisation)).catch(() => {});
     loadCurriculum().then(setCurriculum).catch(() => {});
   }, [load, code]);
   const units = rows.reduce((n, e) => n + (Number(e.credit_units) || 0), 0);
   const preCount = rows.filter((e) => e.status === 'pre_registered').length;
   const levelOptions = member.programme ? levelsForProgramme(member.programme, member.institution_type ?? '') : [];
   const carryResult = member.programme && carryLevel
-    ? curriculumCourses(curriculum, member.programme, carryLevel, carrySemester) : null;
+    ? curriculumCourses(curriculum, member.programme, carryLevel, carrySemester, orgIdentity ?? member) : null;
   const enrolledIds = new Set(rows.map((e) => e.course_id));
   const borrowable = orgCourses.filter((c) => !enrolledIds.has(c.id)
     && `${c.course_name} ${c.course_code ?? ''}`.toLowerCase().includes(borrowSearch.toLowerCase()));
@@ -730,7 +732,7 @@ export function CourseRegistration({ code, externalId, member }: { code: string;
                   externalId, kind: 'carryover', level: carryLevel, semester: carrySemester,
                   sessionYear: carrySession || undefined,
                   curriculumCourses: carryResult.courses.filter((c: any) => carrySelected.includes(c.code))
-                    .map((c: any) => ({ code: c.code, title: c.title, creditUnits: c.creditUnits, source: 'NBTE curriculum' })),
+                    .map((c: any) => ({ code: c.code, title: c.title, creditUnits: c.creditUnits, source: c.institutionScope ? 'Federal Polytechnic Ukana curriculum' : 'NBTE curriculum' })),
                 }), 'Carryover course(s) added to your register')}>
                 Add carryover courses ({carrySelected.length})
               </button>

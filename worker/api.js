@@ -23,6 +23,7 @@ import {
   VERIFICATION_RESEND_COOLDOWN_SECONDS,
 } from './lib/email.js';
 import { validateProfileImage } from './lib/profile-image.js';
+import { filterScopedCurriculumCourses } from './lib/nbte.js';
 
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), {
@@ -2575,7 +2576,17 @@ async function addCoursesToMember(db, org, member, input = {}) {
     await insertEnrollment(db, member.id, course.id, input);
     added.push(course.course_name);
   }
-  for (const cc of (Array.isArray(input.curriculumCourses) ? input.curriculumCourses.slice(0, 30) : [])) {
+  // Institution-scoped uploads (e.g. Federal Polytechnic, Ukana courses)
+  // are never assigned inside another institution, even if a client
+  // submits them directly.
+  const allowedCurriculum = filterScopedCurriculumCourses(
+    org,
+    input.programme ?? member.programme ?? null,
+    input.level ?? member.year_of_study ?? null,
+    input.semester ?? member.semester ?? null,
+    Array.isArray(input.curriculumCourses) ? input.curriculumCourses.slice(0, 30) : [],
+  );
+  for (const cc of allowedCurriculum) {
     const course = await findOrCreateCurriculumCourse(db, org, cc, {
       programme: input.programme ?? member.programme ?? null,
       departmentName: input.departmentName ?? member.department_name ?? null,

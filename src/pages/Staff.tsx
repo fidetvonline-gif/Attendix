@@ -721,7 +721,7 @@ export function Courses() {
     ? levelsForProgramme(form.programme, organisation?.institution_type ?? '')
     : ['ND1', 'ND2', 'HND1', 'HND2', '100 Level', '200 Level', '300 Level', '400 Level', '500 Level'];
   const curriculumResult = form.programme && form.yearOfStudy && form.semester
-    ? curriculumCourses(curriculum, form.programme, form.yearOfStudy, form.semester) : null;
+    ? curriculumCourses(curriculum, form.programme, form.yearOfStudy, form.semester, organisation) : null;
   const pickCurriculumCourse = (code: string) => {
     const c = curriculumResult?.courses.find((x: any) => x.code === code);
     if (!c) return;
@@ -940,6 +940,7 @@ function StudentIdModal({ member, organisation, enrollments, teams = [], onClose
 }
 
 function ManageStudentCourses({ member, courses, enrollments, reload, onClose }: {
+  // organisation identity comes from useAuth below for curriculum scoping
   member: Member; courses: Course[]; enrollments: any[]; reload: () => Promise<void>; onClose: () => void;
 }) {
   const [rows, setRows] = useState<any[]>(enrollments);
@@ -950,9 +951,10 @@ function ManageStudentCourses({ member, courses, enrollments, reload, onClose }:
   const [currSemester, setCurrSemester] = useState(member.semester ?? 'First');
   const [currSelected, setCurrSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const { organisation } = useAuth();
   useEffect(() => { loadCurriculum().then(setCurriculum).catch(() => {}); }, []);
   const currResult = member.programme && currLevel && currSemester
-    ? curriculumCourses(curriculum, member.programme, currLevel, currSemester) : null;
+    ? curriculumCourses(curriculum, member.programme, currLevel, currSemester, organisation) : null;
   const enrolledIds = new Set(rows.map((e) => e.course_id));
   const available = courses.filter((c) => !enrolledIds.has(c.id)
     && `${c.course_name} ${c.course_code ?? ''} ${c.department_name ?? ''}`.toLowerCase().includes(search.toLowerCase()));
@@ -1022,7 +1024,7 @@ function ManageStudentCourses({ member, courses, enrollments, reload, onClose }:
                 <button className={`${btnPrimary} mt-3`} disabled={busy || !currSelected.length}
                   onClick={() => void apply(() => api.assignMemberCourses(member.id, {
                     curriculumCourses: currResult.courses.filter((c: any) => currSelected.includes(c.code))
-                      .map((c: any) => ({ code: c.code, title: c.title, creditUnits: c.creditUnits, source: 'NBTE curriculum' })),
+                      .map((c: any) => ({ code: c.code, title: c.title, creditUnits: c.creditUnits, source: c.institutionScope ? 'Federal Polytechnic Ukana curriculum' : 'NBTE curriculum' })),
                     level: currLevel, semester: currSemester,
                     status: currLevel !== member.year_of_study ? 'carryover' : 'registered',
                   }), 'Curriculum course(s) assigned')}>

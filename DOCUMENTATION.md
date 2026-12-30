@@ -39,8 +39,11 @@ universities list, labelled by regulator. Approved departments are derived
 by grouping the institution's accredited programmes; programme shows
 accreditation status. Level depends on the programme: ND1/ND2, HND1/HND2,
 100–500 Level for university degrees. Registered courses come from NBTE
-Curriculum and Course Specifications where sourced (21 programmes, 786
-courses in `public/data/nbte/curriculum.json`, source URL per programme);
+Curriculum and Course Specifications where sourced (20 programmes, 742
+courses in `public/data/nbte/curriculum.json`, source URL per programme;
+plus 44 courses uploaded for Federal Polytechnic, Ukana only — ND Renewable
+Energy Technology and six ND Public Administration additions — scoped by
+NBTE profile code 100253 and never offered to other institutions);
 otherwise institution courses with honest labelling — courses are never
 invented. Curriculum selections find-or-create organisation course records
 (code, credit units, source labelled) and real enrollments. One passkey
