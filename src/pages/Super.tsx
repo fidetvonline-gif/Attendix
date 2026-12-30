@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { Card, Empty, ErrorBox, Field, Loading, Stat, btnDanger, btnPrimary, btnSecondary, inputCls, useAsync } from '@/components/common';
 import { Avatar, OrgLogo, ProfilePictureUpload } from '@/components/profile-picture';
+import { OurAppsSidebarLink, OurAppsSwitcher } from '@/components/our-apps';
 
 const SUPER_NAV = [
   { to: '/super', label: 'Platform overview', group: 'Overview', icon: LayoutDashboard, end: true },
@@ -90,6 +91,7 @@ export function SuperShell({ children }: { children: ReactNode }) {
             <LogOut className="h-4 w-4 shrink-0" />{!compact && 'Logout'}
           </button>
         </div>
+        <OurAppsSidebarLink compact={compact} />
       </div>
     </>
   );
@@ -130,9 +132,12 @@ export function SuperShell({ children }: { children: ReactNode }) {
         )}
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 pb-10 sm:px-5 lg:px-6 lg:py-6">{children}</main>
         <footer className="border-t border-line bg-surface py-6">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 text-sm text-ink-secondary sm:px-6 lg:px-8">
-            <p><strong className="text-ink">Attendix</strong> · Super Admin platform oversight</p>
-            <p>© {new Date().getFullYear()} FideTV Media Studio · Engineered in Nigeria</p>
+          <div className="mx-auto max-w-7xl px-4 text-sm text-ink-secondary sm:px-6 lg:px-8">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p><strong className="text-ink">Attendix</strong> · Super Admin platform oversight</p>
+              <p>© {new Date().getFullYear()} FideTV Media Studio · Engineered in Nigeria</p>
+            </div>
+            <OurAppsSwitcher className="mt-3 border-t border-line pt-3" />
           </div>
         </footer>
       </div>

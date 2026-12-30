@@ -5,6 +5,7 @@ import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from '
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { Loading } from '@/components/common';
 import { Avatar, OrgLogo } from '@/components/profile-picture';
+import { OUR_APPS_URL, OurAppsSidebarLink, OurAppsSwitcher } from '@/components/our-apps';
 import { CheckIn, Help, Home, Login, MemberId, Register, Setup, VerifyEmail } from './pages/Public';
 const Methodology = lazy(() => import('./pages/Methodology').then((m) => ({ default: m.Methodology })));
 import { AnalysisPage, Audit, CompanyBoard, Courses, Dashboard, History, InsightsPage, Members, Reports, SessionLive, Sessions, Settings, staffNav, Structure, Teams } from './pages/Staff';
@@ -57,6 +58,7 @@ function Header() {
           {PUBLIC_NAV.map((item) => (
             <NavLink key={item.to} to={item.to} className={publicLinkCls}>{item.label}</NavLink>
           ))}
+          <a href={OUR_APPS_URL} className="hidden hover:text-brand-hover lg:inline">Our Apps</a>
         </nav>
         <button className="rounded-md border border-line bg-surface p-2 md:hidden" aria-label={menuOpen ? 'Close menu' : 'Open menu'}
           aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)}>
@@ -91,6 +93,10 @@ function Header() {
                 {item.label}
               </NavLink>
             ))}
+            <a href={OUR_APPS_URL} onClick={() => setMenuOpen(false)}
+              className="flex items-center gap-1.5 rounded-md px-3 py-2.5 text-ink hover:bg-brand-soft">
+              Our Apps <ExternalLink className="h-3.5 w-3.5 text-ink-secondary" />
+            </a>
             {user
               ? <Link to={user.role === 'super_admin' && !organisation ? '/super' : '/app'} onClick={() => setMenuOpen(false)} className="rounded-md bg-brand px-3 py-2.5 font-bold text-brand-text">Open {user.role === 'super_admin' && !organisation ? 'Super Admin' : organisation?.name ?? 'dashboard'}</Link>
               : <><Link to="/login" onClick={() => setMenuOpen(false)} className="rounded-md border border-line px-3 py-2.5 font-bold">Staff sign in</Link>
@@ -218,6 +224,7 @@ function StaffShell({ children }: { children: ReactNode }) {
             {!compact && 'Logout'}
           </button>
         </div>
+        <OurAppsSidebarLink compact={compact} />
       </div>
     </>
   );
@@ -279,9 +286,12 @@ function StaffShell({ children }: { children: ReactNode }) {
           {children}
         </main>
         <footer className="border-t border-line bg-surface py-6">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 text-sm text-ink-secondary sm:px-6 lg:px-8">
-            <p><strong className="text-ink">Attendix</strong> · Passkey + 300-metre geofence + rotating codes + Artificial Intelligence insights</p>
-            <p>© {new Date().getFullYear()} FideTV Media Studio · Engineered in Nigeria</p>
+          <div className="mx-auto max-w-7xl px-4 text-sm text-ink-secondary sm:px-6 lg:px-8">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p><strong className="text-ink">Attendix</strong> · Passkey + 300-metre geofence + rotating codes + Artificial Intelligence insights</p>
+              <p>© {new Date().getFullYear()} FideTV Media Studio · Engineered in Nigeria</p>
+            </div>
+            <OurAppsSwitcher className="mt-3 border-t border-line pt-3" />
           </div>
         </footer>
       </div>
@@ -386,9 +396,12 @@ function AppContent() {
         {routes}
       </main>
       <footer className="relative border-t border-line bg-surface py-8">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 text-sm text-ink-secondary">
-          <p><strong className="text-ink">Attendix</strong> · Passkey + 300-metre geofence + rotating codes + Artificial Intelligence insights</p>
-          <p>© {new Date().getFullYear()} FideTV Media Studio · Engineered in Nigeria</p>
+        <div className="mx-auto max-w-7xl px-4 text-sm text-ink-secondary">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p><strong className="text-ink">Attendix</strong> · Passkey + 300-metre geofence + rotating codes + Artificial Intelligence insights</p>
+            <p>© {new Date().getFullYear()} FideTV Media Studio · Engineered in Nigeria</p>
+          </div>
+          <OurAppsSwitcher className="mt-3 border-t border-line pt-3" />
         </div>
       </footer>
       <Toaster position="top-center" richColors />
