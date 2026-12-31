@@ -99,7 +99,7 @@ test('company public registration, monthly payroll summary and member maintenanc
     admin: { name: 'HR', email: 'hr@example.edu.ng', password: 'secret-pass' },
   }), e2);
   const cookie = cookieOf(res); const orgInvite = (await res.json()).organisation.invite_code;
-  res = await handleApi(req('/api/teams', 'POST', { name: 'Registry', shiftStart: '00:00', graceMinutes: 100000, latitude: 5, longitude: 7 }, cookie), e2);
+  res = await handleApi(req('/api/teams', 'POST', { name: 'Registry', shiftStart: '00:00', graceMinutes: 720, latitude: 5, longitude: 7 }, cookie), e2);
   const teamId = (await res.json()).id;
   res = await handleApi(req(`/api/public/organisations/${orgInvite}/register`, 'POST', {
     name: 'Staff One', externalId: 'STF-010', departmentName: 'Registry', teamId,

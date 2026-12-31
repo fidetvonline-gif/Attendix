@@ -97,8 +97,7 @@ export function Dashboard() {
   const s = data?.stats;
   return <div className="space-y-5">
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><p className="text-xs font-black uppercase tracking-widest text-ink-secondary">{institution ? 'Institution interface' : 'Company / parastatal interface'}</p>
-      <h1 className="flex items-center gap-3 text-3xl font-black">
+      <div><h1 className="flex items-center gap-3 text-3xl font-black">
         <OrgLogo name={organisation?.name} src={organisation?.logo} size={44} />{organisation?.name}</h1>
       <p className="text-ink-secondary">Welcome, {user?.name} ({user?.role?.replace(/_/g, ' ')}). Invite code: <strong className="font-mono text-ink">{organisation?.invite_code ?? '—'}</strong>
       {institution && organisation?.profile_code && <> · {organisation.profile_regulator} profile code: <strong className="font-mono text-ink">{organisation.profile_code}</strong></>}</p></div>
@@ -112,7 +111,7 @@ export function Dashboard() {
     </div>
     <ErrorBox error={error} />
     {institution && !organisation?.profile_code && isAdminRole(user) && <LinkInstitutionProfile />}
-    {s && <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    {s && <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5">
       <Stat label={memberWord(institution)} value={s.members} />
       {institution ? <><Stat label="Courses" value={s.courses} /><Stat label="Live sessions" value={s.activeSessions} /></>
         : <><Stat label="Teams / shifts" value={s.teams} /><Stat label="Present today" value={s.presentToday} hint={`${s.lateToday} late · ${s.absentToday} not checked in`} /></>}
@@ -122,7 +121,7 @@ export function Dashboard() {
     <div className="grid gap-5 lg:grid-cols-2">
       <Card title="Recent attendance" action={<Link className="text-sm font-bold text-brand-hover" to="/app/history">View history</Link>}>
         {data?.recent?.length ? <div className="space-y-2">{data.recent.map((a) => (
-          <div key={a.id} className="flex items-center justify-between gap-2 rounded-xl border border-line px-3 py-2">
+          <div key={a.id} className="flex items-center justify-between gap-2 border-b border-line px-1 py-2 last:border-0">
             <span className="flex items-center gap-2.5 text-sm"><Avatar name={a.member_name} src={a.member_photo} size={36} /><span><strong>{a.member_name}</strong> <span className="text-ink-secondary">{a.external_id}</span><br /><span className="text-xs text-ink-secondary capitalize">{kindLabel(a.kind)} · {fmtDateTime(a.timestamp)}</span></span></span>
             <StatusBadge status={a.status} />
           </div>))}</div> : <Empty text={institution ? 'No attendance yet. Start a session to begin.' : 'No attendance yet. Employees check in from the Check-in page.'} />}
@@ -441,7 +440,7 @@ export function Structure() {
           {editingDept && <button type="button" className={btnSecondary} onClick={() => { setEditingDept(null); setDept({ ...dept, name: '' }); }}>Cancel</button>}
         </form>
         {departments.length ? <div className="space-y-2">{departments.map((d) => (
-          <div key={d.id} className="flex items-center justify-between rounded-xl border border-line px-3 py-2">
+          <div key={d.id} className="flex items-center justify-between border-b border-line px-1 py-2 last:border-0">
             <span className="text-sm"><strong>{d.name}</strong> <span className="capitalize text-ink-secondary">· {d.kind}</span></span>
             {isAdminRole(user) && <span className="flex gap-1.5">
               <button className={btnSecondary} onClick={() => { setEditingDept(d); setDept({ name: d.name, kind: d.kind }); }}><Pencil className="h-4 w-4" /> Edit</button>
@@ -891,13 +890,13 @@ export function Teams() {
     <Card title="All teams">
       {data?.teams.length ? <div className="grid gap-3 md:grid-cols-2">{data.teams.map((t) => (
 
-        <article key={t.id} className="rounded-xl border border-line p-4">
+        <article key={t.id} className="rounded-md border border-line p-4">
           <h3 className="font-black">{t.name}</h3>
-          <p className="text-sm text-ink-secondary">Shift {t.shift_start ?? '—'}–{t.shift_end ?? '—'} · grace {t.grace_minutes ?? 10} min · radius {t.radius_m ?? 300} m{t.latitude == null ? ' · location not set' : ''} · {(data?.teamMembers ?? []).filter((m: any) => m.team_id === t.id).length} employees</p>
+          <p className="text-sm text-ink-secondary">Shift {t.shift_start ?? '—'}–{t.shift_end ?? '—'} · grace {t.grace_minutes ?? 10} min · radius {t.radius_m ?? 300} m{t.latitude == null ? ' · workplace location not set — geofence cannot be checked' : ''} · {(data?.teamMembers ?? []).filter((m: any) => m.team_id === t.id).length} employees</p>
           <div className="mt-3 flex gap-2">
             <Link className={btnPrimary} to="/app/board">Live board</Link>
             <button className={btnSecondary} onClick={() => { setEditing(t); setForm({ name: t.name, shiftStart: t.shift_start ?? '08:00', shiftEnd: t.shift_end ?? '16:00', graceMinutes: String(t.grace_minutes ?? 10), managerId: t.manager_id ?? '', departmentId: (t as any).department_id ?? '', latitude: t.latitude == null ? '' : String(t.latitude), longitude: t.longitude == null ? '' : String(t.longitude) }); }}>Edit</button>
-            <button className={btnDanger} onClick={async () => { if (confirm(`Delete ${t.name}?`)) { await api.deleteTeam(t.id); await reload(); } }}><Trash2 className="h-4 w-4" /></button>
+            <button className={btnDanger} aria-label={`Delete ${t.name}`} onClick={async () => { if (confirm(`Delete ${t.name}? Employees keep their records; the team/shift is removed.`)) { await api.deleteTeam(t.id); await reload(); } }}><Trash2 className="h-4 w-4" /></button>
           </div>
         </article>))}</div> : <Empty text="No teams yet. Add the first team/shift above." />}
     </Card>
@@ -1575,7 +1574,7 @@ export function CompanyBoard() {
   const [teams, setTeams] = useState<Team[]>([]); const [error, setError] = useState<unknown>(null);
   const load = useCallback(async () => {
     try {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(new Date());
       const [m, a, t] = await Promise.all([api.members(), api.attendance({ from: today, to: today }), api.teams()]);
       setMembers(m.members); setAttendance(a.attendance); setTeams(t.teams); setError(null);
     } catch (e) { setError(e); }
@@ -1587,10 +1586,10 @@ export function CompanyBoard() {
   const present = members.filter((m) => ['present', 'verified', 'manual'].includes(byMember.get(m.id)?.status ?? ''));
   const late = members.filter((m) => byMember.get(m.id)?.status === 'late');
   const flagged = attendance.filter((a) => a.status === 'flagged');
-  const absent = members.filter((m) => !byMember.has(m.id));
+  const absent = members.filter((m) => !present.includes(m) && !late.includes(m));
   const list = (title: string, rows: Member[]) => <Card title={`${title} (${rows.length})`}>
     {rows.length ? <div className="space-y-2">{rows.map((m) => { const a = byMember.get(m.id); return (
-      <div key={m.id} className="flex items-center justify-between rounded-xl border border-line px-3 py-2">
+      <div key={m.id} className="flex items-center justify-between border-b border-line px-1 py-2 last:border-0">
         <span className="flex items-center gap-2.5 text-sm"><Avatar name={m.name} src={m.photo} size={36} /><span><strong>{m.name}</strong> <span className="text-ink-secondary">{m.external_id}</span>{a && <><br /><span className="text-xs text-ink-secondary">{a.team_name ?? ''} · {fmtDateTime(a.timestamp)}</span></>}</span></span>
         {a ? <StatusBadge status={a.status} /> : <StatusBadge status="absent" />}
       </div>); })}</div> : <Empty text="Nobody here right now." />}
@@ -1697,7 +1696,7 @@ export function History() {
 
 export function Reports() {
   const institution = isInstitution();
-  const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [month, setMonth] = useState(new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(new Date()).slice(0, 7));
   const course = useAsync(() => institution ? api.courseAttendance() : Promise.resolve({ courseAttendance: [] }), [institution]);
   const monthly = useAsync(() => institution ? Promise.resolve({ month, summary: [] }) : api.monthly(month), [institution, month]);
   if (institution) {

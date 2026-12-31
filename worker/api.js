@@ -8,7 +8,7 @@ import {
   rotatingCode, isCodeValid, sha256Hex, randomId, b64url,
 } from './lib/auth.js';
 import {
-  DEFAULT_RADIUS_M, haversineMeters, evaluateAttempt, clockInStatus,
+  DEFAULT_RADIUS_M, haversineMeters, evaluateAttempt, clockInStatus, lagosDateString, lagosDateOfTimestamp,
   detectAnomalies, buildAnalyticsInsights, toCsv,
   resolveBypassReason, parseMemberQr, buildAnalysis,
 } from './lib/core.js';
@@ -40,6 +40,48 @@ async function allWithCourseCode(db, sql, ...params) {
 async function firstWithCourseCode(db, sql, ...params) {
   try { return await db.prepare(sql).bind(...params).first(); }
   catch { return db.prepare(stripCourseCode(sql)).bind(...params).first(); }
+}
+
+/** Validate/normalise a team/shift payload. Empty-string ids from forms
+ *  become NULL; returns { error } or clean fields (undefined = untouched). */
+function readTeam(body, { partial = false } = {}) {
+  const out = {};
+  const time = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+  if (!partial || body.name !== undefined) {
+    out.name = String(body.name ?? '').trim();
+    if (!out.name) return { error: 'Team / shift name is required' };
+  }
+  for (const [key, col] of [['shiftStart', 'shift_start'], ['shiftEnd', 'shift_end']]) {
+    if (body[key] !== undefined) {
+      if (body[key] && !time(body[key])) return { error: 'Shift times must look like 08:00' };
+      out[col] = body[key] || null;
+    }
+  }
+  if (body.graceMinutes !== undefined) {
+    const g = Number(body.graceMinutes);
+    if (!Number.isInteger(g) || g < 0 || g > 720) return { error: 'Grace minutes must be between 0 and 720' };
+    out.grace_minutes = g;
+  }
+  if (body.radiusM !== undefined) {
+    const r = Number(body.radiusM);
+    if (!Number.isFinite(r) || r < 50 || r > 2000) return { error: 'Geofence radius must be between 50 and 2000 metres' };
+    out.radius_m = Math.round(r);
+  }
+  const hasLat = body.latitude !== undefined && body.latitude !== '' && body.latitude !== null;
+  const hasLng = body.longitude !== undefined && body.longitude !== '' && body.longitude !== null;
+  if (hasLat !== hasLng) return { error: 'Workplace location needs both latitude and longitude — use “Use workplace location”' };
+  if (hasLat) {
+    const lat = Number(body.latitude); const lng = Number(body.longitude);
+    if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) {
+      return { error: 'Workplace location is not valid' };
+    }
+    out.latitude = lat; out.longitude = lng;
+  } else if (body.latitude !== undefined || body.longitude !== undefined) {
+    out.latitude = null; out.longitude = null;
+  }
+  if (body.departmentId !== undefined) out.department_id = body.departmentId || null;
+  if (body.managerId !== undefined) out.manager_id = body.managerId || null;
+  return { fields: out };
 }
 
 export async function handleApi(request, env) {
@@ -727,16 +769,21 @@ export async function handleApi(request, env) {
     }
     if (path === 'teams' && method === 'POST') {
       const denied = requireRole('admin', 'manager'); if (denied) return denied;
-      if (!body.name) return fail(400, 'name required');
+      const { fields, error } = readTeam(body);
+      if (error) return fail(400, error);
+      if (fields.department_id && !(await db.prepare('SELECT id FROM departments WHERE id=? AND organisation_id=?')
+        .bind(fields.department_id, auth.organisationId).first())) return fail(400, 'Department / unit not found in this organisation');
+      if (fields.manager_id && !(await db.prepare('SELECT id FROM users WHERE id=? AND organisation_id=?')
+        .bind(fields.manager_id, auth.organisationId).first())) return fail(400, 'Manager not found in this organisation');
       const id = randomId();
       await db.prepare(`INSERT INTO teams (id,organisation_id,department_id,manager_id,name,shift_start,
           shift_end,grace_minutes,latitude,longitude,radius_m) VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
-        .bind(id, auth.organisationId, body.departmentId ?? null,
-          body.managerId ?? (auth.role === 'manager' ? auth.sub : null), body.name,
-          body.shiftStart ?? null, body.shiftEnd ?? null, body.graceMinutes ?? 10,
-          body.latitude ?? null, body.longitude ?? null, body.radiusM ?? DEFAULT_RADIUS_M).run();
+        .bind(id, auth.organisationId, fields.department_id ?? null,
+          fields.manager_id ?? (auth.role === 'manager' ? auth.sub : null), fields.name,
+          fields.shift_start ?? null, fields.shift_end ?? null, fields.grace_minutes ?? 10,
+          fields.latitude ?? null, fields.longitude ?? null, fields.radius_m ?? DEFAULT_RADIUS_M).run();
       await audit('team.created', 'team', id,
-        { name: body.name, shiftStart: body.shiftStart ?? null, shiftEnd: body.shiftEnd ?? null });
+        { name: fields.name, shiftStart: fields.shift_start ?? null, shiftEnd: fields.shift_end ?? null });
       return json({ id }, 201);
     }
     if (path === 'teams' && method === 'GET') {
@@ -803,11 +850,15 @@ export async function handleApi(request, env) {
           db.prepare('INSERT OR IGNORE INTO enrollments (id,member_id,course_id) VALUES (?,?,?)')
             .bind(randomId(), id, courseId)),
       ];
-      for (const tid of teamIds) statements.push(
+      const validTeamIds = teamIds.length
+        ? (await db.prepare(`SELECT id FROM teams WHERE organisation_id=? AND id IN (${teamIds.map(() => '?').join(',')})`)
+            .bind(auth.organisationId, ...teamIds).all()).results.map((t) => t.id)
+        : [];
+      for (const tid of validTeamIds) statements.push(
         db.prepare('INSERT OR IGNORE INTO team_members (id,member_id,team_id) VALUES (?,?,?)')
           .bind(randomId(), id, tid));
       await db.batch(statements);
-      await audit('member.created', 'member', id, { name, externalId, courseCount: courseIds.length, teamAssigned: teamIds.length > 0, source: 'staff' });
+      await audit('member.created', 'member', id, { name, externalId, courseCount: courseIds.length, teamAssigned: validTeamIds.length > 0, source: 'staff' });
       return json({ id }, 201);
     }
     if (path === 'members' && method === 'GET') {
@@ -1186,7 +1237,8 @@ export async function handleApi(request, env) {
       }
       const last = await db.prepare(
         `SELECT kind FROM attendance WHERE member_id=? AND team_id=? AND kind IN ('clock_in','clock_out')
-         AND date(timestamp)=date('now') ORDER BY timestamp DESC LIMIT 1`)
+         AND status<>'blocked' AND timestamp>=datetime('now','-18 hours')
+         ORDER BY timestamp DESC LIMIT 1`)
         .bind(memberId, teamId).first();
       const kind = last?.kind === 'clock_in' ? 'clock_out' : 'clock_in';
       const status = kind === 'clock_in'
@@ -1266,7 +1318,7 @@ export async function handleApi(request, env) {
       }
       if (statements.length) await db.batch(statements);
       await audit('member.created', 'member', id,
-        { name, externalId, courseCount: courseIds.length + curriculumEnrolled, curriculumCourseCount: curriculumEnrolled, institutionName: body.institutionName ?? null, programme: body.programme ?? null, teamAssigned: teamIds.length > 0, source: 'public-self-registration' },
+        { name, externalId, courseCount: courseIds.length + curriculumEnrolled, curriculumCourseCount: curriculumEnrolled, institutionName: body.institutionName ?? null, programme: body.programme ?? null, teamAssigned: statements.length > 0, source: 'public-self-registration' },
         { organisationId: org.id, actorId: null });
       return json({ member: { id, name, external_id: externalId, passkey_enrolled: 0,
           programme: body.programme ?? null, year_of_study: body.yearOfStudy ?? null,
@@ -1437,9 +1489,9 @@ export async function handleApi(request, env) {
         one('SELECT COUNT(*) n FROM departments WHERE organisation_id=?', orgId),
         one('SELECT COUNT(*) n FROM sessions WHERE organisation_id=? AND is_active=1', orgId),
         one("SELECT COUNT(*) n FROM attendance WHERE organisation_id=? AND status='flagged'", orgId),
-        one("SELECT COUNT(*) n FROM attendance WHERE organisation_id=? AND date(timestamp)=date('now')", orgId),
-        one("SELECT COUNT(DISTINCT member_id) n FROM attendance WHERE organisation_id=? AND date(timestamp)=date('now') AND kind='clock_in' AND status IN ('present','verified','manual')", orgId),
-        one("SELECT COUNT(DISTINCT member_id) n FROM attendance WHERE organisation_id=? AND date(timestamp)=date('now') AND kind='clock_in' AND status='late'", orgId),
+        one("SELECT COUNT(*) n FROM attendance WHERE organisation_id=? AND date(timestamp,'+1 hour')=date('now','+1 hour')", orgId),
+        one("SELECT COUNT(DISTINCT member_id) n FROM attendance WHERE organisation_id=? AND date(timestamp,'+1 hour')=date('now','+1 hour') AND kind='clock_in' AND status IN ('present','verified','manual')", orgId),
+        one("SELECT COUNT(DISTINCT member_id) n FROM attendance WHERE organisation_id=? AND date(timestamp,'+1 hour')=date('now','+1 hour') AND kind='clock_in' AND status='late'", orgId),
       ]);
       let recent;
       try {
@@ -1507,8 +1559,8 @@ export async function handleApi(request, env) {
       const params = [auth.organisationId];
       if (status) { sql += ' AND a.status=?'; params.push(status); }
       if (kind) { sql += ' AND a.kind=?'; params.push(kind); }
-      if (from) { sql += ' AND date(a.timestamp)>=date(?)'; params.push(from); }
-      if (to) { sql += ' AND date(a.timestamp)<=date(?)'; params.push(to); }
+      if (from) { sql += " AND date(a.timestamp,'+1 hour')>=date(?)"; params.push(from); }
+      if (to) { sql += " AND date(a.timestamp,'+1 hour')<=date(?)"; params.push(to); }
       if (search) { sql += ' AND (m.name LIKE ? OR m.external_id LIKE ?)'; params.push(`%${search}%`, `%${search}%`); }
       sql += ' ORDER BY a.timestamp DESC LIMIT 1000';
       let results;
@@ -1564,16 +1616,16 @@ export async function handleApi(request, env) {
     }
     if (path === 'reports/monthly' && method === 'GET') {
       const denied = requireRole('admin','manager'); if (denied) return denied;
-      const month = url.searchParams.get('month') || new Date().toISOString().slice(0, 7);
+      const month = url.searchParams.get('month') || lagosDateString().slice(0, 7);
       const { results } = await db.prepare(
         `SELECT m.id AS member_id,m.name,m.external_id,m.department_name,
-           SUM(CASE WHEN a.kind='clock_in' AND a.status IN ('present','verified','manual') THEN 1 ELSE 0 END) AS present_days,
-           SUM(CASE WHEN a.kind='clock_in' AND a.status='late' THEN 1 ELSE 0 END) AS late_days,
-           SUM(CASE WHEN a.kind='clock_in' AND a.status='flagged' THEN 1 ELSE 0 END) AS flagged_days,
+           COUNT(DISTINCT CASE WHEN a.kind='clock_in' AND a.status IN ('present','verified','manual') THEN date(a.timestamp,'+1 hour') END) AS present_days,
+           COUNT(DISTINCT CASE WHEN a.kind='clock_in' AND a.status='late' THEN date(a.timestamp,'+1 hour') END) AS late_days,
+           COUNT(DISTINCT CASE WHEN a.kind='clock_in' AND a.status='flagged' THEN date(a.timestamp,'+1 hour') END) AS flagged_days,
            SUM(CASE WHEN a.kind='clock_out' THEN 1 ELSE 0 END) AS check_outs,
            MIN(CASE WHEN a.kind='clock_in' THEN a.timestamp END) AS first_check_in,
            MAX(CASE WHEN a.kind='clock_out' THEN a.timestamp END) AS last_check_out
-         FROM members m LEFT JOIN attendance a ON a.member_id=m.id AND strftime('%Y-%m',a.timestamp)=?
+         FROM members m LEFT JOIN attendance a ON a.member_id=m.id AND strftime('%Y-%m',a.timestamp,'+1 hour')=?
          WHERE m.organisation_id=? GROUP BY m.id ORDER BY m.name`).bind(month, auth.organisationId).all();
       await audit(url.searchParams.get('format') === 'csv' ? 'report.exported' : 'report.generated', 'report', null,
         { report: 'monthly-payroll', month, format: url.searchParams.get('format') ?? 'json', rows: results.length });
@@ -1652,14 +1704,23 @@ export async function handleApi(request, env) {
     }
     if (segments[0] === 'teams' && segments[1] && method === 'PATCH') {
       const denied = requireRole('admin','manager'); if (denied) return denied;
-      await db.prepare(`UPDATE teams SET name=COALESCE(?,name),shift_start=COALESCE(?,shift_start),shift_end=COALESCE(?,shift_end),
-          grace_minutes=COALESCE(?,grace_minutes),manager_id=COALESCE(?,manager_id),department_id=COALESCE(?,department_id),
-          latitude=COALESCE(?,latitude),longitude=COALESCE(?,longitude),radius_m=COALESCE(?,radius_m) WHERE id=? AND organisation_id=?`)
-        .bind(body.name ?? null, body.shiftStart ?? null, body.shiftEnd ?? null, body.graceMinutes ?? null,
-          body.managerId ?? null, body.departmentId ?? null, body.latitude ?? null, body.longitude ?? null, body.radiusM ?? null,
-          segments[1], auth.organisationId).run();
+      const existing = await db.prepare('SELECT * FROM teams WHERE id=? AND organisation_id=?')
+        .bind(segments[1], auth.organisationId).first();
+      if (!existing) return fail(404, 'Team / shift not found');
+      const { fields, error } = readTeam(body, { partial: true });
+      if (error) return fail(400, error);
+      if (fields.department_id && !(await db.prepare('SELECT id FROM departments WHERE id=? AND organisation_id=?')
+        .bind(fields.department_id, auth.organisationId).first())) return fail(400, 'Department / unit not found in this organisation');
+      if (fields.manager_id && !(await db.prepare('SELECT id FROM users WHERE id=? AND organisation_id=?')
+        .bind(fields.manager_id, auth.organisationId).first())) return fail(400, 'Manager not found in this organisation');
+      const merged = { ...existing, ...fields };
+      await db.prepare(`UPDATE teams SET name=?,shift_start=?,shift_end=?,grace_minutes=?,
+          manager_id=?,department_id=?,latitude=?,longitude=?,radius_m=? WHERE id=? AND organisation_id=?`)
+        .bind(merged.name, merged.shift_start ?? null, merged.shift_end ?? null, merged.grace_minutes ?? 10,
+          merged.manager_id ?? null, merged.department_id ?? null, merged.latitude ?? null,
+          merged.longitude ?? null, merged.radius_m ?? DEFAULT_RADIUS_M, segments[1], auth.organisationId).run();
       await audit('team.updated', 'team', segments[1],
-        { name: body.name ?? null, shiftStart: body.shiftStart ?? null, shiftEnd: body.shiftEnd ?? null });
+        { name: merged.name, shiftStart: merged.shift_start ?? null, shiftEnd: merged.shift_end ?? null });
       return json({ ok: true });
     }
     if (segments[0] === 'teams' && segments[1] && method === 'DELETE') {
@@ -1839,9 +1900,9 @@ export async function handleApi(request, env) {
           `SELECT * FROM attendance WHERE organisation_id=? AND kind='clock_in'
            AND team_id IN (${teamIds.map(() => '?').join(',')}) ORDER BY timestamp`)
           .bind(orgId, ...teamIds).all()).results : [];
-        const days = [...new Set(clockRows.map((a) => String(a.timestamp).slice(0, 10)))].sort();
+        const days = [...new Set(clockRows.map((a) => lagosDateOfTimestamp(a.timestamp)))].sort();
         events = days.map((d) => ({ id: d, label: d, timestamp: `${d}T00:00:00` }));
-        records = clockRows.map((a) => recordRow(a, String(a.timestamp).slice(0, 10)));
+        records = clockRows.map((a) => recordRow(a, lagosDateOfTimestamp(a.timestamp)));
         for (const m of members) expectedByMember[m.id] = days;
       } else {
         return fail(400, 'scope must be course, department, team or unit');
@@ -1970,7 +2031,7 @@ export async function handleApi(request, env) {
       };
 
       if (path === 'super/overview' && method === 'GET') {
-        const today = new Date().toISOString().slice(0, 10);
+        const today = lagosDateString();
         const [orgTotal, orgInstitution, orgCompany, orgVerified, orgPending, orgSuspended,
           users, members, students, employees, courses, sessions, activeSessions,
           attendanceTotal, attendanceToday, flagged, blocked, manual] = await Promise.all([
@@ -1988,7 +2049,7 @@ export async function handleApi(request, env) {
           count('SELECT COUNT(*) n FROM sessions'),
           count('SELECT COUNT(*) n FROM sessions WHERE is_active=1'),
           count('SELECT COUNT(*) n FROM attendance'),
-          count("SELECT COUNT(*) n FROM attendance WHERE date(timestamp)=date(?)", today),
+          count("SELECT COUNT(*) n FROM attendance WHERE date(timestamp,'+1 hour')=date(?)", today),
           count("SELECT COUNT(*) n FROM attendance WHERE status='flagged'"),
           count("SELECT COUNT(*) n FROM attendance WHERE status='blocked'"),
           count("SELECT COUNT(*) n FROM attendance WHERE status='manual'"),

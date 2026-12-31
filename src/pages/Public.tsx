@@ -514,7 +514,8 @@ export function Register() {
               <Field label={org.type === 'institution' ? 'Matric number' : 'Staff ID'}><input required className={inputCls} value={form.externalId} onChange={(e) => set('externalId', e.target.value)} /></Field>
               {org.type !== 'institution' && <>
                 <Field label="Department / unit"><input className={inputCls} value={form.departmentName} onChange={(e) => set('departmentName', e.target.value)} /></Field>
-                <Field label="Team / shift"><select className={inputCls} value={form.teamId} onChange={(e) => set('teamId', e.target.value)}><option value="">Select team (if assigned)</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}{t.shift_start ? ` · ${t.shift_start}-${t.shift_end ?? ''}` : ''}</option>)}</select></Field>
+                <Field label="Team / shift"><select className={inputCls} value={form.teamId} onChange={(e) => set('teamId', e.target.value)}><option value="">Select team (if assigned)</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}{t.shift_start ? ` · ${t.shift_start}-${t.shift_end ?? ''}` : ''}</option>)}</select>
+                {!teams.length && <span className="mt-1 block text-xs text-ink-secondary">No team/shift yet — HR must create one and assign you before check-in.</span>}</Field>
               </>}
             </div>
             {org.type === 'institution' && <>

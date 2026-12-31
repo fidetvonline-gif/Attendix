@@ -108,7 +108,7 @@ test('company flow: team, shift assignment, clock in/out', async () => {
   }), e2);
   const cookie = cookieOf(res);
   res = await handleApi(req('/api/teams', 'POST',
-    { name: 'Registry Unit', shiftStart: '00:00', graceMinutes: 100000, latitude: 5.0, longitude: 7.0 }, cookie), e2);
+    { name: 'Registry Unit', shiftStart: '00:00', graceMinutes: 720, latitude: 5.0, longitude: 7.0 }, cookie), e2);
   const teamId = (await res.json()).id;
   res = await handleApi(req('/api/members', 'POST',
     { name: 'Staff One', externalId: 'STF-001', teamId }, cookie), e2);

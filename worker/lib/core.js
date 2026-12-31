@@ -80,14 +80,34 @@ export function evaluateAttempt(input) {
   };
 }
 
-/** Late check for company clock-in. shiftStart 'HH:MM', at = Date. */
+/**
+ * Nigeria time helpers. The Worker runs in UTC; Attendix organisations are
+ * Nigerian, so shift times and "today" are Africa/Lagos (UTC+1, no DST).
+ * Stored timestamps stay UTC; only interpretation is Lagos.
+ */
+export const LAGOS_OFFSET_MS = 60 * 60000;
+export function lagosDateString(at = new Date()) {
+  return new Date(at.getTime() + LAGOS_OFFSET_MS).toISOString().slice(0, 10);
+}
+/** Lagos calendar date ('YYYY-MM-DD') for a stored UTC timestamp string. */
+export function lagosDateOfTimestamp(ts) {
+  const d = new Date(String(ts).replace(' ', 'T') + (String(ts).includes('T') || String(ts).endsWith('Z') ? '' : 'Z'));
+  return Number.isNaN(d.getTime()) ? String(ts).slice(0, 10) : lagosDateString(d);
+}
+
+/** Late check for company check-in. shiftStart 'HH:MM' Lagos time, at = Date. */
 export function clockInStatus(shiftStart, graceMinutes, at) {
   if (!shiftStart) return 'present';
   const [h, m] = shiftStart.split(':').map(Number);
-  const start = new Date(at);
-  start.setHours(h, m, 0, 0);
-  const lateAfter = start.getTime() + (graceMinutes ?? 10) * 60000;
-  return at.getTime() > lateAfter ? 'late' : 'present';
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return 'present';
+  const lagos = new Date(at.getTime() + LAGOS_OFFSET_MS);
+  const atMinutes = lagos.getUTCHours() * 60 + lagos.getUTCMinutes()
+    + lagos.getUTCSeconds() / 60;
+  let diff = atMinutes - (h * 60 + m);
+  // Night shift: 00:30 check-in for a 22:00 shift is 2.5h after start,
+  // not 21.5h early.
+  if (diff < -720) diff += 1440;
+  return diff > (graceMinutes ?? 10) ? 'late' : 'present';
 }
 
 /**

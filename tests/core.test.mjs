@@ -51,7 +51,7 @@ test('check-in: no passkey flagged; new device alone stays verified', () => {
 });
 
 test('clock-in late marking with grace period', () => {
-  const at = (h, m) => new Date(2026, 0, 5, h, m);
+  const at = (h, m) => new Date(Date.UTC(2026, 0, 5, h - 1, m)); // Lagos = UTC+1
   assert.equal(clockInStatus('08:00', 10, at(8, 5)), 'present');
   assert.equal(clockInStatus('08:00', 10, at(8, 30)), 'late');
   assert.equal(clockInStatus(null, 10, at(12, 0)), 'present');
